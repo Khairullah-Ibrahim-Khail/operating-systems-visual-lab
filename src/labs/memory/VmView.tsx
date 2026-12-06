@@ -4,6 +4,7 @@ import type { Vma, VmOs, VmStep } from '@/simulations/memory/vm';
 import { splitVa } from '@/simulations/memory/vm';
 import { MemoryMachine3D, type MemoryMachineLabels } from '@/visualizations/three/MemoryMachine3D';
 import { canUseWebGL } from '@/visualizations/three/CpuMachine3D';
+import { MemoryDiagram, type MemoryDiagramLabels } from '@/visualizations/three/MemoryDiagram';
 
 const hex12 = (n: number) => n.toString(16).padStart(12, '0');
 const FIELD = ['PML4', 'PDPT', 'PD', 'PT'];
@@ -38,17 +39,23 @@ function AddressBar({ step, k }: { step: VmStep | null; k: (key: string, p?: Rec
   );
 }
 
-export function VmView({ step, frameCount, labels, k, freeze }: { freeze?: number; step: VmStep | null; frameCount: number; labels: MemoryMachineLabels; k: (key: string, p?: Record<string, string | number>) => string }) {
-  const [view, setView] = useState<'3d' | 'top'>('3d');
+export function VmView({ step, frameCount, labels, diaLabels, initialView = '3d', k, freeze }: { freeze?: number; step: VmStep | null; frameCount: number; labels: MemoryMachineLabels; diaLabels: MemoryDiagramLabels; initialView?: '3d' | '2d'; k: (key: string, p?: Record<string, string | number>) => string }) {
+  const [view, setView] = useState<'3d' | '2d'>(initialView);
   const webgl = canUseWebGL();
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <AddressBar step={step} k={k} />
       <div className="relative min-h-0 flex-1 border border-hair">
-        {webgl ? <MemoryMachine3D step={step} frameCount={frameCount} labels={labels} view={view} freeze={freeze} /> : <div className="p-4 text-sm text-ink-soft">{k('vm.noWebgl')}</div>}
+        {!webgl ? (
+          <div className="p-4 text-sm text-ink-soft">{k('vm.noWebgl')}</div>
+        ) : view === '3d' ? (
+          <MemoryMachine3D step={step} frameCount={frameCount} labels={labels} view="3d" freeze={freeze} />
+        ) : (
+          <MemoryDiagram step={step} frameCount={frameCount} labels={diaLabels} freeze={freeze} />
+        )}
         {webgl && (
           <div className="absolute start-2 top-2 flex border border-hair bg-panel" role="group" aria-label={k('vm.view')}>
-            {(['3d', 'top'] as const).map((v) => (
+            {(['3d', '2d'] as const).map((v) => (
               <button key={v} onClick={() => setView(v)} aria-pressed={view === v} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.1em] ${view === v ? 'bg-play text-white' : 'text-ink hover:bg-xbg'}`}>
                 {v === '3d' ? <Box size={13} aria-hidden /> : <Network size={13} aria-hidden />}
                 {k(v === '3d' ? 'vm.view3d' : 'vm.viewTop')}

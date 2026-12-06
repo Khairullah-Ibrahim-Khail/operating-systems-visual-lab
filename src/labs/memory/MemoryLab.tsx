@@ -108,6 +108,36 @@ export default function MemoryLab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [t, vmOs],
   );
+  const diaLabels = useMemo(
+    () => ({
+      free: vmLabels.free,
+      kernel: vmLabels.kernel,
+      table: vmLabels.table,
+      region: vmLabels.region,
+      cache: k(`vm.${vmOs}.dia.cacheShort`),
+      cpu: k('vm.dia.cpu'),
+      mmu: k('vm.dia.mmu'),
+      tlbHit: k('vm.dia.tlbHit'),
+      tlbMiss: k('vm.dia.tlbMiss'),
+      tlbCount: k('vm.dia.tlbCount', { n: '{n}' }),
+      notCreated: k('vm.dia.notCreated'),
+      notPresent: k('vm.dia.notPresent'),
+      handler: k(`vm.${vmOs}.dia.handler`),
+      kernelSub: k(`vm.${vmOs}.dia.kernelSub`),
+      ram: k('vm.dia.ram'),
+      ssd: k('vm.dia.ssd'),
+      ssdSub: k(`vm.${vmOs}.dia.ssdSub`),
+      swapUse: k(`vm.${vmOs}.dia.swapUse`, { n: '{n}' }),
+      op: Object.fromEntries(['fetch', 'read', 'write'].map((o) => [o, k(`vm.dia.op.${o}`)])),
+      packet: Object.fromEntries(['pte', 'fault', 'newTable', 'zeros', 'map', 'page', 'drop'].map((o) => [o, k(`vm.dia.packet.${o}`)])) as { pte: string; fault: string; newTable: string; zeros: string; map: string; page: string; drop: string },
+      hint: k('vm.dia.hint'),
+      zoomIn: vmLabels.zoomIn,
+      zoomOut: vmLabels.zoomOut,
+      resetView: vmLabels.resetView,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [vmLabels, vmOs],
+  );
   const rs = mode === 'replace' && idx >= 0 ? repl[idx] : null;
   const ts: VmStep | null = mode === 'translate' && idx >= 0 ? trans[idx] : null;
   const as = mode === 'allocate' && idx >= 0 ? alloc[idx] : null;
@@ -265,7 +295,7 @@ export default function MemoryLab() {
         )}
 
         <section className="relative flex min-h-0 flex-col overflow-auto border border-hair bg-panel p-4" style={{ gridArea: 'center' }}>
-          {mode === 'replace' ? <ReplGrid refs={refs} steps={repl} idx={idx} frames={frames} algo={algo} k={k} /> : mode === 'allocate' ? <AllocView step={as} initial={aInitial} colors={aColors} k={k} /> : <VmView freeze={params.get('freeze') !== null ? Number(params.get('freeze')) : undefined} step={ts} frameCount={layout.frames} labels={vmLabels} k={k} />}
+          {mode === 'replace' ? <ReplGrid refs={refs} steps={repl} idx={idx} frames={frames} algo={algo} k={k} /> : mode === 'allocate' ? <AllocView step={as} initial={aInitial} colors={aColors} k={k} /> : <VmView freeze={params.get('freeze') !== null ? Number(params.get('freeze')) : undefined} step={ts} frameCount={layout.frames} labels={vmLabels} diaLabels={diaLabels} initialView={params.get('view') === '2d' ? '2d' : '3d'} k={k} />}
           <FloatingPlayback>
             <PlaybackBar player={player} />
           </FloatingPlayback>

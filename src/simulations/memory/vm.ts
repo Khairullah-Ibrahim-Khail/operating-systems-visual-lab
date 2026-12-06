@@ -89,6 +89,8 @@ export interface VmStep {
   swap: number[];
   stats: { accesses: number; tlbHits: number; minor: number; major: number; swapOuts: number };
   cr3: number;
+  /** Frames holding the PML4, PDPT, PD and PT for this address (null = not created yet). */
+  path: Array<number | null>;
 }
 
 export interface VmSetup {
@@ -153,8 +155,20 @@ export function runVm(setup: VmSetup): VmStep[] {
     const vma = vmaOf(vpn)!;
     stats.accesses++;
     clock++;
+    /** Which frame holds each level's table on this address's path, as far as it exists. */
+    const pathNow = () => {
+      const out: Array<number | null> = [cr3, null, null, null];
+      let t = cr3;
+      for (let l = 0; l < 3; l++) {
+        const e = tables[t]?.[idx[l]];
+        if (!e?.present) break;
+        t = e.frame!;
+        out[l + 1] = t;
+      }
+      return out;
+    };
     const push = (kind: VmKind, extra: Partial<VmStep> = {}) =>
-      steps.push({ kind, n, va, op, idx, offset, data: {}, frames: copy(frames), tlb: copy(tlb), pages: pagesView(), swap: [...swap], stats: { ...stats }, cr3, ...extra });
+      steps.push({ kind, n, va, op, idx, offset, data: {}, frames: copy(frames), tlb: copy(tlb), pages: pagesView(), swap: [...swap], stats: { ...stats }, cr3, path: pathNow(), ...extra });
 
     /** A free frame, reclaiming the least recently used process page if memory is full. */
     const freeFrame = (): number => {

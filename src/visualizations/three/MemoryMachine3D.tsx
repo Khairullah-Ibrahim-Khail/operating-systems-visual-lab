@@ -48,7 +48,7 @@ const KIND_COLOR = { kernel: '#c7ccd8', table: '#f2c46b', cache: '#79d0d6', free
 const tileCenter = (i: number) => new THREE.Vector3(LAYER_X0 + (i % COLS) * (TW + GAP_X) + TW / 2, LAYER_Y, LAYER_Z0 + Math.floor(i / COLS) * (TD + GAP) + TD / 2);
 
 /** What a frame holds, in short words for its label. */
-function frameText(f: Frame, i: number, L: MemoryMachineLabels): { top: string; sub: string; sub2?: string } {
+export function frameText(f: Frame, i: number, L: Pick<MemoryMachineLabels, "free" | "kernel" | "cache" | "table" | "region">): { top: string; sub: string; sub2?: string } {
   if (f.kind === 'free') return { top: `#${i}`, sub: L.free };
   if (f.kind === 'kernel') return { top: `#${i}`, sub: L.kernel };
   if (f.kind === 'table') return { top: `#${i}`, sub: L.table[f.level ?? 1] };
@@ -56,7 +56,7 @@ function frameText(f: Frame, i: number, L: MemoryMachineLabels): { top: string; 
   return { top: `#${i}`, sub: L.region[f.region ?? ''] ?? f.region ?? '' };
 }
 
-function frameColor(f: Frame) {
+export function frameColor(f: Frame) {
   if (f.kind === 'user') return REGION_COLOR[f.region ?? ''] ?? '#9fb3e8';
   return KIND_COLOR[f.kind];
 }
