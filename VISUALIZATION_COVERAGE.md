@@ -6,11 +6,11 @@ Legend: ✅ completed · 🟡 in progress · ⬜ not started · — not applicab
 
 | Dimension | ✅ | 🟡 | ⬜ |
 |---|---|---|---|
-| content | 138 | 9 | 246 |
-| diagram | 147 | 0 | 246 |
-| animation | 139 | 0 | 246 |
-| simulation | 143 | 4 | 246 |
-| testing | 147 | 0 | 246 |
+| content | 140 | 9 | 244 |
+| diagram | 149 | 0 | 244 |
+| animation | 141 | 0 | 244 |
+| simulation | 145 | 4 | 244 |
+| testing | 149 | 0 | 244 |
 
 Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, `ipc`, `synchronization`, `deadlocks`, `memory`.
 
@@ -220,7 +220,7 @@ Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, 
 
 | Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
 |---|---|---|---|---|---|---|
-| Memory Management Fundamentals | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Memory Management Fundamentals | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Logical Addresses | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Physical Addresses | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Address Binding | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
@@ -255,7 +255,7 @@ Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, 
 
 | Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
 |---|---|---|---|---|---|---|
-| Virtual Memory Fundamentals | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Virtual Memory Fundamentals | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Demand Paging | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Page Faults | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Page Fault Handling | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |

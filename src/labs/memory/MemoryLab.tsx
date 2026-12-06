@@ -26,6 +26,12 @@ import {
   SegmentationView,
   SwappingView,
 } from "./BindingViews";
+import { HierarchyView, VmBasicsView } from "./FundamentalsViews";
+import {
+  HIERARCHY,
+  hierarchySteps,
+  twoProcesses,
+} from "@/simulations/memory/fundamentals";
 import {
   bindingStages,
   protection,
@@ -143,9 +149,12 @@ const MODES = [
   "share",
   "ptables",
   "binding",
+  "basics",
 ] as const;
 const PT_SUBS = ["multilevel", "hashed", "inverted"] as const;
 const BD_SUBS = ["binding", "protection", "segmentation", "swapping"] as const;
+const FD_SUBS = ["hierarchy", "vmbasics"] as const;
+type FdSub = (typeof FD_SUBS)[number];
 type BdSub = (typeof BD_SUBS)[number];
 type PtSub = (typeof PT_SUBS)[number];
 type Mode = (typeof MODES)[number];
@@ -186,6 +195,9 @@ export default function MemoryLab() {
   );
   const [bdSub, setBdSub] = useState<BdSub>(
     (BD_SUBS.find((x) => x === params.get("sub")) as BdSub) ?? "binding",
+  );
+  const [fdSub, setFdSub] = useState<FdSub>(
+    (FD_SUBS.find((x) => x === params.get("sub")) as FdSub) ?? "hierarchy",
   );
   const [bdOs, setBdOs] = useState<BindOs>(
     params.get("os") === "windows" ? "windows" : "linux",
@@ -293,6 +305,8 @@ export default function MemoryLab() {
     () => (mode === "share" ? runSharing(shOs) : []),
     [mode, shOs],
   );
+  const fdHier = useMemo(() => hierarchySteps(), []);
+  const fdVm = useMemo(() => twoProcesses(), []);
   const bdStages = useMemo(() => bindingStages(bdOs), [bdOs]);
   const bdProt = useMemo(() => protection(), []);
   const bdSeg = useMemo(() => segmentation(bdOs), [bdOs]);
@@ -414,11 +428,15 @@ export default function MemoryLab() {
                       : bdSub === "segmentation"
                         ? bdSeg.length
                         : bdSwap.length
-                  : alloc.length);
+                  : mode === "basics"
+                    ? fdSub === "hierarchy"
+                      ? fdHier.length
+                      : fdVm.length
+                    : alloc.length);
   const player = useStepPlayer(
     total,
     mode === "replace" ? 1200 : mode === "ws" ? 450 : 1400,
-    `${mode}|${algo}|${frames}|${refs.join(",")}|${vmOs}|${fit}|${partitioning}|${allocSet}|${rcOs}|${rcRefsText}|${JSON.stringify(mpCfg)}|${kaOs}|${shOs}|${vcSub}|${vcDelta}|${raMode}|${ptSub}|${ptOs}|${bdSub}|${bdOs}`,
+    `${mode}|${algo}|${frames}|${refs.join(",")}|${vmOs}|${fit}|${partitioning}|${allocSet}|${rcOs}|${rcRefsText}|${JSON.stringify(mpCfg)}|${kaOs}|${shOs}|${vcSub}|${vcDelta}|${raMode}|${ptSub}|${ptOs}|${bdSub}|${bdOs}|${fdSub}`,
   );
   usePlaybackKeys(player);
   const startStep = Number(params.get("step"));
@@ -548,6 +566,45 @@ export default function MemoryLab() {
   const kaStep = mode === "kalloc" && idx >= 0 ? kaSteps[idx] : null;
   const shStep = mode === "share" && idx >= 0 ? shSteps[idx] : null;
   const view = (() => {
+    if (mode === "basics") {
+      if (idx < 0)
+        return {
+          title: k(`fd.sub.${fdSub}`),
+          body: [k(fdSub === "hierarchy" ? "fd.hier.about" : "fd.vm.about")],
+        };
+      if (fdSub === "hierarchy") {
+        const s = fdHier[idx];
+        const lv = HIERARCHY.find((l) => l.key === s.level)!;
+        return {
+          title: k(`fd.hier.load${s.load}`),
+          body: [
+            k("fd.hier.step", {
+              load: k(`fd.hier.load${s.load}`).split(":")[0],
+              level: k(`fd.level.${s.level}`),
+              size: lv.size,
+              ns: lv.ns >= 1000 ? `${lv.ns / 1000} µs` : `${lv.ns} ns`,
+              res: s.hit ? k("fd.hier.hit") : k("fd.hier.miss"),
+            }),
+          ],
+        };
+      }
+      const r = fdVm[idx];
+      const where = k(`fd.vm.where.${r.where}`, {
+        f: r.frame !== null ? `0x${(r.frame * 4096).toString(16)}` : "",
+      });
+      return {
+        title: `${k("fd.vm.proc", { p: r.proc })} · 0x${r.va.toString(16)}`,
+        body: [
+          k("fd.vm.step", {
+            p: r.proc,
+            va: `0x${r.va.toString(16)}`,
+            region: r.region,
+            where,
+          }),
+          k("fd.vm.note"),
+        ],
+      };
+    }
     if (mode === "binding") {
       const about =
         bdSub === "binding"
@@ -1092,7 +1149,9 @@ export default function MemoryLab() {
                       ? k("pt.title")
                       : mode === "binding"
                         ? k("bd.title")
-                        : k("vm.title")
+                        : mode === "basics"
+                          ? k("fd.title")
+                          : k("vm.title")
         }
         topic={k("topic")}
         steps={total}
@@ -1221,6 +1280,25 @@ export default function MemoryLab() {
                     </div>
                   </>
                 )}
+              </>
+            ) : mode === "basics" ? (
+              <>
+                <ul className="space-y-1">
+                  {FD_SUBS.map((x) => (
+                    <li key={x}>
+                      <button
+                        className={item(x === fdSub)}
+                        onClick={() => setFdSub(x)}
+                        aria-current={x === fdSub ? "true" : undefined}
+                      >
+                        {k(`fd.sub.${x}`)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">
+                  {k(fdSub === "hierarchy" ? "fd.hier.about" : "fd.vm.about")}
+                </p>
               </>
             ) : mode === "binding" ? (
               <>
@@ -1676,6 +1754,16 @@ export default function MemoryLab() {
                 reset: vmLabels.resetView,
               }}
             />
+          ) : mode === "basics" ? (
+            fdSub === "hierarchy" ? (
+              <HierarchyView
+                step={idx >= 0 ? fdHier[idx] : null}
+                all={fdHier}
+                k={k}
+              />
+            ) : (
+              <VmBasicsView rows={fdVm} idx={idx} k={k} />
+            )
           ) : mode === "binding" ? (
             bdSub === "binding" ? (
               <BindingView stages={bdStages} idx={idx} k={k} />
@@ -1897,7 +1985,9 @@ export default function MemoryLab() {
                             ? `pt.real.${ptSub}`
                             : mode === "binding"
                               ? `bd.real.${bdSub}`
-                              : `vm.${vmOs}.real`,
+                              : mode === "basics"
+                                ? `fd.real.${fdSub}`
+                                : `vm.${vmOs}.real`,
               )}
             </div>
             {mode === "translate" && <VmState step={ts} k={k} />}
