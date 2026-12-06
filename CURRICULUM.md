@@ -2239,6 +2239,8 @@ Kernel memory allocators: power-of-two buddies and object caches.
 
 **Prerequisites:** `m08-variable-partitioning`
 
+**Lab:** `memory`
+
 ## Module 9: Virtual Memory
 
 Running processes larger than physical memory: demand paging, page faults, replacement algorithms, frame allocation and thrashing.

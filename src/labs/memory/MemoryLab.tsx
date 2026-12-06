@@ -17,6 +17,12 @@ import {
 import { VmMaps, VmState, VmView } from "./VmView";
 import { ReclaimView, type RcOs } from "./ReclaimView";
 import { MultiprogView, ProcTable, ThrashingChart } from "./MultiprogView";
+import { KernelAllocView, OpList } from "./KernelAllocView";
+import {
+  ALLOC_WORKLOAD,
+  runAllocators,
+  type AllocOs,
+} from "@/simulations/memory/allocators";
 import {
   MP_DEFAULT,
   runMultiprog,
@@ -90,7 +96,7 @@ const ALLOC_SETS: Array<{
   },
 ];
 
-const MODES = ["replace", "translate", "allocate", "ws"] as const;
+const MODES = ["replace", "translate", "allocate", "ws", "kalloc"] as const;
 type Mode = (typeof MODES)[number];
 const MP_POLICIES: MpPolicy[] = [
   "global",
@@ -115,6 +121,9 @@ export default function MemoryLab() {
   const [mpFrames, setMpFrames] = useState(MP_DEFAULT.frames);
   const [mpDelta, setMpDelta] = useState(MP_DEFAULT.delta);
   const [mpPrepage, setMpPrepage] = useState(false);
+  const [kaOs, setKaOs] = useState<AllocOs>(
+    params.get("os") === "windows" ? "windows" : "linux",
+  );
   const [fit, setFit] = useState<FitAlgo>(
     (FITS.find((f) => f === params.get("fit")) as FitAlgo) ?? "first",
   );
@@ -201,6 +210,10 @@ export default function MemoryLab() {
         : null,
     [mode, mpCfg, mpPolicy],
   );
+  const kaSteps = useMemo(
+    () => (mode === "kalloc" ? runAllocators(kaOs) : []),
+    [mode, kaOs],
+  );
   const layout = useMemo(() => processLayout(vmOs), [vmOs]);
   const trans = useMemo(
     () =>
@@ -240,11 +253,13 @@ export default function MemoryLab() {
         ? trans.length
         : mode === "ws"
           ? mpSteps.length
-          : alloc.length);
+          : mode === "kalloc"
+            ? kaSteps.length
+            : alloc.length);
   const player = useStepPlayer(
     total,
     mode === "replace" ? 1200 : mode === "ws" ? 450 : 1400,
-    `${mode}|${algo}|${frames}|${refs.join(",")}|${vmOs}|${fit}|${partitioning}|${allocSet}|${rcOs}|${rcRefsText}|${JSON.stringify(mpCfg)}`,
+    `${mode}|${algo}|${frames}|${refs.join(",")}|${vmOs}|${fit}|${partitioning}|${allocSet}|${rcOs}|${rcRefsText}|${JSON.stringify(mpCfg)}|${kaOs}`,
   );
   usePlaybackKeys(player);
   const startStep = Number(params.get("step"));
@@ -371,7 +386,61 @@ export default function MemoryLab() {
   const rcStep =
     mode === "replace" && rcOs !== "theory" && idx >= 0 ? osSteps[idx] : null;
   const mpStep = mode === "ws" && idx >= 0 ? mpSteps[idx] : null;
+  const kaStep = mode === "kalloc" && idx >= 0 ? kaSteps[idx] : null;
   const view = (() => {
+    if (mode === "kalloc") {
+      if (!kaStep)
+        return { title: k(`ka.title.${kaOs}`), body: [k(`ka.about.${kaOs}`)] };
+      const s = kaStep;
+      const o = s.op;
+      const call =
+        o.op === "pages"
+          ? kaOs === "linux"
+            ? `alloc_pages(order ${Math.ceil(Math.log2(o.n))})`
+            : `${o.contiguous ? "MmAllocateContiguousMemory" : "MmAllocatePages"}(${o.n} pages)`
+          : o.op === "obj"
+            ? kaOs === "linux"
+              ? `kmalloc(${o.size})`
+              : `ExAllocatePool2(NonPaged, ${o.size}, 'Drv1')`
+            : o.op === "freePages"
+              ? kaOs === "linux"
+                ? `__free_pages(${o.who})`
+                : `MmFreePages(${o.who})`
+              : kaOs === "linux"
+                ? `kfree(${o.who})`
+                : `ExFreePool(${o.who})`;
+      const cache = s.caches.find((c) => c.name === s.cache);
+      const d: Record<string, string | number> = {
+        call,
+        n:
+          s.kind === "objAlloc" || s.kind === "objFree"
+            ? (s.data.n ?? "")
+            : (s.pages ?? ""),
+        start: s.start ?? "",
+        order: s.order ?? "",
+        half: s.pages ? s.pages / 2 : "",
+        buddy: s.data.buddy ?? "",
+        o: s.order !== undefined ? s.order - 1 : "",
+        other: s.data.b ?? "",
+        who: s.data.who ?? "",
+        cache: s.cache ?? "",
+        total: s.data.total ?? (cache ? 4096 / cache.size : ""),
+        size: cache?.size ?? "",
+        found: s.data.found
+          ? k("ka.step.windows.found", { start: s.start ?? "" })
+          : "",
+        zeroedNote:
+          s.data.list === "zeroed" ? k("ka.step.windows.zeroedNote") : "",
+      };
+      if (s.kind === "merge" && s.start !== undefined)
+        d.other =
+          Number(s.data.a) === s.start ? Number(s.data.b) : Number(s.data.a);
+      if (s.kind === "merge") d.n = s.pages ?? "";
+      const wkey = `mem.ka.step.windows.${s.kind}`;
+      const wtxt = kaOs === "windows" ? t(wkey as MessageKey, d) : wkey;
+      const body = [wtxt !== wkey ? wtxt : k(`ka.step.${s.kind}`, d)];
+      return { title: k(`ka.kind.${s.kind}`), body };
+    }
     if (mode === "ws") {
       if (!mpStep)
         return {
@@ -623,7 +692,9 @@ export default function MemoryLab() {
               ? k(`fit.${fit}`)
               : mode === "ws"
                 ? k("mp.title")
-                : k("vm.title")
+                : mode === "kalloc"
+                  ? k(`ka.title.${kaOs}`)
+                  : k("vm.title")
         }
         topic={k("topic")}
         steps={total}
@@ -752,6 +823,35 @@ export default function MemoryLab() {
                     </div>
                   </>
                 )}
+              </>
+            ) : mode === "kalloc" ? (
+              <>
+                <div
+                  className="flex border border-hair"
+                  role="radiogroup"
+                  aria-label={k("vm.os")}
+                >
+                  {(["linux", "windows"] as const).map((o) => (
+                    <button
+                      key={o}
+                      role="radio"
+                      aria-checked={kaOs === o}
+                      onClick={() => setKaOs(o)}
+                      className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${kaOs === o ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                    >
+                      {o === "linux" ? "Linux" : "Windows"}
+                    </button>
+                  ))}
+                </div>
+                <h2 className="mt-3 text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
+                  {k("ka.workload")}
+                </h2>
+                <OpList
+                  os={kaOs}
+                  ops={ALLOC_WORKLOAD}
+                  current={kaStep ? kaStep.i : -1}
+                  k={k}
+                />
               </>
             ) : mode === "ws" ? (
               <>
@@ -986,6 +1086,37 @@ export default function MemoryLab() {
                 reset: vmLabels.resetView,
               }}
             />
+          ) : mode === "kalloc" ? (
+            <KernelAllocView
+              os={kaOs}
+              step={kaStep}
+              machineLabels={{ ...vmLabels, swap: "", files: "" }}
+              labels={{
+                caller: k("ka.dia.caller"),
+                callerSub: k(`ka.dia.callerSub.${kaOs}`),
+                objAlloc: k(`ka.dia.objAlloc.${kaOs}`),
+                objAllocSub: k(`ka.dia.objAllocSub.${kaOs}`),
+                pageAlloc: k(`ka.dia.pageAlloc.${kaOs}`),
+                pageAllocSub: k(`ka.dia.pageAllocSub.${kaOs}`),
+                zeroThread: k("ka.dia.zeroThread"),
+                ram: k("ka.dia.ram"),
+                freeArea: (order: number) =>
+                  k("ka.dia.blocks", { n: 1 << order }),
+                zeroed: k("ka.dia.zeroed"),
+                free: k("ka.dia.free"),
+                hint: k("vm.dia.hint"),
+                zoomIn: vmLabels.zoomIn,
+                zoomOut: vmLabels.zoomOut,
+                resetView: vmLabels.resetView,
+              }}
+              k={k}
+              freeze={
+                params.get("freeze") !== null
+                  ? Number(params.get("freeze"))
+                  : undefined
+              }
+              initialView={params.get("view") === "3d" ? "3d" : "2d"}
+            />
           ) : mode === "ws" ? (
             <MultiprogView
               step={mpStep}
@@ -1072,7 +1203,9 @@ export default function MemoryLab() {
                     ? "real.allocate"
                     : mode === "ws"
                       ? "mp.real"
-                      : `vm.${vmOs}.real`,
+                      : mode === "kalloc"
+                        ? `ka.real.${kaOs}`
+                        : `vm.${vmOs}.real`,
               )}
             </div>
             {mode === "translate" && <VmState step={ts} k={k} />}

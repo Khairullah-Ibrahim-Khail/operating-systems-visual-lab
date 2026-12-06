@@ -6,11 +6,11 @@ Legend: ✅ completed · 🟡 in progress · ⬜ not started · — not applicab
 
 | Dimension | ✅ | 🟡 | ⬜ |
 |---|---|---|---|
-| content | 123 | 9 | 261 |
-| diagram | 132 | 0 | 261 |
-| animation | 124 | 0 | 261 |
-| simulation | 128 | 4 | 261 |
-| testing | 132 | 0 | 261 |
+| content | 124 | 9 | 260 |
+| diagram | 133 | 0 | 260 |
+| animation | 125 | 0 | 260 |
+| simulation | 129 | 4 | 260 |
+| testing | 133 | 0 | 260 |
 
 Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, `ipc`, `synchronization`, `deadlocks`, `memory`.
 
@@ -249,7 +249,7 @@ Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, 
 | Translation Lookaside Buffer | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Address Translation | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Swapping | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Buddy System and Slab Allocation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Buddy System and Slab Allocation | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 
 ## Module 9: Virtual Memory
 
