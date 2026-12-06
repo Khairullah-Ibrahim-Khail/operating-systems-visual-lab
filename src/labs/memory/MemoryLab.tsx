@@ -214,7 +214,9 @@ export default function MemoryLab() {
   const [fit, setFit] = useState<FitAlgo>(
     (FITS.find((f) => f === params.get("fit")) as FitAlgo) ?? "first",
   );
-  const [partitioning, setPartitioning] = useState<Partitioning>("variable");
+  const [partitioning, setPartitioning] = useState<Partitioning>(
+    params.get("part") === "fixed" ? "fixed" : "variable",
+  );
   const [allocSet, setAllocSet] = useState(
     params.get("set") === "fragmentation" ? "fragmentation" : "silberschatz",
   );
