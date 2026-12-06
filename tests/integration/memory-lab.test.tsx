@@ -18,4 +18,16 @@ describe('Memory lab', () => {
     for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole('button', { name: 'Next step' }));
     expect(screen.getByRole('heading', { name: 'Page fault' })).toBeTruthy();
   });
+  it('shows external fragmentation, then compaction', () => {
+    render(
+      <I18nProvider>
+        <MemoryRouter initialEntries={['/lab/memory?mode=allocate&set=fragmentation&step=9']}>
+          <MemoryLab />
+        </MemoryRouter>
+      </I18nProvider>,
+    );
+    expect(screen.getByText(/external fragmentation/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next step' }));
+    expect(screen.getByRole('heading', { name: 'Compaction' })).toBeTruthy();
+  });
 });

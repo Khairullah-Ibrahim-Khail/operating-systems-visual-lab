@@ -60,6 +60,8 @@ uses.
   reference bits and clock hand, counts); Belady's anomaly.
 - Address translation: page number and offset, TLB, page table with valid bits, page faults,
   LRU eviction, loading from disk, physical address.
+- Contiguous allocation: first, best, worst and next fit on a to-scale memory map; variable and
+  fixed partitions; internal and external fragmentation; freeing with hole merging; compaction.
 
 ### Real-Time Scheduling Lab
 - Periodic tasks (C, T, D, phase) under **Rate Monotonic** and **Earliest Deadline First**.

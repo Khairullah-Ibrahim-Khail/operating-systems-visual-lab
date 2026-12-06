@@ -4,6 +4,9 @@ import { useI18n } from '@/i18n/I18nProvider';
 import type { MessageKey } from '@/i18n/translate';
 import { BELADY_REFS, SILBERSCHATZ_REFS, replace, type ReplAlgo } from '@/simulations/memory/replacement';
 import { translate, type TransStep } from '@/simulations/memory/translation';
+import { allocate, silberschatzHoles, type AllocOp, type Block, type FitAlgo, type Partitioning } from '@/simulations/memory/allocation';
+import { colorMap } from '@/visualizations/processes/processColors';
+import { AllocView } from './AllocView';
 import { useStepPlayer } from '@/animations/hooks/useStepPlayer';
 import { usePlaybackKeys } from '@/animations/hooks/usePlaybackKeys';
 import { ExplorerHeader, type PanelKey } from '../cpu-scheduling/explorer/ExplorerHeader';
@@ -20,13 +23,48 @@ const ADDR_SETS = [
   { id: 'locality', addrs: [0x0010, 0x0014, 0x0018, 0x1000, 0x1004, 0x0020, 0x1008] },
 ];
 const TCFG = { pageSize: 4096, frames: 3, tlbSize: 2 };
+const FITS: FitAlgo[] = ['first', 'best', 'worst', 'next'];
+const ALLOC_SETS: Array<{ id: string; initial: () => Block[]; ops: AllocOp[] }> = [
+  {
+    id: 'silberschatz',
+    initial: silberschatzHoles,
+    ops: [
+      { op: 'alloc', p: 'P1', size: 212 },
+      { op: 'alloc', p: 'P2', size: 417 },
+      { op: 'alloc', p: 'P3', size: 112 },
+      { op: 'alloc', p: 'P4', size: 426 },
+    ],
+  },
+  {
+    id: 'fragmentation',
+    initial: () => [
+      { start: 0, size: 100, owner: 'OS' },
+      { start: 100, size: 900, owner: null },
+    ],
+    ops: [
+      { op: 'alloc', p: 'A', size: 200 },
+      { op: 'alloc', p: 'B', size: 150 },
+      { op: 'alloc', p: 'C', size: 250 },
+      { op: 'alloc', p: 'D', size: 150 },
+      { op: 'alloc', p: 'F', size: 150 },
+      { op: 'free', p: 'B' },
+      { op: 'free', p: 'D' },
+      { op: 'alloc', p: 'E', size: 250 },
+      { op: 'compact' },
+      { op: 'alloc', p: 'E', size: 250 },
+    ],
+  },
+];
 const hex = (n: number, w = 4) => `0x${n.toString(16).toUpperCase().padStart(w, '0')}`;
 
 /** Memory lab: page replacement on a reference string, and paged address translation with a TLB. */
 export default function MemoryLab() {
   const { t } = useI18n();
   const [params] = useSearchParams();
-  const [mode, setMode] = useState<'replace' | 'translate'>(params.get('mode') === 'translate' ? 'translate' : 'replace');
+  const [mode, setMode] = useState<'replace' | 'translate' | 'allocate'>(params.get('mode') === 'translate' ? 'translate' : params.get('mode') === 'allocate' ? 'allocate' : 'replace');
+  const [fit, setFit] = useState<FitAlgo>((FITS.find((f) => f === params.get('fit')) as FitAlgo) ?? 'first');
+  const [partitioning, setPartitioning] = useState<Partitioning>('variable');
+  const [allocSet, setAllocSet] = useState(params.get('set') === 'fragmentation' ? 'fragmentation' : 'silberschatz');
   const [algo, setAlgo] = useState<ReplAlgo>((ALGOS.find((a) => a === params.get('algo')) as ReplAlgo) ?? 'fifo');
   const [frames, setFrames] = useState(Number(params.get('frames')) || 3);
   const [refsText, setRefsText] = useState((params.get('preset') === 'belady' ? BELADY_REFS : SILBERSCHATZ_REFS).join(' '));
@@ -38,8 +76,12 @@ export default function MemoryLab() {
   const repl = useMemo(() => (refs.length ? replace(refs, frames, algo) : []), [refs, frames, algo]);
   const addrs = ADDR_SETS.find((a) => a.id === addrSet)!.addrs;
   const trans = useMemo(() => translate(addrs, TCFG), [addrs]);
-  const total = 1 + (mode === 'replace' ? repl.length : trans.length);
-  const player = useStepPlayer(total, mode === 'replace' ? 1200 : 1400, `${mode}|${algo}|${frames}|${refs.join(',')}|${addrSet}`);
+  const aset = ALLOC_SETS.find((a) => a.id === allocSet)!;
+  const aInitial = useMemo(() => aset.initial(), [aset]);
+  const alloc = useMemo(() => allocate(aInitial, aset.ops, fit, partitioning), [aInitial, aset, fit, partitioning]);
+  const aColors = useMemo(() => colorMap([...new Set(aset.ops.filter((o) => o.op !== 'compact').map((o) => (o as { p: string }).p))]), [aset]);
+  const total = 1 + (mode === 'replace' ? repl.length : mode === 'translate' ? trans.length : alloc.length);
+  const player = useStepPlayer(total, mode === 'replace' ? 1200 : 1400, `${mode}|${algo}|${frames}|${refs.join(',')}|${addrSet}|${fit}|${partitioning}|${allocSet}`);
   usePlaybackKeys(player);
   const startStep = Number(params.get('step'));
   useEffect(() => {
@@ -49,6 +91,7 @@ export default function MemoryLab() {
   const idx = player.index - 1;
   const rs = mode === 'replace' && idx >= 0 ? repl[idx] : null;
   const ts: TransStep | null = mode === 'translate' && idx >= 0 ? trans[idx] : null;
+  const as = mode === 'allocate' && idx >= 0 ? alloc[idx] : null;
 
   const view = (() => {
     if (mode === 'replace') {
@@ -59,6 +102,16 @@ export default function MemoryLab() {
       const why = k(`why.${algo}`, { victim: rs.victim, loaded: m?.loaded ?? 0, last: m?.lastUse ?? 0, next: m?.nextUse === null || m?.nextUse === undefined ? k('never') : String(m.nextUse), count: m?.count ?? 0 });
       return { title: k('repl.faultTitle'), body: [k('repl.faultEvict', { page: rs.page, frame: rs.frame, victim: rs.victim }), why] };
     }
+    if (mode === 'allocate') {
+      if (!as) return { title: k(`fit.${fit}`), body: [k(`fitAbout.${fit}`), k(`part.${partitioning}About`)] };
+      if (as.kind === 'alloc') {
+        const hole = (idx > 0 ? alloc[idx - 1].blocks : aInitial).find((b) => b.start === as.chosen && b.owner === null);
+        return { title: k('alloc.title.alloc'), body: [k(`alloc.why.${fit}`, { p: as.p!, size: as.size!, hole: hole?.size ?? 0, at: as.chosen ?? 0, n: as.candidates.length }), ...(partitioning === 'fixed' ? [k('alloc.internalNote', { waste: (hole?.size ?? 0) - as.size! })] : [])] };
+      }
+      if (as.kind === 'fail') return { title: k('alloc.title.fail'), body: [k(as.externalFrag ? 'alloc.failExternal' : 'alloc.fail', { p: as.p!, size: as.size!, free: as.freeTotal, largest: as.largestHole })] };
+      if (as.kind === 'free') return { title: k('alloc.title.free'), body: [k('alloc.free', { p: as.p! })] };
+      return { title: k('alloc.title.compact'), body: [k(partitioning === 'fixed' ? 'alloc.compactFixed' : 'alloc.compact', { free: as.freeTotal })] };
+    }
     if (!ts) return { title: k('trans.title'), body: [k('trans.about')] };
     const d = { va: hex(ts.va), page: ts.page, offset: hex(ts.offset, 3), frame: ts.frame ?? '—', pa: ts.pa === null ? '—' : hex(ts.pa), victim: ts.victim ?? '' };
     return { title: k(`trans.kind.${ts.kind}`), body: [k(`trans.${ts.kind}`, d)] };
@@ -66,7 +119,7 @@ export default function MemoryLab() {
 
   const modeSwitch = (
     <div className="flex shrink-0 border border-hair" role="radiogroup" aria-label={k('mode')}>
-      {(['replace', 'translate'] as const).map((m, i) => (
+      {(['replace', 'translate', 'allocate'] as const).map((m, i) => (
         <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className={`h-10 px-4 text-xs font-bold uppercase tracking-[0.1em] ${i ? 'border-s border-hair' : ''} ${mode === m ? 'bg-play text-white' : 'text-ink hover:bg-xbg'}`}>
           {k(`modes.${m}`)}
         </button>
@@ -82,7 +135,7 @@ export default function MemoryLab() {
 
   return (
     <div className="flex h-dvh flex-col gap-3 bg-xbg p-3" style={{ fontFamily: 'var(--font-tech)' }}>
-      <ExplorerHeader subject={mode === 'replace' ? k(`algo.${algo}`) : k('trans.title')} topic={k('topic')} steps={total} index={player.index} panels={panels} onTogglePanel={(p) => setPanels((x) => ({ ...x, [p]: !x[p] }))} extra={modeSwitch} />
+      <ExplorerHeader subject={mode === 'replace' ? k(`algo.${algo}`) : mode === 'allocate' ? k(`fit.${fit}`) : k('trans.title')} topic={k('topic')} steps={total} index={player.index} panels={panels} onTogglePanel={(p) => setPanels((x) => ({ ...x, [p]: !x[p] }))} extra={modeSwitch} />
       <div className="grid min-h-0 flex-1 gap-3" style={gridStyle}>
         {panels.left && (
           <section className="flex min-h-0 flex-col overflow-y-auto border border-hair bg-panel p-4" style={{ gridArea: 'left' }}>
@@ -116,6 +169,43 @@ export default function MemoryLab() {
                   ))}
                 </div>
               </>
+            ) : mode === 'allocate' ? (
+              <>
+                <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink">{k('placement')}</h2>
+                <ul className="mt-1.5 space-y-1">
+                  {FITS.map((f) => (
+                    <li key={f}>
+                      <button className={item(f === fit)} onClick={() => setFit(f)} aria-current={f === fit ? 'true' : undefined}>
+                        {k(`fit.${f}`)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">{k('partitions')}</h3>
+                <div className="mt-1 flex border border-hair">
+                  {(['variable', 'fixed'] as const).map((p) => (
+                    <button key={p} onClick={() => setPartitioning(p)} aria-pressed={partitioning === p} className={`flex-1 py-1.5 text-[12px] font-bold ${partitioning === p ? 'bg-play text-white' : 'text-ink hover:bg-xbg'}`}>
+                      {k(`part.${p}`)}
+                    </button>
+                  ))}
+                </div>
+                <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">{k('requests')}</h3>
+                <div className="mt-1 space-y-1">
+                  {ALLOC_SETS.map((a) => (
+                    <button key={a.id} className={item(a.id === allocSet)} onClick={() => setAllocSet(a.id)}>
+                      {k(`allocSet.${a.id}`)}
+                    </button>
+                  ))}
+                </div>
+                <ol className="mt-3 space-y-0.5 font-mono text-[12px]">
+                  {aset.ops.map((o, i) => (
+                    <li key={i} className={idx === i ? 'font-bold text-play' : i < idx ? 'text-ink' : 'text-ink-soft'}>
+                      {i + 1}. {o.op === 'alloc' ? `${o.p}: ${o.size} KB` : o.op === 'free' ? `free(${o.p})` : k('alloc.compactOp')}
+                      {i <= idx && alloc[i]?.kind === 'fail' ? ' ✕' : ''}
+                    </li>
+                  ))}
+                </ol>
+              </>
             ) : (
               <>
                 <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink">{k('addresses')}</h2>
@@ -140,7 +230,7 @@ export default function MemoryLab() {
         )}
 
         <section className="relative flex min-h-0 flex-col overflow-auto border border-hair bg-panel p-4" style={{ gridArea: 'center' }}>
-          {mode === 'replace' ? <ReplGrid refs={refs} steps={repl} idx={idx} frames={frames} algo={algo} k={k} /> : <TransView step={ts} k={k} />}
+          {mode === 'replace' ? <ReplGrid refs={refs} steps={repl} idx={idx} frames={frames} algo={algo} k={k} /> : mode === 'allocate' ? <AllocView step={as} initial={aInitial} colors={aColors} k={k} /> : <TransView step={ts} k={k} />}
           <FloatingPlayback>
             <PlaybackBar player={player} />
           </FloatingPlayback>
@@ -159,7 +249,7 @@ export default function MemoryLab() {
             ))}
             <div className="mt-4 border-s-2 border-ink-soft/50 bg-xbg px-3 py-2 text-[12px] leading-relaxed text-ink-soft">
               <span className="me-1.5 font-bold uppercase tracking-[0.1em] text-ink">{k('realTitle')}</span>
-              {k(mode === 'replace' ? 'real.replace' : 'real.translate')}
+              {k(mode === 'replace' ? 'real.replace' : mode === 'allocate' ? 'real.allocate' : 'real.translate')}
             </div>
           </section>
         )}

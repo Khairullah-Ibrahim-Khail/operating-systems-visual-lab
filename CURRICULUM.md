@@ -2011,6 +2011,8 @@ Each process occupies one contiguous block.
 
 **Prerequisites:** `m08-protection`
 
+**Lab:** `memory`
+
 ### Fixed Partitioning (`m08-fixed-partitioning`)
 
 Memory divided into partitions at boot.
@@ -2020,6 +2022,8 @@ Memory divided into partitions at boot.
 - Simulate fixed partitions and measure internal fragmentation.
 
 **Prerequisites:** `m08-contiguous`
+
+**Lab:** `memory`
 
 ### Variable Partitioning (`m08-variable-partitioning`)
 
@@ -2031,6 +2035,8 @@ Partitions created to fit each process.
 
 **Prerequisites:** `m08-contiguous`
 
+**Lab:** `memory`
+
 ### First Fit (`m08-first-fit`)
 
 Allocate the first hole large enough.
@@ -2040,6 +2046,8 @@ Allocate the first hole large enough.
 - Simulate first-fit allocation and deallocation.
 
 **Prerequisites:** `m08-variable-partitioning`
+
+**Lab:** `memory`
 
 ### Best Fit (`m08-best-fit`)
 
@@ -2051,6 +2059,8 @@ Allocate the smallest hole large enough.
 
 **Prerequisites:** `m08-first-fit`
 
+**Lab:** `memory`
+
 ### Worst Fit (`m08-worst-fit`)
 
 Allocate the largest hole.
@@ -2060,6 +2070,8 @@ Allocate the largest hole.
 - Simulate worst fit and explain its rationale and results.
 
 **Prerequisites:** `m08-first-fit`
+
+**Lab:** `memory`
 
 ### Next Fit (`m08-next-fit`)
 
@@ -2071,6 +2083,8 @@ First fit starting from where the last search ended.
 
 **Prerequisites:** `m08-first-fit`
 
+**Lab:** `memory`
+
 ### Internal Fragmentation (`m08-internal-fragmentation`)
 
 Unused space inside an allocated block.
@@ -2080,6 +2094,8 @@ Unused space inside an allocated block.
 - Compute internal fragmentation for fixed partitions and paging.
 
 **Prerequisites:** `m08-fixed-partitioning`
+
+**Lab:** `memory`
 
 ### External Fragmentation (`m08-external-fragmentation`)
 
@@ -2091,6 +2107,8 @@ Free memory split into holes too small to use.
 
 **Prerequisites:** `m08-variable-partitioning`
 
+**Lab:** `memory`
+
 ### Compaction (`m08-compaction`)
 
 Moving allocated blocks together to merge holes.
@@ -2100,6 +2118,8 @@ Moving allocated blocks together to merge holes.
 - Simulate compaction and compute the amount of memory moved.
 
 **Prerequisites:** `m08-external-fragmentation`
+
+**Lab:** `memory`
 
 ### Paging (`m08-paging`)
 

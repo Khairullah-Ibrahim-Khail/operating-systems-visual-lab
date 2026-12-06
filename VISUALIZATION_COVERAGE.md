@@ -6,11 +6,11 @@ Legend: ✅ completed · 🟡 in progress · ⬜ not started · — not applicab
 
 | Dimension | ✅ | 🟡 | ⬜ |
 |---|---|---|---|
-| content | 105 | 9 | 279 |
-| diagram | 114 | 0 | 279 |
-| animation | 106 | 0 | 279 |
-| simulation | 110 | 4 | 279 |
-| testing | 114 | 0 | 279 |
+| content | 115 | 9 | 269 |
+| diagram | 124 | 0 | 269 |
+| animation | 116 | 0 | 269 |
+| simulation | 120 | 4 | 269 |
+| testing | 124 | 0 | 269 |
 
 Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, `ipc`, `synchronization`, `deadlocks`, `memory`.
 
@@ -229,16 +229,16 @@ Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, 
 | Execution-Time Binding | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Relocation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Memory Protection | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Contiguous Allocation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Fixed Partitioning | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Variable Partitioning | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| First Fit | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Best Fit | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Worst Fit | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Next Fit | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Internal Fragmentation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| External Fragmentation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Compaction | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Contiguous Allocation | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Fixed Partitioning | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Variable Partitioning | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| First Fit | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Best Fit | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Worst Fit | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Next Fit | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Internal Fragmentation | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| External Fragmentation | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Compaction | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Paging | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Page Tables | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Multilevel Page Tables | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
