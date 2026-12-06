@@ -277,6 +277,10 @@ export const en = {
   },
   lab: {
     back: 'Back to {module}',
+    dl: {
+      title: 'Deadlocks Lab',
+      description: 'Resource-allocation graphs with detection, recovery and prevention, and the Banker’s algorithm step by step.',
+    },
     sync: {
       title: 'Synchronization Lab',
       description: 'Race conditions, locks, spinlocks, Peterson, compare-and-swap, semaphores, condition variables and classic problems — instruction by instruction.',
@@ -419,6 +423,62 @@ export const en = {
       dispatch: 'scheduler dispatch',
       interrupt: 'interrupt',
       exit: 'exit',
+    },
+  },
+  dl: {
+    topic: 'Deadlocks',
+    group: { rag: 'Resource-allocation graph', banker: 'Banker’s algorithm' },
+    legend: {
+      rag: 'Circle = process · box = resource, one dot per instance · dashed arrow P → R = request · solid arrow R → P = assignment · red = cycle / deadlock.',
+      banker: 'Need = Max − Allocation. Green row: Need ≤ Work, the process can finish; red row: it cannot (yet).',
+    },
+    col: { allocation: 'Allocation', max: 'Max', need: 'Need', finish: 'Finish', work: 'Work', available: 'Available', sequence: 'Safe sequence' },
+    realTitle: 'In real systems',
+    real: {
+      rag: 'Linux and Windows do not detect deadlocks between user-space locks: preventing them (for example by always taking locks in the same order) is the programmer’s job. The Linux kernel checks its own lock order with lockdep in debug builds, and Windows Driver Verifier can detect lock-order problems in drivers. Database systems do detect deadlocks with wait-for graphs and abort one transaction.',
+      banker: 'The Banker’s algorithm needs every process’s maximum demand in advance, which general-purpose systems do not know, so Linux and Windows do not use it. It is a model of deadlock avoidance; the idea of a safe state appears in admission control (for example Linux SCHED_DEADLINE refuses tasks that would overload the CPU).',
+    },
+    rag: {
+      title: { grant: 'Resource granted', wait: 'Request must wait', release: 'Resource released', abort: 'Process aborted', finish: 'Process finishes', deadlock: 'Deadlock' },
+      grant: '{p} requests {r}; an instance is free, so it is assigned at once (edge {r} → {p}).',
+      wait: '{p} requests {r}, but every instance is held: {p} waits (request edge {p} → {r}).',
+      release: '{p} releases {r}.',
+      abort: 'Recovery: the system aborts {p}. Everything it held is released and its requests are cancelled.',
+      finish: '{p} finishes and releases all its resources.',
+      granted: 'Waiting requests are now satisfied: {granted}.',
+      deadlock: 'The detection algorithm finds a deadlock: {list} wait for each other and none can ever continue. Mutual exclusion, hold-and-wait, no preemption and circular wait all hold.',
+      cycleOnly: 'The graph has a cycle through {list}, but it is not a deadlock: the resources have more than one instance, and the detection algorithm finds an order in which every process can finish.',
+    },
+    bank: {
+      title: { request: 'Resource request', start: 'Safety check starts', fits: 'Need ≤ Work: can finish', noFit: 'Need > Work: not yet', finish: 'Process finishes', safe: 'Safe state', unsafe: 'Unsafe state', granted: 'Request granted', wait: 'Request must wait', denied: 'Request denied', exceedsNeed: 'Error: above maximum' },
+      start: 'Start with Work = Available = {work} and no process finished.',
+      fits: '{p} needs {need} and Work is {work}: enough. {p} could get everything it still needs and finish.',
+      noFit: '{p} needs {need}, but Work is only {work}: not enough now. Look at the next process.',
+      finish: '{p} finishes and returns its allocation {alloc}: Work becomes {work}.',
+      safe: 'Every process can finish, so the state is safe. Safe sequence: {seq}. (Any order that works is a safe sequence; the textbook lists P1, P3, P4, P2, P0.)',
+      unsafe: 'No remaining process can finish with Work = {work}: the state is unsafe — a deadlock could follow.',
+      request: {
+        granted: '{p} requests {req}. It is within its need {need} and the available {avail}, so the system pretends to grant it and checks whether the new state is safe.',
+        denied: '{p} requests {req}. It is within its need {need} and the available {avail}, so the system pretends to grant it and checks whether the new state is safe.',
+        wait: '{p} requests {req}, but only {avail} is available: it must wait — no safety check is needed.',
+        exceedsNeed: '{p} requests {req}, more than its remaining need {need}: an error, the process broke its declared maximum.',
+      },
+      outcome: {
+        granted: 'The new state is safe, so the request is granted.',
+        denied: 'The new state would be unsafe, so the request is denied and the process waits, although the resources are free.',
+        wait: 'The process waits until enough resources are available.',
+        exceedsNeed: 'The request is refused.',
+      },
+    },
+    scenario: {
+      deadlock: { title: 'Deadlock (one instance each)', about: 'P1 holds R1 and wants R2; P2 holds R2 and wants R1. With one instance per resource, the cycle in the graph is a deadlock.' },
+      recovery: { title: 'Recovery by aborting a process', about: 'The same deadlock, then recovery: the system aborts P2, releasing R2, which goes to P1.' },
+      'cycle-no-deadlock': { title: 'Cycle without deadlock', about: 'Silberschatz Fig. 8.10: resources with two instances. The graph has a cycle, but P4 can finish and release R2, so there is no deadlock.' },
+      prevention: { title: 'Prevention: lock ordering', about: 'Both processes take R1 before R2. P2 waits for R1 instead of holding R2, so circular wait — and therefore deadlock — cannot occur.' },
+      'banker-safety': { title: 'Safety algorithm', about: 'Silberschatz’s example: five processes and three resource types (A = 10, B = 5, C = 7 instances). Is the state safe?' },
+      'banker-grant': { title: 'Request granted: P1 (1, 0, 2)', about: 'P1 asks for (1, 0, 2). The system tries it and runs the safety algorithm on the resulting state.' },
+      'banker-wait': { title: 'Request waits: P4 (3, 3, 0)', about: 'After P1’s request, P4 asks for (3, 3, 0), more than is available.' },
+      'banker-deny': { title: 'Request denied: P0 (0, 2, 0)', about: 'After P1’s request, P0 asks for (0, 2, 0). The resources are free, but granting them would leave an unsafe state.' },
     },
   },
   sync: {

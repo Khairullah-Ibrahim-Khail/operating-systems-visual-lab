@@ -36,12 +36,16 @@ _Last updated: 2026-12-06._ Topic-level status for all 393 topics is generated i
 - Race condition, mutex, spinlock (test-and-set), Peterson, compare-and-swap, counting semaphore,
   producer–consumer, condition variable, dining philosophers; per-OS API names and notes.
 
+### Module 7 — Deadlocks (lab `deadlocks`)
+- Resource-allocation graphs (detection, recovery, prevention) and the Banker's algorithm
+  (safety check, requests granted / waiting / denied), verified against Silberschatz.
+
 ### Tests
-165 tests: textbook worked examples, Linux/Windows behaviour, multi-core rules, trace replay,
+174 tests: textbook worked examples, Linux/Windows behaviour, multi-core rules, trace replay,
 real-time scheduling, UI integration, curriculum audit.
 
 ## Current work
-- Module 7 — Deadlocks lab (resource-allocation graph, detection, Banker's algorithm).
+- Module 8/9 — Memory management and virtual memory (paging, address translation, page replacement).
 
 ## Remaining work
 - Labs for the other modules (threads, synchronization, deadlocks, memory, virtual memory, file
@@ -59,6 +63,6 @@ real-time scheduling, UI integration, curriculum audit.
 - Laptop/desktop layout only; English only.
 
 ## Next implementation tasks
-1. Deadlocks lab: resource-allocation graph, wait-for graph, detection, Banker's algorithm.
-2. Synchronization: readers–writers, sleeping barber, memory barriers.
+1. Memory lab: paging and address translation, TLB, page faults, page replacement (FIFO, OPT, LRU, Clock).
+2. Synchronization: readers–writers, sleeping barber, memory barriers; deadlocks: wait-for graph drawing, resource preemption.
 3. Threads lab (user vs kernel threads, threading models).

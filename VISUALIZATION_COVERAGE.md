@@ -6,13 +6,13 @@ Legend: ✅ completed · 🟡 in progress · ⬜ not started · — not applicab
 
 | Dimension | ✅ | 🟡 | ⬜ |
 |---|---|---|---|
-| content | 71 | 9 | 313 |
-| diagram | 80 | 0 | 313 |
-| animation | 72 | 0 | 313 |
-| simulation | 76 | 4 | 313 |
-| testing | 80 | 0 | 313 |
+| content | 87 | 9 | 297 |
+| diagram | 96 | 0 | 297 |
+| animation | 88 | 0 | 297 |
+| simulation | 92 | 4 | 297 |
+| testing | 96 | 0 | 297 |
 
-Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, `ipc`, `synchronization`.
+Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, `ipc`, `synchronization`, `deadlocks`.
 
 ## Module 1: Introduction to Operating Systems
 
@@ -197,24 +197,24 @@ Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, 
 
 | Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
 |---|---|---|---|---|---|---|
-| Deadlock Definition | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Necessary Conditions | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Mutual Exclusion | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Hold and Wait | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| No Preemption | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Circular Wait | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Resource Allocation Graphs | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Deadlock Definition | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `deadlocks` |
+| Necessary Conditions | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `deadlocks` |
+| Mutual Exclusion | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `deadlocks` |
+| Hold and Wait | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `deadlocks` |
+| No Preemption | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `deadlocks` |
+| Circular Wait | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `deadlocks` |
+| Resource Allocation Graphs | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `deadlocks` |
 | Wait-For Graphs | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Deadlock Prevention | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Deadlock Avoidance | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Deadlock Detection | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Deadlock Recovery | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Deadlock Prevention | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `deadlocks` |
+| Deadlock Avoidance | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `deadlocks` |
+| Deadlock Detection | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `deadlocks` |
+| Deadlock Recovery | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `deadlocks` |
 | Resource Preemption | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Process Termination | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Banker’s Algorithm | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Safe State | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Unsafe State | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Safe Sequence | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Process Termination | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `deadlocks` |
+| Banker’s Algorithm | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `deadlocks` |
+| Safe State | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `deadlocks` |
+| Unsafe State | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `deadlocks` |
+| Safe Sequence | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `deadlocks` |
 
 ## Module 8: Memory Management
 

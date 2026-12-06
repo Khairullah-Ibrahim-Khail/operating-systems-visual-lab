@@ -47,6 +47,13 @@ uses.
 - Code shown in each API (Theory / POSIX threads / Win32), with notes on futexes and critical
   sections; critical-section occupancy, lock owners and wait queues, interleaving strip.
 
+### Deadlocks Lab
+- Resource-allocation graphs: requests, assignments, cycles, the detection algorithm (a cycle
+  without deadlock when resources have several instances), recovery by aborting a process,
+  prevention by lock ordering.
+- Banker's algorithm on Silberschatz's example: Allocation, Max, Need, Work, Finish, safe
+  sequence; requests that are granted, must wait, or are denied as unsafe.
+
 ### Real-Time Scheduling Lab
 - Periodic tasks (C, T, D, phase) under **Rate Monotonic** and **Earliest Deadline First**.
 - Animated timeline with releases, deadlines and deadline misses; ready jobs in priority order.
@@ -90,8 +97,8 @@ src/
   app/              routes, layout, lab registry (labs.ts)
   curriculum/       modules, topics, statuses, completeness audit
   i18n/             message catalogue (locales/en)
-  labs/             interactive labs (cpu-scheduling, realtime-scheduling, process, ipc, sync)
-  simulations/      pure simulation engines, no UI (cpu-scheduling, realtime, process, ipc, sync)
+  labs/             interactive labs (cpu-scheduling, realtime-scheduling, process, ipc, sync, deadlock)
+  simulations/      pure simulation engines, no UI (cpu-scheduling, realtime, process, ipc, sync, deadlock)
   visualizations/   2D/3D scenes, charts, colours
   learning/         lesson content
 tests/              engine, unit and integration tests

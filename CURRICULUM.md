@@ -1701,6 +1701,8 @@ A set of processes each waiting for an event only another member can cause.
 
 **Prerequisites:** `m06-semaphores`
 
+**Lab:** `deadlocks`
+
 ### Necessary Conditions (`m07-necessary-conditions`)
 
 The four Coffman conditions that must all hold for deadlock.
@@ -1710,6 +1712,8 @@ The four Coffman conditions that must all hold for deadlock.
 - State the four necessary conditions and explain why all must hold simultaneously.
 
 **Prerequisites:** `m07-definition`
+
+**Lab:** `deadlocks`
 
 ### Mutual Exclusion (`m07-mutual-exclusion`)
 
@@ -1721,6 +1725,8 @@ At least one resource is non-sharable.
 
 **Prerequisites:** `m07-necessary-conditions`
 
+**Lab:** `deadlocks`
+
 ### Hold and Wait (`m07-hold-and-wait`)
 
 A process holds resources while waiting for more.
@@ -1730,6 +1736,8 @@ A process holds resources while waiting for more.
 - Recognise hold-and-wait in a resource allocation graph.
 
 **Prerequisites:** `m07-necessary-conditions`
+
+**Lab:** `deadlocks`
 
 ### No Preemption (`m07-no-preemption`)
 
@@ -1741,6 +1749,8 @@ Resources cannot be forcibly taken from a process.
 
 **Prerequisites:** `m07-necessary-conditions`
 
+**Lab:** `deadlocks`
+
 ### Circular Wait (`m07-circular-wait`)
 
 A cycle of processes each waiting for the next.
@@ -1751,6 +1761,8 @@ A cycle of processes each waiting for the next.
 
 **Prerequisites:** `m07-necessary-conditions`
 
+**Lab:** `deadlocks`
+
 ### Resource Allocation Graphs (`m07-rag`)
 
 Process and resource vertices with request and assignment edges.
@@ -1760,6 +1772,8 @@ Process and resource vertices with request and assignment edges.
 - Build a RAG and decide whether a cycle implies deadlock for single- and multi-instance resources.
 
 **Prerequisites:** `m07-necessary-conditions`
+
+**Lab:** `deadlocks`
 
 ### Wait-For Graphs (`m07-wait-for-graph`)
 
@@ -1781,6 +1795,8 @@ Design rules that make one necessary condition impossible.
 
 **Prerequisites:** `m07-necessary-conditions`
 
+**Lab:** `deadlocks`
+
 ### Deadlock Avoidance (`m07-avoidance`)
 
 Granting requests only if the system stays in a safe state.
@@ -1790,6 +1806,8 @@ Granting requests only if the system stays in a safe state.
 - Explain the difference between avoidance and prevention.
 
 **Prerequisites:** `m07-safe-state`
+
+**Lab:** `deadlocks`
 
 ### Deadlock Detection (`m07-detection`)
 
@@ -1801,6 +1819,8 @@ Periodically checking for deadlock with a detection algorithm.
 
 **Prerequisites:** `m07-rag`
 
+**Lab:** `deadlocks`
+
 ### Deadlock Recovery (`m07-recovery`)
 
 Breaking a deadlock once it is detected.
@@ -1810,6 +1830,8 @@ Breaking a deadlock once it is detected.
 - Compare recovery by termination and by preemption.
 
 **Prerequisites:** `m07-detection`
+
+**Lab:** `deadlocks`
 
 ### Resource Preemption (`m07-resource-preemption`)
 
@@ -1831,6 +1853,8 @@ Aborting all deadlocked processes or one at a time.
 
 **Prerequisites:** `m07-recovery`
 
+**Lab:** `deadlocks`
+
 ### Banker’s Algorithm (`m07-bankers`)
 
 Dijkstra’s avoidance algorithm for multiple resource instances.
@@ -1840,6 +1864,8 @@ Dijkstra’s avoidance algorithm for multiple resource instances.
 - Run the safety and resource-request algorithms step by step on Allocation, Max, Need and Available.
 
 **Prerequisites:** `m07-safe-state`
+
+**Lab:** `deadlocks`
 
 ### Safe State (`m07-safe-state`)
 
@@ -1851,6 +1877,8 @@ A state from which all processes can finish in some order.
 
 **Prerequisites:** `m07-definition`
 
+**Lab:** `deadlocks`
+
 ### Unsafe State (`m07-unsafe-state`)
 
 A state with no safe sequence; not necessarily deadlocked.
@@ -1861,6 +1889,8 @@ A state with no safe sequence; not necessarily deadlocked.
 
 **Prerequisites:** `m07-safe-state`
 
+**Lab:** `deadlocks`
+
 ### Safe Sequence (`m07-safe-sequence`)
 
 An ordering in which each process’s needs can be met.
@@ -1870,6 +1900,8 @@ An ordering in which each process’s needs can be met.
 - Find a safe sequence by hand and confirm it with the simulator.
 
 **Prerequisites:** `m07-safe-state`
+
+**Lab:** `deadlocks`
 
 ## Module 8: Memory Management
 
