@@ -1451,6 +1451,8 @@ Outcomes that depend on the interleaving of concurrent operations.
 
 **Prerequisites:** `m05-thread-synchronization`
 
+**Lab:** `synchronization`
+
 ### Critical Section Problem (`m06-critical-section`)
 
 Entry, critical, exit and remainder sections.
@@ -1460,6 +1462,8 @@ Entry, critical, exit and remainder sections.
 - State the critical-section problem and the structure of a solution.
 
 **Prerequisites:** `m06-race-conditions`
+
+**Lab:** `synchronization`
 
 ### Mutual Exclusion (`m06-mutual-exclusion`)
 
@@ -1471,6 +1475,8 @@ At most one process in its critical section at a time.
 
 **Prerequisites:** `m06-critical-section`
 
+**Lab:** `synchronization`
+
 ### Progress (`m06-progress`)
 
 If no one is in the critical section, the choice of who enters next cannot be postponed indefinitely.
@@ -1480,6 +1486,8 @@ If no one is in the critical section, the choice of who enters next cannot be po
 - Identify protocols that violate progress (e.g. strict alternation).
 
 **Prerequisites:** `m06-critical-section`
+
+**Lab:** `synchronization`
 
 ### Bounded Waiting (`m06-bounded-waiting`)
 
@@ -1491,6 +1499,8 @@ A bound on how many times others can enter before a waiting process does.
 
 **Prerequisites:** `m06-critical-section`
 
+**Lab:** `synchronization`
+
 ### Peterson’s Solution (`m06-peterson`)
 
 A two-process software solution using flag[] and turn.
@@ -1500,6 +1510,8 @@ A two-process software solution using flag[] and turn.
 - Step through Peterson’s algorithm and argue all three requirements; explain why it can fail on modern hardware without memory barriers.
 
 **Prerequisites:** `m06-mutual-exclusion`, `m06-progress`, `m06-bounded-waiting`
+
+**Lab:** `synchronization`
 
 ### Mutex Locks (`m06-mutex`)
 
@@ -1511,6 +1523,8 @@ acquire()/release() around a critical section.
 
 **Prerequisites:** `m06-critical-section`
 
+**Lab:** `synchronization`
+
 ### Spinlocks (`m06-spinlocks`)
 
 Locks that busy-wait instead of sleeping.
@@ -1520,6 +1534,8 @@ Locks that busy-wait instead of sleeping.
 - Explain when spinning beats sleeping (short critical sections on multiprocessors).
 
 **Prerequisites:** `m06-mutex`
+
+**Lab:** `synchronization`
 
 ### Semaphores (`m06-semaphores`)
 
@@ -1531,6 +1547,8 @@ Integer synchronization variables with wait() and signal().
 
 **Prerequisites:** `m06-mutex`
 
+**Lab:** `synchronization`
+
 ### Binary Semaphores (`m06-binary-semaphores`)
 
 Semaphores restricted to 0 and 1.
@@ -1540,6 +1558,8 @@ Semaphores restricted to 0 and 1.
 - Compare binary semaphores with mutex locks (ownership).
 
 **Prerequisites:** `m06-semaphores`
+
+**Lab:** `synchronization`
 
 ### Counting Semaphores (`m06-counting-semaphores`)
 
@@ -1551,6 +1571,8 @@ Semaphores that count available instances of a resource.
 
 **Prerequisites:** `m06-semaphores`
 
+**Lab:** `synchronization`
+
 ### Monitors (`m06-monitors`)
 
 A language construct that bundles shared data with procedures that execute mutually exclusively.
@@ -1560,6 +1582,8 @@ A language construct that bundles shared data with procedures that execute mutua
 - Explain monitor structure and the entry queue.
 
 **Prerequisites:** `m06-semaphores`
+
+**Lab:** `synchronization`
 
 ### Condition Variables (`m06-condition-variables`)
 
@@ -1571,6 +1595,8 @@ wait() and signal() inside a monitor; signal-and-wait vs signal-and-continue.
 
 **Prerequisites:** `m06-monitors`
 
+**Lab:** `synchronization`
+
 ### Atomic Operations (`m06-atomic-operations`)
 
 Indivisible hardware operations and atomic variables.
@@ -1580,6 +1606,8 @@ Indivisible hardware operations and atomic variables.
 - Explain why count++ is not atomic and how atomic increment fixes it.
 
 **Prerequisites:** `m06-race-conditions`
+
+**Lab:** `synchronization`
 
 ### Test-and-Set (`m06-test-and-set`)
 
@@ -1591,6 +1619,8 @@ An atomic instruction that reads and sets a word.
 
 **Prerequisites:** `m06-atomic-operations`
 
+**Lab:** `synchronization`
+
 ### Compare-and-Swap (`m06-compare-and-swap`)
 
 An atomic conditional update; basis of lock-free algorithms.
@@ -1601,6 +1631,8 @@ An atomic conditional update; basis of lock-free algorithms.
 
 **Prerequisites:** `m06-atomic-operations`
 
+**Lab:** `synchronization`
+
 ### Producer–Consumer Problem (`m06-producer-consumer`)
 
 Bounded buffer shared by producers and consumers.
@@ -1610,6 +1642,8 @@ Bounded buffer shared by producers and consumers.
 - Solve the bounded-buffer problem with semaphores and observe blocking when full/empty.
 
 **Prerequisites:** `m06-counting-semaphores`
+
+**Lab:** `synchronization`
 
 ### Readers–Writers Problem (`m06-readers-writers`)
 
@@ -1630,6 +1664,8 @@ Five philosophers, five forks: deadlock and starvation in resource acquisition.
 - Show the naive solution deadlocking and compare deadlock-free solutions.
 
 **Prerequisites:** `m06-semaphores`
+
+**Lab:** `synchronization`
 
 ### Sleeping Barber Problem (`m06-sleeping-barber`)
 

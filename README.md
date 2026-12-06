@@ -40,6 +40,13 @@ uses.
   sockets — and the Windows equivalents (`CreatePipe`, `\.\pipe\…`, file mapping,
   `TerminateProcess`; Windows has no signals). Source of both processes with the executing line.
 
+### Synchronization Lab
+- Threads interleave one instruction at a time on shared data: race condition (lost update),
+  mutex, test-and-set spinlock, Peterson's solution, compare-and-swap, counting semaphore,
+  producer–consumer, condition variable, dining philosophers (deadlock detected).
+- Code shown in each API (Theory / POSIX threads / Win32), with notes on futexes and critical
+  sections; critical-section occupancy, lock owners and wait queues, interleaving strip.
+
 ### Real-Time Scheduling Lab
 - Periodic tasks (C, T, D, phase) under **Rate Monotonic** and **Earliest Deadline First**.
 - Animated timeline with releases, deadlines and deadline misses; ready jobs in priority order.
@@ -83,8 +90,8 @@ src/
   app/              routes, layout, lab registry (labs.ts)
   curriculum/       modules, topics, statuses, completeness audit
   i18n/             message catalogue (locales/en)
-  labs/             interactive labs (cpu-scheduling, realtime-scheduling, process, ipc)
-  simulations/      pure simulation engines, no UI (cpu-scheduling, realtime, process, ipc)
+  labs/             interactive labs (cpu-scheduling, realtime-scheduling, process, ipc, sync)
+  simulations/      pure simulation engines, no UI (cpu-scheduling, realtime, process, ipc, sync)
   visualizations/   2D/3D scenes, charts, colours
   learning/         lesson content
 tests/              engine, unit and integration tests

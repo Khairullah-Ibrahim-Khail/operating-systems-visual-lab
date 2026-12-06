@@ -32,6 +32,11 @@ export const LABS: readonly LabDefinition[] = [
     messages: 'lab.ipc',
     component: lazy(() => import('@/labs/ipc/IpcLab')),
   },
+  {
+    id: 'synchronization',
+    messages: 'lab.sync',
+    component: lazy(() => import('@/labs/sync/SyncLab')),
+  },
 ];
 
 export const IMPLEMENTED_LAB_IDS: ReadonlySet<string> = new Set(LABS.map((l) => l.id));

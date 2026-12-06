@@ -6,13 +6,13 @@ Legend: ✅ completed · 🟡 in progress · ⬜ not started · — not applicab
 
 | Dimension | ✅ | 🟡 | ⬜ |
 |---|---|---|---|
-| content | 56 | 6 | 331 |
-| diagram | 62 | 0 | 331 |
-| animation | 54 | 0 | 331 |
-| simulation | 61 | 1 | 331 |
-| testing | 62 | 0 | 331 |
+| content | 71 | 9 | 313 |
+| diagram | 80 | 0 | 313 |
+| animation | 72 | 0 | 313 |
+| simulation | 76 | 4 | 313 |
+| testing | 80 | 0 | 313 |
 
-Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, `ipc`.
+Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, `ipc`, `synchronization`.
 
 ## Module 1: Introduction to Operating Systems
 
@@ -171,25 +171,25 @@ Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, 
 
 | Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
 |---|---|---|---|---|---|---|
-| Race Conditions | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Critical Section Problem | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Mutual Exclusion | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Progress | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Bounded Waiting | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Peterson’s Solution | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Mutex Locks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Spinlocks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Semaphores | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Binary Semaphores | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Counting Semaphores | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Monitors | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Condition Variables | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Atomic Operations | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Test-and-Set | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Compare-and-Swap | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Producer–Consumer Problem | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Race Conditions | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `synchronization` |
+| Critical Section Problem | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `synchronization` |
+| Mutual Exclusion | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `synchronization` |
+| Progress | 🟡 | ✅ | ✅ | 🟡 | ✅ | `synchronization` |
+| Bounded Waiting | 🟡 | ✅ | ✅ | 🟡 | ✅ | `synchronization` |
+| Peterson’s Solution | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `synchronization` |
+| Mutex Locks | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `synchronization` |
+| Spinlocks | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `synchronization` |
+| Semaphores | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `synchronization` |
+| Binary Semaphores | 🟡 | ✅ | ✅ | 🟡 | ✅ | `synchronization` |
+| Counting Semaphores | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `synchronization` |
+| Monitors | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `synchronization` |
+| Condition Variables | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `synchronization` |
+| Atomic Operations | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `synchronization` |
+| Test-and-Set | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `synchronization` |
+| Compare-and-Swap | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `synchronization` |
+| Producer–Consumer Problem | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `synchronization` |
 | Readers–Writers Problem | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Dining Philosophers Problem | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Dining Philosophers Problem | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `synchronization` |
 | Sleeping Barber Problem | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Memory Barriers | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 

@@ -32,12 +32,16 @@ _Last updated: 2026-12-06._ Topic-level status for all 393 topics is generated i
 - Pipes, named pipes, message queues, shared memory, signals, sockets (Linux); CreatePipe,
   named pipes, file mapping, TerminateProcess (Windows); message passing and shared memory (Theory).
 
+### Module 6 — Synchronization (lab `synchronization`)
+- Race condition, mutex, spinlock (test-and-set), Peterson, compare-and-swap, counting semaphore,
+  producer–consumer, condition variable, dining philosophers; per-OS API names and notes.
+
 ### Tests
-155 tests: textbook worked examples, Linux/Windows behaviour, multi-core rules, trace replay,
+165 tests: textbook worked examples, Linux/Windows behaviour, multi-core rules, trace replay,
 real-time scheduling, UI integration, curriculum audit.
 
 ## Current work
-- Module 6 — Synchronization lab (race conditions, critical sections, locks, semaphores).
+- Module 7 — Deadlocks lab (resource-allocation graph, detection, Banker's algorithm).
 
 ## Remaining work
 - Labs for the other modules (threads, synchronization, deadlocks, memory, virtual memory, file
@@ -55,6 +59,6 @@ real-time scheduling, UI integration, curriculum audit.
 - Laptop/desktop layout only; English only.
 
 ## Next implementation tasks
-1. Synchronization lab: race conditions, critical sections, mutexes, semaphores, classic problems.
-2. Threads lab (user vs kernel threads, threading models).
-3. Deadlocks lab (resource-allocation graph, Banker's algorithm).
+1. Deadlocks lab: resource-allocation graph, wait-for graph, detection, Banker's algorithm.
+2. Synchronization: readers–writers, sleeping barber, memory barriers.
+3. Threads lab (user vs kernel threads, threading models).
