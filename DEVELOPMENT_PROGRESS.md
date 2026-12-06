@@ -28,12 +28,16 @@ _Last updated: 2026-12-06._ Topic-level status for all 393 topics is generated i
 - fork/exec/wait/exit, zombie and orphan processes, re-parenting to PID 1 (Linux);
   CreateProcess, process handles, no re-parenting (Windows); five- and seven-state models.
 
+### Module 3 — Inter-process communication (lab `ipc`)
+- Pipes, named pipes, message queues, shared memory, signals, sockets (Linux); CreatePipe,
+  named pipes, file mapping, TerminateProcess (Windows); message passing and shared memory (Theory).
+
 ### Tests
-147 tests: textbook worked examples, Linux/Windows behaviour, multi-core rules, trace replay,
+155 tests: textbook worked examples, Linux/Windows behaviour, multi-core rules, trace replay,
 real-time scheduling, UI integration, curriculum audit.
 
 ## Current work
-- Module 3 — Inter-process communication lab (pipes, shared memory, message passing, signals).
+- Module 6 — Synchronization lab (race conditions, critical sections, locks, semaphores).
 
 ## Remaining work
 - Labs for the other modules (threads, synchronization, deadlocks, memory, virtual memory, file
@@ -51,6 +55,6 @@ real-time scheduling, UI integration, curriculum audit.
 - Laptop/desktop layout only; English only.
 
 ## Next implementation tasks
-1. IPC lab: pipes, named pipes, shared memory, message passing, signals, sockets.
+1. Synchronization lab: race conditions, critical sections, mutexes, semaphores, classic problems.
 2. Threads lab (user vs kernel threads, threading models).
-3. Synchronization lab (race conditions, mutexes, semaphores, classic problems).
+3. Deadlocks lab (resource-allocation graph, Banker's algorithm).

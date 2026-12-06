@@ -802,6 +802,8 @@ Why cooperating processes need to exchange data and the two basic IPC models.
 
 **Prerequisites:** `m03-process-definition`
 
+**Lab:** `ipc`
+
 ### Shared Memory (`m03-shared-memory`)
 
 A memory region mapped into several address spaces.
@@ -811,6 +813,8 @@ A memory region mapped into several address spaces.
 - Simulate a shared-memory exchange and explain why synchronization is needed.
 
 **Prerequisites:** `m03-ipc`
+
+**Lab:** `ipc`
 
 ### Message Passing (`m03-message-passing`)
 
@@ -822,6 +826,8 @@ send/receive primitives: direct or indirect, blocking or non-blocking, buffering
 
 **Prerequisites:** `m03-ipc`
 
+**Lab:** `ipc`
+
 ### Pipes (`m03-pipes`)
 
 Unidirectional byte streams between related processes.
@@ -831,6 +837,8 @@ Unidirectional byte streams between related processes.
 - Trace data through an anonymous pipe between parent and child.
 
 **Prerequisites:** `m03-message-passing`
+
+**Lab:** `ipc`
 
 ### Named Pipes (`m03-named-pipes`)
 
@@ -842,6 +850,8 @@ FIFOs with file-system names that unrelated processes can open.
 
 **Prerequisites:** `m03-pipes`
 
+**Lab:** `ipc`
+
 ### Signals (`m03-signals`)
 
 Asynchronous notifications delivered to processes.
@@ -852,6 +862,8 @@ Asynchronous notifications delivered to processes.
 
 **Prerequisites:** `m03-ipc`
 
+**Lab:** `ipc`
+
 ### Sockets (`m03-sockets`)
 
 Communication endpoints for local or network IPC.
@@ -861,6 +873,8 @@ Communication endpoints for local or network IPC.
 - Explain the socket call sequence for a client and a server.
 
 **Prerequisites:** `m03-ipc`
+
+**Lab:** `ipc`
 
 ## Module 4: CPU Scheduling
 

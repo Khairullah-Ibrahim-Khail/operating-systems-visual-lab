@@ -27,6 +27,11 @@ export const LABS: readonly LabDefinition[] = [
     messages: 'lab.proc',
     component: lazy(() => import('@/labs/process/ProcessLab')),
   },
+  {
+    id: 'ipc',
+    messages: 'lab.ipc',
+    component: lazy(() => import('@/labs/ipc/IpcLab')),
+  },
 ];
 
 export const IMPLEMENTED_LAB_IDS: ReadonlySet<string> = new Set(LABS.map((l) => l.id));

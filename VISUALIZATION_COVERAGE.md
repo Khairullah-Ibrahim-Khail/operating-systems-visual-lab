@@ -6,13 +6,13 @@ Legend: ✅ completed · 🟡 in progress · ⬜ not started · — not applicab
 
 | Dimension | ✅ | 🟡 | ⬜ |
 |---|---|---|---|
-| content | 49 | 6 | 338 |
-| diagram | 55 | 0 | 338 |
-| animation | 47 | 0 | 338 |
-| simulation | 54 | 1 | 338 |
-| testing | 55 | 0 | 338 |
+| content | 56 | 6 | 331 |
+| diagram | 62 | 0 | 331 |
+| animation | 54 | 0 | 331 |
+| simulation | 61 | 1 | 331 |
+| testing | 62 | 0 | 331 |
 
-Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`.
+Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, `ipc`.
 
 ## Module 1: Introduction to Operating Systems
 
@@ -103,13 +103,13 @@ Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`.
 | Fork and Exec | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `process-lifecycle` |
 | Zombie Processes | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `process-lifecycle` |
 | Orphan Processes | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `process-lifecycle` |
-| Inter-Process Communication | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Shared Memory | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Message Passing | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Pipes | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Named Pipes | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Signals | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Sockets | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Inter-Process Communication | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `ipc` |
+| Shared Memory | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `ipc` |
+| Message Passing | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `ipc` |
+| Pipes | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `ipc` |
+| Named Pipes | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `ipc` |
+| Signals | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `ipc` |
+| Sockets | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `ipc` |
 
 ## Module 4: CPU Scheduling
 

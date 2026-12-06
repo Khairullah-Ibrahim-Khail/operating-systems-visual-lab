@@ -33,6 +33,13 @@ uses.
 - Live process tree, state diagram with every process in its state, the program's source with
   the executing line highlighted, and a `task_struct` / `EPROCESS` / PCB inspector.
 
+### IPC Lab
+- Two processes and the kernel between them: pipes and named pipes (blocking when empty or
+  full, end of file), POSIX message queues (message boundaries), shared memory (one physical page
+  at two virtual addresses), signals (catch / ignore / default, SIGKILL cannot be caught), UNIX
+  sockets — and the Windows equivalents (`CreatePipe`, `\.\pipe\…`, file mapping,
+  `TerminateProcess`; Windows has no signals). Source of both processes with the executing line.
+
 ### Real-Time Scheduling Lab
 - Periodic tasks (C, T, D, phase) under **Rate Monotonic** and **Earliest Deadline First**.
 - Animated timeline with releases, deadlines and deadline misses; ready jobs in priority order.
@@ -76,8 +83,8 @@ src/
   app/              routes, layout, lab registry (labs.ts)
   curriculum/       modules, topics, statuses, completeness audit
   i18n/             message catalogue (locales/en)
-  labs/             interactive labs (cpu-scheduling, realtime-scheduling, process)
-  simulations/      pure simulation engines, no UI (cpu-scheduling, realtime, process)
+  labs/             interactive labs (cpu-scheduling, realtime-scheduling, process, ipc)
+  simulations/      pure simulation engines, no UI (cpu-scheduling, realtime, process, ipc)
   visualizations/   2D/3D scenes, charts, colours
   learning/         lesson content
 tests/              engine, unit and integration tests
