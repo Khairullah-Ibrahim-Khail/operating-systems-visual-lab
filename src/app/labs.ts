@@ -22,6 +22,11 @@ export const LABS: readonly LabDefinition[] = [
     messages: 'lab.rt',
     component: lazy(() => import('@/labs/realtime-scheduling/RealtimeLab')),
   },
+  {
+    id: 'process-lifecycle',
+    messages: 'lab.proc',
+    component: lazy(() => import('@/labs/process/ProcessLab')),
+  },
 ];
 
 export const IMPLEMENTED_LAB_IDS: ReadonlySet<string> = new Set(LABS.map((l) => l.id));

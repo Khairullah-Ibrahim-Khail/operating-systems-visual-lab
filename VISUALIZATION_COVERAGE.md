@@ -6,13 +6,13 @@ Legend: ✅ completed · 🟡 in progress · ⬜ not started · — not applicab
 
 | Dimension | ✅ | 🟡 | ⬜ |
 |---|---|---|---|
-| content | 32 | 4 | 357 |
-| diagram | 36 | 0 | 357 |
-| animation | 28 | 0 | 357 |
-| simulation | 35 | 1 | 357 |
-| testing | 36 | 0 | 357 |
+| content | 49 | 6 | 338 |
+| diagram | 55 | 0 | 338 |
+| animation | 47 | 0 | 338 |
+| simulation | 54 | 1 | 338 |
+| testing | 55 | 0 | 338 |
 
-Implemented labs: `cpu-scheduling`, `realtime-scheduling`.
+Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`.
 
 ## Module 1: Introduction to Operating Systems
 
@@ -81,28 +81,28 @@ Implemented labs: `cpu-scheduling`, `realtime-scheduling`.
 |---|---|---|---|---|---|---|
 | Program versus Process | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Process Definition | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Process States | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Five-State Process Model | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Seven-State Process Model | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Process Creation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Process Termination | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Process Suspension | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Process Resumption | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Process Control Block | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Process States | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `process-lifecycle` |
+| Five-State Process Model | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `process-lifecycle` |
+| Seven-State Process Model | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `process-lifecycle` |
+| Process Creation | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `process-lifecycle` |
+| Process Termination | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `process-lifecycle` |
+| Process Suspension | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `process-lifecycle` |
+| Process Resumption | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `process-lifecycle` |
+| Process Control Block | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `process-lifecycle` |
 | Process Queues | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Ready Queue | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Ready Queue | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
 | Waiting Queue | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Device Queues | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Device Queues | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
 | Process Scheduling | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Long-Term Scheduler | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Short-Term Scheduler | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Medium-Term Scheduler | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Context Switching | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Process Hierarchy | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Parent and Child Processes | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Fork and Exec | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Zombie Processes | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Orphan Processes | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Long-Term Scheduler | 🟡 (in lab) | ✅ | ✅ | ✅ | ✅ | `process-lifecycle` |
+| Short-Term Scheduler | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| Medium-Term Scheduler | 🟡 (in lab) | ✅ | ✅ | ✅ | ✅ | `process-lifecycle` |
+| Context Switching | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| Process Hierarchy | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `process-lifecycle` |
+| Parent and Child Processes | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `process-lifecycle` |
+| Fork and Exec | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `process-lifecycle` |
+| Zombie Processes | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `process-lifecycle` |
+| Orphan Processes | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `process-lifecycle` |
 | Inter-Process Communication | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Shared Memory | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Message Passing | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |

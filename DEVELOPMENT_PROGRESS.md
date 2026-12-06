@@ -24,12 +24,16 @@ _Last updated: 2026-12-06._ Topic-level status for all 393 topics is generated i
 - RMS and EDF on periodic tasks over a hyperperiod; misses; utilization bound, response-time
   analysis, EDF test; animated timeline and ready-job queue.
 
+### Module 3 — Process Management (lab `process-lifecycle`)
+- fork/exec/wait/exit, zombie and orphan processes, re-parenting to PID 1 (Linux);
+  CreateProcess, process handles, no re-parenting (Windows); five- and seven-state models.
+
 ### Tests
-135 tests: textbook worked examples, Linux/Windows behaviour, multi-core rules, trace replay,
+147 tests: textbook worked examples, Linux/Windows behaviour, multi-core rules, trace replay,
 real-time scheduling, UI integration, curriculum audit.
 
 ## Current work
-- Module 3 — Process Management lab (process creation and life cycle).
+- Module 3 — Inter-process communication lab (pipes, shared memory, message passing, signals).
 
 ## Remaining work
 - Labs for the other modules (threads, synchronization, deadlocks, memory, virtual memory, file
@@ -47,7 +51,6 @@ real-time scheduling, UI integration, curriculum audit.
 - Laptop/desktop layout only; English only.
 
 ## Next implementation tasks
-1. Process Management lab: `fork()`/`exec()`/`wait()`/`exit()`, process tree, zombie and orphan
-   processes, state transitions; Linux and Windows (`CreateProcess`) models.
+1. IPC lab: pipes, named pipes, shared memory, message passing, signals, sockets.
 2. Threads lab (user vs kernel threads, threading models).
 3. Synchronization lab (race conditions, mutexes, semaphores, classic problems).

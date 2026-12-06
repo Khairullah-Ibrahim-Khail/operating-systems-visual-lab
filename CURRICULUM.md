@@ -544,6 +544,8 @@ The states a process passes through and the events that move it.
 
 **Prerequisites:** `m03-process-definition`
 
+**Lab:** `process-lifecycle`
+
 ### Five-State Process Model (`m03-five-state-model`)
 
 New, Ready, Running, Blocked and Exit.
@@ -553,6 +555,8 @@ New, Ready, Running, Blocked and Exit.
 - Simulate transitions in the five-state model and reject invalid transitions.
 
 **Prerequisites:** `m03-process-states`
+
+**Lab:** `process-lifecycle`
 
 ### Seven-State Process Model (`m03-seven-state-model`)
 
@@ -564,6 +568,8 @@ The five-state model extended with Ready/Suspend and Blocked/Suspend.
 
 **Prerequisites:** `m03-five-state-model`
 
+**Lab:** `process-lifecycle`
+
 ### Process Creation (`m03-creation`)
 
 Events that create processes and what the OS allocates.
@@ -573,6 +579,8 @@ Events that create processes and what the OS allocates.
 - List the steps the OS performs to create a process.
 
 **Prerequisites:** `m03-pcb`
+
+**Lab:** `process-lifecycle`
 
 ### Process Termination (`m03-termination`)
 
@@ -584,6 +592,8 @@ Normal and abnormal termination and resource reclamation.
 
 **Prerequisites:** `m03-creation`
 
+**Lab:** `process-lifecycle`
+
 ### Process Suspension (`m03-suspension`)
 
 Moving a process out of main memory or pausing it on request.
@@ -593,6 +603,8 @@ Moving a process out of main memory or pausing it on request.
 - Explain the reasons for suspension and its effect on process state.
 
 **Prerequisites:** `m03-seven-state-model`
+
+**Lab:** `process-lifecycle`
 
 ### Process Resumption (`m03-resumption`)
 
@@ -604,6 +616,8 @@ Bringing a suspended process back to a schedulable state.
 
 **Prerequisites:** `m03-suspension`
 
+**Lab:** `process-lifecycle`
+
 ### Process Control Block (`m03-pcb`)
 
 The kernel data structure that represents a process.
@@ -613,6 +627,8 @@ The kernel data structure that represents a process.
 - List the fields of a PCB and explain which are saved on a context switch.
 
 **Prerequisites:** `m03-process-definition`
+
+**Lab:** `process-lifecycle`
 
 ### Process Queues (`m03-process-queues`)
 
@@ -634,6 +650,8 @@ Processes in memory that are ready and waiting for the CPU.
 
 **Prerequisites:** `m03-process-queues`
 
+**Lab:** `cpu-scheduling`
+
 ### Waiting Queue (`m03-waiting-queue`)
 
 Processes blocked on an event.
@@ -653,6 +671,8 @@ Per-device queues of processes waiting for I/O.
 - Trace a process through a device queue during an I/O request.
 
 **Prerequisites:** `m03-waiting-queue`
+
+**Lab:** `cpu-scheduling`
 
 ### Process Scheduling (`m03-process-scheduling`)
 
@@ -674,6 +694,8 @@ Admits jobs into memory and controls the degree of multiprogramming.
 
 **Prerequisites:** `m03-process-scheduling`
 
+**Lab:** `process-lifecycle`
+
 ### Short-Term Scheduler (`m03-short-term-scheduler`)
 
 Selects the next ready process to run; invoked very frequently.
@@ -683,6 +705,8 @@ Selects the next ready process to run; invoked very frequently.
 - Explain why the CPU scheduler must be fast.
 
 **Prerequisites:** `m03-process-scheduling`
+
+**Lab:** `cpu-scheduling`
 
 ### Medium-Term Scheduler (`m03-medium-term-scheduler`)
 
@@ -694,6 +718,8 @@ Swaps processes out and in to adjust memory pressure.
 
 **Prerequisites:** `m03-process-scheduling`, `m03-seven-state-model`
 
+**Lab:** `process-lifecycle`
+
 ### Context Switching (`m03-context-switching`)
 
 Saving one process’s state into its PCB and loading another’s.
@@ -703,6 +729,8 @@ Saving one process’s state into its PCB and loading another’s.
 - Step through a context switch and identify the saved and restored state.
 
 **Prerequisites:** `m03-pcb`
+
+**Lab:** `cpu-scheduling`
 
 ### Process Hierarchy (`m03-process-hierarchy`)
 
@@ -714,6 +742,8 @@ Process trees formed by parent–child creation.
 
 **Prerequisites:** `m03-creation`
 
+**Lab:** `process-lifecycle`
+
 ### Parent and Child Processes (`m03-parent-child`)
 
 Resource sharing and execution options between parent and child.
@@ -723,6 +753,8 @@ Resource sharing and execution options between parent and child.
 - Compare execution and address-space options for parent and child.
 
 **Prerequisites:** `m03-process-hierarchy`
+
+**Lab:** `process-lifecycle`
 
 ### Fork and Exec (`m03-fork-exec`)
 
@@ -734,6 +766,8 @@ UNIX process creation: duplicate with fork(), replace image with exec(), collect
 
 **Prerequisites:** `m03-parent-child`
 
+**Lab:** `process-lifecycle`
+
 ### Zombie Processes (`m03-zombie`)
 
 Terminated processes whose parent has not yet called wait().
@@ -744,6 +778,8 @@ Terminated processes whose parent has not yet called wait().
 
 **Prerequisites:** `m03-fork-exec`
 
+**Lab:** `process-lifecycle`
+
 ### Orphan Processes (`m03-orphan`)
 
 Children whose parent terminated first; reparented to init.
@@ -753,6 +789,8 @@ Children whose parent terminated first; reparented to init.
 - Explain orphan reparenting and how it differs from a zombie.
 
 **Prerequisites:** `m03-zombie`
+
+**Lab:** `process-lifecycle`
 
 ### Inter-Process Communication (`m03-ipc`)
 

@@ -23,7 +23,8 @@ export function ExplorerHeader({
   subject: string;
   steps: number;
   index: number;
-  onEdit: () => void;
+  /** Opens the input editor; the button is hidden when omitted. */
+  onEdit?: () => void;
   panels: Record<PanelKey, boolean>;
   onTogglePanel: (k: PanelKey) => void;
   /** OS model switch; omitted by labs that have no OS models. */
@@ -115,9 +116,11 @@ export function ExplorerHeader({
             </button>
           ))}
         </div>
-        <button onClick={onEdit} className="inline-flex h-10 items-center gap-2 border border-hair px-3 text-sm font-semibold uppercase tracking-[0.08em] text-ink hover:bg-xbg">
-          <SlidersHorizontal size={16} aria-hidden /> {editLabel ?? t('explorer.edit')}
-        </button>
+        {onEdit && (
+          <button onClick={onEdit} className="inline-flex h-10 items-center gap-2 border border-hair px-3 text-sm font-semibold uppercase tracking-[0.08em] text-ink hover:bg-xbg">
+            <SlidersHorizontal size={16} aria-hidden /> {editLabel ?? t('explorer.edit')}
+          </button>
+        )}
         <button className={iconBtn} onClick={() => document.documentElement.requestFullscreen?.().catch(() => {})} aria-label={t('explorer.fullscreen')} title={t('explorer.fullscreen')}>
           <Maximize size={17} />
         </button>

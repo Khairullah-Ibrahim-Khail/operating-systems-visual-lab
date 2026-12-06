@@ -25,6 +25,14 @@ uses.
 - Step-by-step explanation, numbered phases, event log, Gantt chart per CPU, process inspector,
   draggable playback controls.
 
+### Process Lab
+- Process creation and termination the way each OS does it: **Linux** `fork()` / `exec()` /
+  `wait()` / `exit()`, zombies (`<defunct>`) and orphans adopted by PID 1; **Windows**
+  `CreateProcess()`, waiting on process handles, process objects that live until the last handle
+  closes, no re-parenting; **Theory** five-state and seven-state (suspension) models.
+- Live process tree, state diagram with every process in its state, the program's source with
+  the executing line highlighted, and a `task_struct` / `EPROCESS` / PCB inspector.
+
 ### Real-Time Scheduling Lab
 - Periodic tasks (C, T, D, phase) under **Rate Monotonic** and **Earliest Deadline First**.
 - Animated timeline with releases, deadlines and deadline misses; ready jobs in priority order.
@@ -68,8 +76,8 @@ src/
   app/              routes, layout, lab registry (labs.ts)
   curriculum/       modules, topics, statuses, completeness audit
   i18n/             message catalogue (locales/en)
-  labs/             interactive labs (cpu-scheduling, realtime-scheduling)
-  simulations/      pure simulation engines, no UI (cpu-scheduling, realtime)
+  labs/             interactive labs (cpu-scheduling, realtime-scheduling, process)
+  simulations/      pure simulation engines, no UI (cpu-scheduling, realtime, process)
   visualizations/   2D/3D scenes, charts, colours
   learning/         lesson content
 tests/              engine, unit and integration tests
