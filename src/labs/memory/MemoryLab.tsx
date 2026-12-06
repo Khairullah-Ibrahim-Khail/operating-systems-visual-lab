@@ -1,54 +1,78 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { useI18n } from '@/i18n/I18nProvider';
-import type { MessageKey } from '@/i18n/translate';
-import { BELADY_REFS, SILBERSCHATZ_REFS, replace, type ReplAlgo } from '@/simulations/memory/replacement';
-import { processLayout, runVm, type VmOs, type VmStep } from '@/simulations/memory/vm';
-import { VmMaps, VmView } from './VmView';
-import { allocate, silberschatzHoles, type AllocOp, type Block, type FitAlgo, type Partitioning } from '@/simulations/memory/allocation';
-import { colorMap } from '@/visualizations/processes/processColors';
-import { AllocView } from './AllocView';
-import { useStepPlayer } from '@/animations/hooks/useStepPlayer';
-import { usePlaybackKeys } from '@/animations/hooks/usePlaybackKeys';
-import { ExplorerHeader, type PanelKey } from '../cpu-scheduling/explorer/ExplorerHeader';
-import { PlaybackBar } from '../cpu-scheduling/explorer/PlaybackBar';
-import { FloatingPlayback } from '../cpu-scheduling/explorer/FloatingPlayback';
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useI18n } from "@/i18n/I18nProvider";
+import type { MessageKey } from "@/i18n/translate";
+import {
+  BELADY_REFS,
+  SILBERSCHATZ_REFS,
+  replace,
+  type ReplAlgo,
+} from "@/simulations/memory/replacement";
+import {
+  processLayout,
+  runVm,
+  type VmOs,
+  type VmStep,
+} from "@/simulations/memory/vm";
+import { VmMaps, VmState, VmView } from "./VmView";
+import {
+  allocate,
+  silberschatzHoles,
+  type AllocOp,
+  type Block,
+  type FitAlgo,
+  type Partitioning,
+} from "@/simulations/memory/allocation";
+import { colorMap } from "@/visualizations/processes/processColors";
+import { AllocView } from "./AllocView";
+import { useStepPlayer } from "@/animations/hooks/useStepPlayer";
+import { usePlaybackKeys } from "@/animations/hooks/usePlaybackKeys";
+import {
+  ExplorerHeader,
+  type PanelKey,
+} from "../cpu-scheduling/explorer/ExplorerHeader";
+import { PlaybackBar } from "../cpu-scheduling/explorer/PlaybackBar";
+import { FloatingPlayback } from "../cpu-scheduling/explorer/FloatingPlayback";
 
-const ALGOS: ReplAlgo[] = ['fifo', 'opt', 'lru', 'clock', 'lfu', 'mfu'];
+const ALGOS: ReplAlgo[] = ["fifo", "opt", "lru", "clock", "lfu", "mfu"];
 const PRESETS = [
-  { id: 'silberschatz', refs: SILBERSCHATZ_REFS },
-  { id: 'belady', refs: BELADY_REFS },
+  { id: "silberschatz", refs: SILBERSCHATZ_REFS },
+  { id: "belady", refs: BELADY_REFS },
 ];
 
-const FITS: FitAlgo[] = ['first', 'best', 'worst', 'next'];
-const ALLOC_SETS: Array<{ id: string; initial: () => Block[]; ops: AllocOp[] }> = [
+const FITS: FitAlgo[] = ["first", "best", "worst", "next"];
+const ALLOC_SETS: Array<{
+  id: string;
+  initial: () => Block[];
+  ops: AllocOp[];
+}> = [
   {
-    id: 'silberschatz',
+    id: "silberschatz",
     initial: silberschatzHoles,
     ops: [
-      { op: 'alloc', p: 'P1', size: 212 },
-      { op: 'alloc', p: 'P2', size: 417 },
-      { op: 'alloc', p: 'P3', size: 112 },
-      { op: 'alloc', p: 'P4', size: 426 },
+      { op: "alloc", p: "P1", size: 212 },
+      { op: "alloc", p: "P2", size: 417 },
+      { op: "alloc", p: "P3", size: 112 },
+      { op: "alloc", p: "P4", size: 426 },
     ],
   },
   {
-    id: 'fragmentation',
+    id: "fragmentation",
     initial: () => [
-      { start: 0, size: 100, owner: 'OS' },
+      { start: 0, size: 100, owner: "OS" },
       { start: 100, size: 900, owner: null },
     ],
     ops: [
-      { op: 'alloc', p: 'A', size: 200 },
-      { op: 'alloc', p: 'B', size: 150 },
-      { op: 'alloc', p: 'C', size: 250 },
-      { op: 'alloc', p: 'D', size: 150 },
-      { op: 'alloc', p: 'F', size: 150 },
-      { op: 'free', p: 'B' },
-      { op: 'free', p: 'D' },
-      { op: 'alloc', p: 'E', size: 250 },
-      { op: 'compact' },
-      { op: 'alloc', p: 'E', size: 250 },
+      { op: "alloc", p: "A", size: 200 },
+      { op: "alloc", p: "B", size: 150 },
+      { op: "alloc", p: "C", size: 250 },
+      { op: "alloc", p: "D", size: 150 },
+      { op: "alloc", p: "F", size: 150 },
+      { op: "free", p: "B" },
+      { op: "free", p: "D" },
+      { op: "alloc", p: "E", size: 250 },
+      { op: "compact" },
+      { op: "alloc", p: "E", size: 250 },
     ],
   },
 ];
@@ -57,29 +81,97 @@ const ALLOC_SETS: Array<{ id: string; initial: () => Block[]; ops: AllocOp[] }> 
 export default function MemoryLab() {
   const { t } = useI18n();
   const [params] = useSearchParams();
-  const [mode, setMode] = useState<'replace' | 'translate' | 'allocate'>(params.get('mode') === 'translate' ? 'translate' : params.get('mode') === 'allocate' ? 'allocate' : 'replace');
-  const [fit, setFit] = useState<FitAlgo>((FITS.find((f) => f === params.get('fit')) as FitAlgo) ?? 'first');
-  const [partitioning, setPartitioning] = useState<Partitioning>('variable');
-  const [allocSet, setAllocSet] = useState(params.get('set') === 'fragmentation' ? 'fragmentation' : 'silberschatz');
-  const [algo, setAlgo] = useState<ReplAlgo>((ALGOS.find((a) => a === params.get('algo')) as ReplAlgo) ?? 'fifo');
-  const [frames, setFrames] = useState(Number(params.get('frames')) || 3);
-  const [refsText, setRefsText] = useState((params.get('preset') === 'belady' ? BELADY_REFS : SILBERSCHATZ_REFS).join(' '));
-  const [vmOs, setVmOs] = useState<VmOs>(params.get('os') === 'windows' ? 'windows' : 'linux');
-  const [panels, setPanels] = useState<Record<PanelKey, boolean>>({ left: true, right: true, bottom: false });
-  const k = (key: string, p?: Record<string, string | number>) => t(`mem.${key}` as MessageKey, p);
+  const [mode, setMode] = useState<"replace" | "translate" | "allocate">(
+    params.get("mode") === "translate"
+      ? "translate"
+      : params.get("mode") === "allocate"
+        ? "allocate"
+        : "replace",
+  );
+  const [fit, setFit] = useState<FitAlgo>(
+    (FITS.find((f) => f === params.get("fit")) as FitAlgo) ?? "first",
+  );
+  const [partitioning, setPartitioning] = useState<Partitioning>("variable");
+  const [allocSet, setAllocSet] = useState(
+    params.get("set") === "fragmentation" ? "fragmentation" : "silberschatz",
+  );
+  const [algo, setAlgo] = useState<ReplAlgo>(
+    (ALGOS.find((a) => a === params.get("algo")) as ReplAlgo) ?? "fifo",
+  );
+  const [frames, setFrames] = useState(Number(params.get("frames")) || 3);
+  const [refsText, setRefsText] = useState(
+    (params.get("preset") === "belady" ? BELADY_REFS : SILBERSCHATZ_REFS).join(
+      " ",
+    ),
+  );
+  const [vmOs, setVmOs] = useState<VmOs>(
+    params.get("os") === "windows" ? "windows" : "linux",
+  );
+  const [panels, setPanels] = useState<Record<PanelKey, boolean>>({
+    left: true,
+    right: true,
+    bottom: false,
+  });
+  const k = (key: string, p?: Record<string, string | number>) =>
+    t(`mem.${key}` as MessageKey, p);
 
-  const refs = useMemo(() => refsText.split(/[\s,]+/).filter(Boolean).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < 100).slice(0, 30), [refsText]);
-  const repl = useMemo(() => (refs.length ? replace(refs, frames, algo) : []), [refs, frames, algo]);
+  const refs = useMemo(
+    () =>
+      refsText
+        .split(/[\s,]+/)
+        .filter(Boolean)
+        .map(Number)
+        .filter((n) => Number.isInteger(n) && n >= 0 && n < 100)
+        .slice(0, 30),
+    [refsText],
+  );
+  const repl = useMemo(
+    () => (refs.length ? replace(refs, frames, algo) : []),
+    [refs, frames, algo],
+  );
   const layout = useMemo(() => processLayout(vmOs), [vmOs]);
-  const trans = useMemo(() => runVm({ os: vmOs, vmas: layout.vmas, frames: layout.frames, tlbSize: 4, accesses: layout.accesses }), [vmOs, layout]);
+  const trans = useMemo(
+    () =>
+      runVm({
+        os: vmOs,
+        vmas: layout.vmas,
+        frames: layout.frames,
+        tlbSize: 4,
+        accesses: layout.accesses,
+      }),
+    [vmOs, layout],
+  );
   const aset = ALLOC_SETS.find((a) => a.id === allocSet)!;
   const aInitial = useMemo(() => aset.initial(), [aset]);
-  const alloc = useMemo(() => allocate(aInitial, aset.ops, fit, partitioning), [aInitial, aset, fit, partitioning]);
-  const aColors = useMemo(() => colorMap([...new Set(aset.ops.filter((o) => o.op !== 'compact').map((o) => (o as { p: string }).p))]), [aset]);
-  const total = 1 + (mode === 'replace' ? repl.length : mode === 'translate' ? trans.length : alloc.length);
-  const player = useStepPlayer(total, mode === 'replace' ? 1200 : 1400, `${mode}|${algo}|${frames}|${refs.join(',')}|${vmOs}|${fit}|${partitioning}|${allocSet}`);
+  const alloc = useMemo(
+    () => allocate(aInitial, aset.ops, fit, partitioning),
+    [aInitial, aset, fit, partitioning],
+  );
+  const aColors = useMemo(
+    () =>
+      colorMap([
+        ...new Set(
+          aset.ops
+            .filter((o) => o.op !== "compact")
+            .map((o) => (o as { p: string }).p),
+        ),
+      ]),
+    [aset],
+  );
+  const total =
+    1 +
+    (mode === "replace"
+      ? repl.length
+      : mode === "translate"
+        ? trans.length
+        : alloc.length);
+  const player = useStepPlayer(
+    total,
+    mode === "replace" ? 1200 : 1400,
+    `${mode}|${algo}|${frames}|${refs.join(",")}|${vmOs}|${fit}|${partitioning}|${allocSet}`,
+  );
   usePlaybackKeys(player);
-  const startStep = Number(params.get('step'));
+  const startStep = Number(params.get("step"));
   useEffect(() => {
     if (startStep > 0) player.seek(startStep - 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -87,23 +179,38 @@ export default function MemoryLab() {
   const idx = player.index - 1;
   const vmLabels = useMemo(
     () => ({
-      cpu: k('vm.hw.cpu'),
-      ram: k('vm.hw.ram'),
-      ssd: k('vm.hw.ssd'),
+      cpu: k("vm.hw.cpu"),
+      ram: k("vm.hw.ram"),
+      ssd: k("vm.hw.ssd"),
       swap: k(`vm.${vmOs}.swapName`),
-      files: k('vm.hw.files'),
-      physical: k('vm.hw.physical'),
-      memBus: k('vm.hw.memBus'),
-      pcie: k('vm.hw.pcie'),
-      free: k('vm.frame.free'),
-      kernel: k('vm.frame.kernel'),
+      files: k("vm.hw.files"),
+      physical: k("vm.hw.physical"),
+      memBus: k("vm.hw.memBus"),
+      pcie: k("vm.hw.pcie"),
+      die: k("vm.hw.die"),
+      block: Object.fromEntries(
+        ["regs", "mmu", "l1i", "l1d", "l2", "l3", "imc"].map((b) => [
+          b,
+          k(`vm.hw.block.${b}`),
+        ]),
+      ) as Record<"regs" | "mmu" | "l1i" | "l1d" | "l2" | "l3" | "imc", string>,
+      free: k("vm.frame.free"),
+      kernel: k("vm.frame.kernel"),
       cache: k(`vm.${vmOs}.cacheName`),
-      table: { 4: 'PML4', 3: 'PDPT', 2: 'PD', 1: 'PT' } as Record<number, string>,
-      region: Object.fromEntries(['code', 'heap', 'stack', 'libc', 'ntdll'].map((r) => [r, k(`vm.region.${r}`)])),
-      hint: k('vm.hint'),
-      zoomIn: t('explorer.machine.zoomIn'),
-      zoomOut: t('explorer.machine.zoomOut'),
-      resetView: t('explorer.machine.resetView'),
+      table: { 4: "PML4", 3: "PDPT", 2: "PD", 1: "PT" } as Record<
+        number,
+        string
+      >,
+      region: Object.fromEntries(
+        ["code", "heap", "stack", "libc", "ntdll"].map((r) => [
+          r,
+          k(`vm.region.${r}`),
+        ]),
+      ),
+      hint: k("vm.hint"),
+      zoomIn: t("explorer.machine.zoomIn"),
+      zoomOut: t("explorer.machine.zoomOut"),
+      resetView: t("explorer.machine.resetView"),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [t, vmOs],
@@ -115,22 +222,44 @@ export default function MemoryLab() {
       table: vmLabels.table,
       region: vmLabels.region,
       cache: k(`vm.${vmOs}.dia.cacheShort`),
-      cpu: k('vm.dia.cpu'),
-      mmu: k('vm.dia.mmu'),
-      tlbHit: k('vm.dia.tlbHit'),
-      tlbMiss: k('vm.dia.tlbMiss'),
-      tlbCount: k('vm.dia.tlbCount', { n: '{n}' }),
-      notCreated: k('vm.dia.notCreated'),
-      notPresent: k('vm.dia.notPresent'),
+      cpu: k("vm.dia.cpu"),
+      mmu: k("vm.dia.mmu"),
+      tlbHit: k("vm.dia.tlbHit"),
+      tlbMiss: k("vm.dia.tlbMiss"),
+      tlbCount: k("vm.dia.tlbCount", { n: "{n}" }),
+      notCreated: k("vm.dia.notCreated"),
+      notPresent: k("vm.dia.notPresent"),
       handler: k(`vm.${vmOs}.dia.handler`),
       kernelSub: k(`vm.${vmOs}.dia.kernelSub`),
-      ram: k('vm.dia.ram'),
-      ssd: k('vm.dia.ssd'),
+      ram: k("vm.dia.ram"),
+      ssd: k("vm.dia.ssd"),
       ssdSub: k(`vm.${vmOs}.dia.ssdSub`),
-      swapUse: k(`vm.${vmOs}.dia.swapUse`, { n: '{n}' }),
-      op: Object.fromEntries(['fetch', 'read', 'write'].map((o) => [o, k(`vm.dia.op.${o}`)])),
-      packet: Object.fromEntries(['pte', 'fault', 'newTable', 'zeros', 'map', 'page', 'drop'].map((o) => [o, k(`vm.dia.packet.${o}`)])) as { pte: string; fault: string; newTable: string; zeros: string; map: string; page: string; drop: string },
-      hint: k('vm.dia.hint'),
+      swapUse: k(`vm.${vmOs}.dia.swapUse`, { n: "{n}" }),
+      op: Object.fromEntries(
+        ["fetch", "read", "write"].map((o) => [o, k(`vm.dia.op.${o}`)]),
+      ),
+      packet: Object.fromEntries(
+        ["pte", "fault", "newTable", "zeros", "map", "page", "drop"].map(
+          (o) => [o, k(`vm.dia.packet.${o}`)],
+        ),
+      ) as {
+        pte: string;
+        fault: string;
+        newTable: string;
+        zeros: string;
+        map: string;
+        page: string;
+        drop: string;
+      },
+      hint: k("vm.dia.hint"),
+      regs: k("vm.dia.regs"),
+      hit: k("vm.dia.hit"),
+      miss: k("vm.dia.miss"),
+      lines: k("vm.dia.lines", { n: "{n}", m: "{m}" }),
+      imc: k("vm.dia.imc"),
+      imcSub: k("vm.dia.imcSub"),
+      irq: k("vm.dia.irq"),
+      pwc: k("vm.dia.pwc"),
       zoomIn: vmLabels.zoomIn,
       zoomOut: vmLabels.zoomOut,
       resetView: vmLabels.resetView,
@@ -138,154 +267,372 @@ export default function MemoryLab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [vmLabels, vmOs],
   );
-  const rs = mode === 'replace' && idx >= 0 ? repl[idx] : null;
-  const ts: VmStep | null = mode === 'translate' && idx >= 0 ? trans[idx] : null;
-  const as = mode === 'allocate' && idx >= 0 ? alloc[idx] : null;
+  const rs = mode === "replace" && idx >= 0 ? repl[idx] : null;
+  const ts: VmStep | null =
+    mode === "translate" && idx >= 0 ? trans[idx] : null;
+  const as = mode === "allocate" && idx >= 0 ? alloc[idx] : null;
 
   const view = (() => {
-    if (mode === 'replace') {
+    if (mode === "replace") {
       if (!rs) return { title: k(`algo.${algo}`), body: [k(`about.${algo}`)] };
-      if (rs.hit) return { title: k('repl.hitTitle'), body: [k('repl.hit', { page: rs.page, frame: rs.frame })] };
-      if (rs.victim === null) return { title: k('repl.faultTitle'), body: [k('repl.faultFree', { page: rs.page, frame: rs.frame })] };
+      if (rs.hit)
+        return {
+          title: k("repl.hitTitle"),
+          body: [k("repl.hit", { page: rs.page, frame: rs.frame })],
+        };
+      if (rs.victim === null)
+        return {
+          title: k("repl.faultTitle"),
+          body: [k("repl.faultFree", { page: rs.page, frame: rs.frame })],
+        };
       const m = repl[idx - 1]?.meta[rs.frame];
-      const why = k(`why.${algo}`, { victim: rs.victim, loaded: m?.loaded ?? 0, last: m?.lastUse ?? 0, next: m?.nextUse === null || m?.nextUse === undefined ? k('never') : String(m.nextUse), count: m?.count ?? 0 });
-      return { title: k('repl.faultTitle'), body: [k('repl.faultEvict', { page: rs.page, frame: rs.frame, victim: rs.victim }), why] };
+      const why = k(`why.${algo}`, {
+        victim: rs.victim,
+        loaded: m?.loaded ?? 0,
+        last: m?.lastUse ?? 0,
+        next:
+          m?.nextUse === null || m?.nextUse === undefined
+            ? k("never")
+            : String(m.nextUse),
+        count: m?.count ?? 0,
+      });
+      return {
+        title: k("repl.faultTitle"),
+        body: [
+          k("repl.faultEvict", {
+            page: rs.page,
+            frame: rs.frame,
+            victim: rs.victim,
+          }),
+          why,
+        ],
+      };
     }
-    if (mode === 'allocate') {
-      if (!as) return { title: k(`fit.${fit}`), body: [k(`fitAbout.${fit}`), k(`part.${partitioning}About`)] };
-      if (as.kind === 'alloc') {
-        const hole = (idx > 0 ? alloc[idx - 1].blocks : aInitial).find((b) => b.start === as.chosen && b.owner === null);
-        return { title: k('alloc.title.alloc'), body: [k(`alloc.why.${fit}`, { p: as.p!, size: as.size!, hole: hole?.size ?? 0, at: as.chosen ?? 0, n: as.candidates.length }), ...(partitioning === 'fixed' ? [k('alloc.internalNote', { waste: (hole?.size ?? 0) - as.size! })] : [])] };
+    if (mode === "allocate") {
+      if (!as)
+        return {
+          title: k(`fit.${fit}`),
+          body: [k(`fitAbout.${fit}`), k(`part.${partitioning}About`)],
+        };
+      if (as.kind === "alloc") {
+        const hole = (idx > 0 ? alloc[idx - 1].blocks : aInitial).find(
+          (b) => b.start === as.chosen && b.owner === null,
+        );
+        return {
+          title: k("alloc.title.alloc"),
+          body: [
+            k(`alloc.why.${fit}`, {
+              p: as.p!,
+              size: as.size!,
+              hole: hole?.size ?? 0,
+              at: as.chosen ?? 0,
+              n: as.candidates.length,
+            }),
+            ...(partitioning === "fixed"
+              ? [
+                  k("alloc.internalNote", {
+                    waste: (hole?.size ?? 0) - as.size!,
+                  }),
+                ]
+              : []),
+          ],
+        };
       }
-      if (as.kind === 'fail') return { title: k('alloc.title.fail'), body: [k(as.externalFrag ? 'alloc.failExternal' : 'alloc.fail', { p: as.p!, size: as.size!, free: as.freeTotal, largest: as.largestHole })] };
-      if (as.kind === 'free') return { title: k('alloc.title.free'), body: [k('alloc.free', { p: as.p! })] };
-      return { title: k('alloc.title.compact'), body: [k(partitioning === 'fixed' ? 'alloc.compactFixed' : 'alloc.compact', { free: as.freeTotal })] };
+      if (as.kind === "fail")
+        return {
+          title: k("alloc.title.fail"),
+          body: [
+            k(as.externalFrag ? "alloc.failExternal" : "alloc.fail", {
+              p: as.p!,
+              size: as.size!,
+              free: as.freeTotal,
+              largest: as.largestHole,
+            }),
+          ],
+        };
+      if (as.kind === "free")
+        return {
+          title: k("alloc.title.free"),
+          body: [k("alloc.free", { p: as.p! })],
+        };
+      return {
+        title: k("alloc.title.compact"),
+        body: [
+          k(partitioning === "fixed" ? "alloc.compactFixed" : "alloc.compact", {
+            free: as.freeTotal,
+          }),
+        ],
+      };
     }
-    if (!ts) return { title: k('vm.title'), body: [k('vm.about'), k(`vm.${vmOs}.about`)] };
+    if (!ts)
+      return {
+        title: k("vm.title"),
+        body: [k("vm.about"), k(`vm.${vmOs}.about`)],
+      };
     const vk = (key: string, p?: Record<string, string | number>) => {
       const own = `mem.vm.${vmOs}.${key}`;
       const v = t(own as MessageKey, p);
       return v !== own ? v : k(`vm.${key}`, p);
     };
-    const TABLE = ['', 'PT', 'PD', 'PDPT', 'PML4'];
+    const TABLE = ["", "PT", "PD", "PDPT", "PML4"];
     const d: Record<string, string | number> = {
       va: `0x${ts.va.toString(16)}`,
       op: vk(`op.${ts.op}`),
-      region: vk(`region.${ts.data.region ?? ''}`),
-      frame: ts.frame ?? '—',
-      table: TABLE[ts.level ?? 0] ?? '',
-      index: ts.data.index ?? '',
-      file: ts.data.file ?? '',
-      slot: ts.data.slot ?? '',
-      victim: ts.data.victim !== undefined ? `0x${Number(ts.data.victim).toString(16)}` : '',
-      pa: ts.pa !== undefined ? `0x${ts.pa.toString(16)}` : '',
+      region: vk(`region.${ts.data.region ?? ""}`),
+      frame: ts.frame ?? "—",
+      table: TABLE[ts.level ?? 0] ?? "",
+      index: ts.data.index ?? "",
+      file: ts.data.file ?? "",
+      slot: ts.data.slot ?? "",
+      victim:
+        ts.data.victim !== undefined
+          ? `0x${Number(ts.data.victim).toString(16)}`
+          : "",
+      pa: ts.pa !== undefined ? `0x${ts.pa.toString(16)}` : "",
       offset: `0x${ts.offset.toString(16)}`,
-      type: ts.data.type ? vk(`faultType.${ts.data.type}`) : '',
+      type: ts.data.type ? vk(`faultType.${ts.data.type}`) : "",
+      cached: ts.data.cached ?? "",
     };
-    const variant = ts.kind === 'walk' ? (ts.data.present ? (ts.level === 1 ? 'leaf' : 'present') : 'missing') : ts.kind === 'reclaim' ? String(ts.data.action) : 'body';
-    if (ts.kind === 'reclaim') d.region = vk(`region.${ts.data.region}`);
-    return { title: vk(`kind.${ts.kind}${ts.kind === 'fault' ? (ts.data.major ? 'Major' : 'Minor') : ''}`), body: [vk(`step.${ts.kind}.${variant}`, d)] };
+    const variant =
+      ts.kind === "walk"
+        ? ts.data.present
+          ? ts.level === 1
+            ? "leaf"
+            : "present"
+          : "missing"
+        : ts.kind === "reclaim"
+          ? String(ts.data.action)
+          : "body";
+    if (ts.kind === "reclaim") d.region = vk(`region.${ts.data.region}`);
+    const body = [vk(`step.${ts.kind}.${variant}`, d)];
+    // Where the read was found in the cache hierarchy (page-table entries, instructions and data all go through it).
+    if (ts.cache) {
+      const c = ts.cache;
+      const l1 = c.kind === "i" ? "L1i" : "L1d";
+      body.push(
+        k(`vm.cache.${c.level}`, {
+          what: k(`vm.cache.what.${c.purpose}`),
+          pa: `0x${c.pa.toString(16)}`,
+          l1,
+          c: c.cycles,
+        }),
+      );
+    }
+    if (ts.kind === "readFile" || ts.kind === "swapIn")
+      body.push(k("vm.cache.dma"));
+    return {
+      title: vk(
+        `kind.${ts.kind}${ts.kind === "fault" ? (ts.data.major ? "Major" : "Minor") : ""}`,
+      ),
+      body,
+    };
   })();
 
   const modeSwitch = (
-    <div className="flex shrink-0 border border-hair" role="radiogroup" aria-label={k('mode')}>
-      {(['replace', 'translate', 'allocate'] as const).map((m, i) => (
-        <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className={`h-10 px-4 text-xs font-bold uppercase tracking-[0.1em] ${i ? 'border-s border-hair' : ''} ${mode === m ? 'bg-play text-white' : 'text-ink hover:bg-xbg'}`}>
+    <div
+      className="flex shrink-0 border border-hair"
+      role="radiogroup"
+      aria-label={k("mode")}
+    >
+      {(["replace", "translate", "allocate"] as const).map((m, i) => (
+        <button
+          key={m}
+          role="radio"
+          aria-checked={mode === m}
+          onClick={() => setMode(m)}
+          className={`h-10 px-4 text-xs font-bold uppercase tracking-[0.1em] ${i ? "border-s border-hair" : ""} ${mode === m ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+        >
           {k(`modes.${m}`)}
         </button>
       ))}
     </div>
   );
   const gridStyle = {
-    gridTemplateAreas: `"${[panels.left && 'left', 'center', panels.right && 'right'].filter(Boolean).join(' ')}"`,
-    gridTemplateColumns: [panels.left && '16rem', 'minmax(0,1fr)', panels.right && '22rem'].filter(Boolean).join(' '),
-    gridTemplateRows: 'minmax(0,1fr)',
+    gridTemplateAreas: `"${[panels.left && "left", "center", panels.right && "right"].filter(Boolean).join(" ")}"`,
+    gridTemplateColumns: [
+      panels.left && "16rem",
+      "minmax(0,1fr)",
+      panels.right && "22rem",
+    ]
+      .filter(Boolean)
+      .join(" "),
+    gridTemplateRows: "minmax(0,1fr)",
   };
-  const item = (on: boolean) => `w-full border px-2 py-1.5 text-start text-[13px] ${on ? 'border-select bg-select/5 font-bold text-ink' : 'border-transparent text-ink-soft hover:bg-xbg hover:text-ink'}`;
+  const item = (on: boolean) =>
+    `w-full border px-2 py-1.5 text-start text-[13px] ${on ? "border-select bg-select/5 font-bold text-ink" : "border-transparent text-ink-soft hover:bg-xbg hover:text-ink"}`;
 
   return (
-    <div className="flex h-dvh flex-col gap-3 bg-xbg p-3" style={{ fontFamily: 'var(--font-tech)' }}>
-      <ExplorerHeader subject={mode === 'replace' ? k(`algo.${algo}`) : mode === 'allocate' ? k(`fit.${fit}`) : k('vm.title')} topic={k('topic')} steps={total} index={player.index} panels={panels} onTogglePanel={(p) => setPanels((x) => ({ ...x, [p]: !x[p] }))} extra={modeSwitch} />
+    <div
+      className="flex h-dvh flex-col gap-3 bg-xbg p-3"
+      style={{ fontFamily: "var(--font-tech)" }}
+    >
+      <ExplorerHeader
+        subject={
+          mode === "replace"
+            ? k(`algo.${algo}`)
+            : mode === "allocate"
+              ? k(`fit.${fit}`)
+              : k("vm.title")
+        }
+        topic={k("topic")}
+        steps={total}
+        index={player.index}
+        panels={panels}
+        onTogglePanel={(p) => setPanels((x) => ({ ...x, [p]: !x[p] }))}
+        extra={modeSwitch}
+      />
       <div className="grid min-h-0 flex-1 gap-3" style={gridStyle}>
         {panels.left && (
-          <section className="flex min-h-0 flex-col overflow-y-auto border border-hair bg-panel p-4" style={{ gridArea: 'left' }}>
-            {mode === 'replace' ? (
+          <section
+            className="flex min-h-0 flex-col overflow-y-auto border border-hair bg-panel p-4"
+            style={{ gridArea: "left" }}
+          >
+            {mode === "replace" ? (
               <>
-                <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink">{k('algorithms')}</h2>
+                <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
+                  {k("algorithms")}
+                </h2>
                 <ul className="mt-1.5 space-y-1">
                   {ALGOS.map((a) => (
                     <li key={a}>
-                      <button className={item(a === algo)} onClick={() => setAlgo(a)} aria-current={a === algo ? 'true' : undefined}>
+                      <button
+                        className={item(a === algo)}
+                        onClick={() => setAlgo(a)}
+                        aria-current={a === algo ? "true" : undefined}
+                      >
                         {k(`algo.${a}`)}
                       </button>
                     </li>
                   ))}
                 </ul>
-                <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">{k('frames')}</h3>
+                <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                  {k("frames")}
+                </h3>
                 <div className="mt-1 flex border border-hair">
                   {[3, 4, 5].map((n) => (
-                    <button key={n} onClick={() => setFrames(n)} aria-pressed={frames === n} className={`flex-1 py-1.5 text-sm font-bold ${frames === n ? 'bg-play text-white' : 'text-ink hover:bg-xbg'}`}>
+                    <button
+                      key={n}
+                      onClick={() => setFrames(n)}
+                      aria-pressed={frames === n}
+                      className={`flex-1 py-1.5 text-sm font-bold ${frames === n ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                    >
                       {n}
                     </button>
                   ))}
                 </div>
-                <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">{k('refString')}</h3>
-                <input value={refsText} onChange={(e) => setRefsText(e.target.value)} aria-label={k('refString')} className="mt-1 w-full border border-hair bg-surface px-2 py-1 font-mono text-[12px]" />
+                <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                  {k("refString")}
+                </h3>
+                <input
+                  value={refsText}
+                  onChange={(e) => setRefsText(e.target.value)}
+                  aria-label={k("refString")}
+                  className="mt-1 w-full border border-hair bg-surface px-2 py-1 font-mono text-[12px]"
+                />
                 <div className="mt-2 space-y-1">
                   {PRESETS.map((p) => (
-                    <button key={p.id} className={item(refsText === p.refs.join(' '))} onClick={() => setRefsText(p.refs.join(' '))}>
+                    <button
+                      key={p.id}
+                      className={item(refsText === p.refs.join(" "))}
+                      onClick={() => setRefsText(p.refs.join(" "))}
+                    >
                       {k(`preset.${p.id}`)}
                     </button>
                   ))}
                 </div>
               </>
-            ) : mode === 'allocate' ? (
+            ) : mode === "allocate" ? (
               <>
-                <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink">{k('placement')}</h2>
+                <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
+                  {k("placement")}
+                </h2>
                 <ul className="mt-1.5 space-y-1">
                   {FITS.map((f) => (
                     <li key={f}>
-                      <button className={item(f === fit)} onClick={() => setFit(f)} aria-current={f === fit ? 'true' : undefined}>
+                      <button
+                        className={item(f === fit)}
+                        onClick={() => setFit(f)}
+                        aria-current={f === fit ? "true" : undefined}
+                      >
                         {k(`fit.${f}`)}
                       </button>
                     </li>
                   ))}
                 </ul>
-                <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">{k('partitions')}</h3>
+                <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                  {k("partitions")}
+                </h3>
                 <div className="mt-1 flex border border-hair">
-                  {(['variable', 'fixed'] as const).map((p) => (
-                    <button key={p} onClick={() => setPartitioning(p)} aria-pressed={partitioning === p} className={`flex-1 py-1.5 text-[12px] font-bold ${partitioning === p ? 'bg-play text-white' : 'text-ink hover:bg-xbg'}`}>
+                  {(["variable", "fixed"] as const).map((p) => (
+                    <button
+                      key={p}
+                      onClick={() => setPartitioning(p)}
+                      aria-pressed={partitioning === p}
+                      className={`flex-1 py-1.5 text-[12px] font-bold ${partitioning === p ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                    >
                       {k(`part.${p}`)}
                     </button>
                   ))}
                 </div>
-                <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">{k('requests')}</h3>
+                <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                  {k("requests")}
+                </h3>
                 <div className="mt-1 space-y-1">
                   {ALLOC_SETS.map((a) => (
-                    <button key={a.id} className={item(a.id === allocSet)} onClick={() => setAllocSet(a.id)}>
+                    <button
+                      key={a.id}
+                      className={item(a.id === allocSet)}
+                      onClick={() => setAllocSet(a.id)}
+                    >
                       {k(`allocSet.${a.id}`)}
                     </button>
                   ))}
                 </div>
                 <ol className="mt-3 space-y-0.5 font-mono text-[12px]">
                   {aset.ops.map((o, i) => (
-                    <li key={i} className={idx === i ? 'font-bold text-play' : i < idx ? 'text-ink' : 'text-ink-soft'}>
-                      {i + 1}. {o.op === 'alloc' ? `${o.p}: ${o.size} KB` : o.op === 'free' ? `free(${o.p})` : k('alloc.compactOp')}
-                      {i <= idx && alloc[i]?.kind === 'fail' ? ' ✕' : ''}
+                    <li
+                      key={i}
+                      className={
+                        idx === i
+                          ? "font-bold text-play"
+                          : i < idx
+                            ? "text-ink"
+                            : "text-ink-soft"
+                      }
+                    >
+                      {i + 1}.{" "}
+                      {o.op === "alloc"
+                        ? `${o.p}: ${o.size} KB`
+                        : o.op === "free"
+                          ? `free(${o.p})`
+                          : k("alloc.compactOp")}
+                      {i <= idx && alloc[i]?.kind === "fail" ? " ✕" : ""}
                     </li>
                   ))}
                 </ol>
               </>
             ) : (
               <>
-                <div className="flex border border-hair" role="radiogroup" aria-label={k('vm.os')}>
-                  {(['linux', 'windows'] as const).map((o) => (
-                    <button key={o} role="radio" aria-checked={vmOs === o} onClick={() => setVmOs(o)} className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${vmOs === o ? 'bg-play text-white' : 'text-ink hover:bg-xbg'}`}>
-                      {o === 'linux' ? 'Linux' : 'Windows'}
+                <div
+                  className="flex border border-hair"
+                  role="radiogroup"
+                  aria-label={k("vm.os")}
+                >
+                  {(["linux", "windows"] as const).map((o) => (
+                    <button
+                      key={o}
+                      role="radio"
+                      aria-checked={vmOs === o}
+                      onClick={() => setVmOs(o)}
+                      className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${vmOs === o ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                    >
+                      {o === "linux" ? "Linux" : "Windows"}
                     </button>
                   ))}
                 </div>
-                <h2 className="mt-3 text-[13px] font-bold uppercase tracking-[0.08em] text-ink">{k('vm.mapTitle')}</h2>
+                <h2 className="mt-3 text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
+                  {k("vm.mapTitle")}
+                </h2>
                 <div className="mt-1.5">
                   <VmMaps os={vmOs} vmas={layout.vmas} step={ts} k={k} />
                 </div>
@@ -294,28 +641,73 @@ export default function MemoryLab() {
           </section>
         )}
 
-        <section className="relative flex min-h-0 flex-col overflow-auto border border-hair bg-panel p-4" style={{ gridArea: 'center' }}>
-          {mode === 'replace' ? <ReplGrid refs={refs} steps={repl} idx={idx} frames={frames} algo={algo} k={k} /> : mode === 'allocate' ? <AllocView step={as} initial={aInitial} colors={aColors} k={k} /> : <VmView freeze={params.get('freeze') !== null ? Number(params.get('freeze')) : undefined} step={ts} frameCount={layout.frames} labels={vmLabels} diaLabels={diaLabels} initialView={params.get('view') === '2d' ? '2d' : '3d'} k={k} />}
+        <section
+          className="relative flex min-h-0 flex-col overflow-auto border border-hair bg-panel p-4"
+          style={{ gridArea: "center" }}
+        >
+          {mode === "replace" ? (
+            <ReplGrid
+              refs={refs}
+              steps={repl}
+              idx={idx}
+              frames={frames}
+              algo={algo}
+              k={k}
+            />
+          ) : mode === "allocate" ? (
+            <AllocView step={as} initial={aInitial} colors={aColors} k={k} />
+          ) : (
+            <VmView
+              freeze={
+                params.get("freeze") !== null
+                  ? Number(params.get("freeze"))
+                  : undefined
+              }
+              step={ts}
+              frameCount={layout.frames}
+              labels={vmLabels}
+              diaLabels={diaLabels}
+              initialView={params.get("view") === "2d" ? "2d" : "3d"}
+              k={k}
+            />
+          )}
           <FloatingPlayback>
             <PlaybackBar player={player} />
           </FloatingPlayback>
         </section>
 
         {panels.right && (
-          <section className="flex min-h-0 flex-col overflow-y-auto border border-hair bg-panel p-4" style={{ gridArea: 'right' }} aria-live="polite">
+          <section
+            className="flex min-h-0 flex-col overflow-y-auto border border-hair bg-panel p-4"
+            style={{ gridArea: "right" }}
+            aria-live="polite"
+          >
             <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-soft">
-              {t('explorer.panelStep')} · {player.index + 1} / {total}
+              {t("explorer.panelStep")} · {player.index + 1} / {total}
             </div>
-            <h3 className={`mt-1 text-xl font-bold uppercase tracking-[0.06em] ${/fault/i.test(view.title) ? 'text-danger' : 'text-ink'}`}>{view.title}</h3>
+            <h3
+              className={`mt-1 text-xl font-bold uppercase tracking-[0.06em] ${/fault/i.test(view.title) ? "text-danger" : "text-ink"}`}
+            >
+              {view.title}
+            </h3>
             {view.body.map((b) => (
               <p key={b} className="mt-2 text-[13px] leading-relaxed text-ink">
                 {b}
               </p>
             ))}
             <div className="mt-4 border-s-2 border-ink-soft/50 bg-xbg px-3 py-2 text-[12px] leading-relaxed text-ink-soft">
-              <span className="me-1.5 font-bold uppercase tracking-[0.1em] text-ink">{k('realTitle')}</span>
-              {k(mode === 'replace' ? 'real.replace' : mode === 'allocate' ? 'real.allocate' : `vm.${vmOs}.real`)}
+              <span className="me-1.5 font-bold uppercase tracking-[0.1em] text-ink">
+                {k("realTitle")}
+              </span>
+              {k(
+                mode === "replace"
+                  ? "real.replace"
+                  : mode === "allocate"
+                    ? "real.allocate"
+                    : `vm.${vmOs}.real`,
+              )}
             </div>
+            {mode === "translate" && <VmState step={ts} k={k} />}
           </section>
         )}
       </div>
@@ -323,7 +715,21 @@ export default function MemoryLab() {
   );
 }
 
-function ReplGrid({ refs, steps, idx, frames, algo, k }: { refs: number[]; steps: ReturnType<typeof replace>; idx: number; frames: number; algo: ReplAlgo; k: (key: string, p?: Record<string, string | number>) => string }) {
+function ReplGrid({
+  refs,
+  steps,
+  idx,
+  frames,
+  algo,
+  k,
+}: {
+  refs: number[];
+  steps: ReturnType<typeof replace>;
+  idx: number;
+  frames: number;
+  algo: ReplAlgo;
+  k: (key: string, p?: Record<string, string | number>) => string;
+}) {
   const cur = idx >= 0 ? steps[idx] : null;
   const faults = cur?.faults ?? 0;
   return (
@@ -331,9 +737,14 @@ function ReplGrid({ refs, steps, idx, frames, algo, k }: { refs: number[]; steps
       <table className="border-collapse text-[14px]">
         <thead>
           <tr>
-            <th className="pe-3 text-start text-[11px] uppercase tracking-[0.1em] text-ink-soft">{k('reference')}</th>
+            <th className="pe-3 text-start text-[11px] uppercase tracking-[0.1em] text-ink-soft">
+              {k("reference")}
+            </th>
             {refs.map((r, i) => (
-              <th key={i} className={`h-9 w-9 border border-hair text-center font-bold ${i === idx ? 'bg-play text-white' : i < idx ? 'text-ink' : 'text-ink-soft/60'}`}>
+              <th
+                key={i}
+                className={`h-9 w-9 border border-hair text-center font-bold ${i === idx ? "bg-play text-white" : i < idx ? "text-ink" : "text-ink-soft/60"}`}
+              >
                 {r}
               </th>
             ))}
@@ -343,53 +754,80 @@ function ReplGrid({ refs, steps, idx, frames, algo, k }: { refs: number[]; steps
           {Array.from({ length: frames }, (_, f) => (
             <tr key={f}>
               <td className="pe-3 text-[11px] uppercase tracking-[0.1em] text-ink-soft">
-                {k('frame')} {f}
+                {k("frame")} {f}
               </td>
               {refs.map((_, i) => {
                 const s = i <= idx ? steps[i] : null;
                 const v = s?.frames[f];
                 const changed = s && !s.hit && s.frame === f;
                 return (
-                  <td key={i} className={`h-9 w-9 border border-hair text-center font-mono font-bold ${changed ? 'bg-danger/10 text-danger' : 'text-ink'} ${i === idx && s?.hit && s.frame === f ? 'bg-success/15' : ''}`}>
-                    {s ? (v ?? '') : ''}
+                  <td
+                    key={i}
+                    className={`h-9 w-9 border border-hair text-center font-mono font-bold ${changed ? "bg-danger/10 text-danger" : "text-ink"} ${i === idx && s?.hit && s.frame === f ? "bg-success/15" : ""}`}
+                  >
+                    {s ? (v ?? "") : ""}
                   </td>
                 );
               })}
             </tr>
           ))}
           <tr>
-            <td className="pe-3 text-[11px] uppercase tracking-[0.1em] text-ink-soft">{k('result')}</td>
+            <td className="pe-3 text-[11px] uppercase tracking-[0.1em] text-ink-soft">
+              {k("result")}
+            </td>
             {refs.map((_, i) => (
-              <td key={i} className={`h-7 text-center text-[11px] font-bold ${i <= idx ? (steps[i].hit ? 'text-success' : 'text-danger') : ''}`}>
-                {i <= idx ? (steps[i].hit ? k('hitShort') : k('faultShort')) : ''}
+              <td
+                key={i}
+                className={`h-7 text-center text-[11px] font-bold ${i <= idx ? (steps[i].hit ? "text-success" : "text-danger") : ""}`}
+              >
+                {i <= idx
+                  ? steps[i].hit
+                    ? k("hitShort")
+                    : k("faultShort")
+                  : ""}
               </td>
             ))}
           </tr>
         </tbody>
       </table>
 
-      <div className="mt-5 text-[11px] font-bold uppercase tracking-[0.1em] text-ink-soft">{k(`metaTitle.${algo}`)}</div>
+      <div className="mt-5 text-[11px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+        {k(`metaTitle.${algo}`)}
+      </div>
       <div className="mt-2 flex flex-wrap gap-2">
         {Array.from({ length: frames }, (_, f) => {
           const m = cur?.meta[f];
           const page = cur?.frames[f];
-          const handHere = algo === 'clock' && cur && cur.hand === f;
+          const handHere = algo === "clock" && cur && cur.hand === f;
           return (
-            <div key={f} className={`min-w-[8.5rem] border p-2 ${cur && cur.frame === f ? 'border-active' : 'border-hair'}`}>
+            <div
+              key={f}
+              className={`min-w-[8.5rem] border p-2 ${cur && cur.frame === f ? "border-active" : "border-hair"}`}
+            >
               <div className="flex items-baseline justify-between">
                 <span className="text-[11px] uppercase tracking-[0.1em] text-ink-soft">
-                  {k('frame')} {f}
+                  {k("frame")} {f}
                 </span>
-                {handHere && <span className="text-[11px] font-bold text-play">◀ {k('hand')}</span>}
+                {handHere && (
+                  <span className="text-[11px] font-bold text-play">
+                    ◀ {k("hand")}
+                  </span>
+                )}
               </div>
-              <div className="font-mono text-[22px] font-bold text-ink">{page ?? '—'}</div>
+              <div className="font-mono text-[22px] font-bold text-ink">
+                {page ?? "—"}
+              </div>
               {m && (
                 <div className="text-[11.5px] text-ink-soft">
-                  {algo === 'fifo' && k('meta.loaded', { t: m.loaded })}
-                  {algo === 'lru' && k('meta.lastUse', { t: m.lastUse })}
-                  {algo === 'opt' && k('meta.nextUse', { t: m.nextUse === null ? k('never') : m.nextUse })}
-                  {algo === 'clock' && k('meta.ref', { b: m.ref })}
-                  {(algo === 'lfu' || algo === 'mfu') && k('meta.count', { n: m.count })}
+                  {algo === "fifo" && k("meta.loaded", { t: m.loaded })}
+                  {algo === "lru" && k("meta.lastUse", { t: m.lastUse })}
+                  {algo === "opt" &&
+                    k("meta.nextUse", {
+                      t: m.nextUse === null ? k("never") : m.nextUse,
+                    })}
+                  {algo === "clock" && k("meta.ref", { b: m.ref })}
+                  {(algo === "lfu" || algo === "mfu") &&
+                    k("meta.count", { n: m.count })}
                 </div>
               )}
             </div>
@@ -397,8 +835,10 @@ function ReplGrid({ refs, steps, idx, frames, algo, k }: { refs: number[]; steps
         })}
       </div>
       <div className="mt-4 text-[14px] text-ink">
-        {k('faults')}: <b className="text-danger">{faults}</b> · {k('hits')}: <b className="text-success">{cur ? cur.t + 1 - faults : 0}</b>
-        {cur && ` · ${k('faultRate')}: ${Math.round((faults / (cur.t + 1)) * 100)}%`}
+        {k("faults")}: <b className="text-danger">{faults}</b> · {k("hits")}:{" "}
+        <b className="text-success">{cur ? cur.t + 1 - faults : 0}</b>
+        {cur &&
+          ` · ${k("faultRate")}: ${Math.round((faults / (cur.t + 1)) * 100)}%`}
       </div>
     </div>
   );
