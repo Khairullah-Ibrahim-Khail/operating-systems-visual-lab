@@ -1,0 +1,31 @@
+import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
+
+export interface LabDefinition {
+  id: string;
+  /** UI-message namespace holding `title` and `description`, e.g. `lab.cpu`. */
+  messages: string;
+  component: LazyExoticComponent<ComponentType>;
+}
+
+/**
+ * Implemented, routable labs. A lab id referenced by the curriculum but not
+ * listed here is reported by the completeness audit.
+ */
+export const LABS: readonly LabDefinition[] = [
+  {
+    id: 'cpu-scheduling',
+    messages: 'lab.cpu',
+    component: lazy(() => import('@/labs/cpu-scheduling/CpuSchedulingLab')),
+  },
+  {
+    id: 'realtime-scheduling',
+    messages: 'lab.rt',
+    component: lazy(() => import('@/labs/realtime-scheduling/RealtimeLab')),
+  },
+];
+
+export const IMPLEMENTED_LAB_IDS: ReadonlySet<string> = new Set(LABS.map((l) => l.id));
+export const getLab = (id: string) => LABS.find((l) => l.id === id);
+
+// `lazy` is re-exported for lab registrations added below.
+export { lazy };

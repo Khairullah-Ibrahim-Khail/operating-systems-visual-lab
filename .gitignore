@@ -1,0 +1,12 @@
+node_modules
+dist
+coverage
+.env
+.env.*
+*.local
+*.log
+.vite
+# Reference screenshots and personal notes (not part of the project)
+image.png
+im.png
+git.md

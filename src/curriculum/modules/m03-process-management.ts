@@ -1,0 +1,45 @@
+import type { CurriculumModule } from '../curriculum.types';
+import { makeTopicFactory } from '../registry/builders';
+
+const t = makeTopicFactory('m03');
+
+export const module03: CurriculumModule = {
+  id: 'm03',
+  number: 3,
+  title: 'Process Management',
+  summary: 'What a process is, how the OS represents, creates, schedules, suspends and terminates it, and how processes communicate.',
+  color: 'process',
+  topics: [
+    t('program-vs-process', 'Program versus Process', 'A passive executable file versus an active execution instance.', 'Distinguish a program from a process and explain how one program can yield many processes.', { visualizations: ['comparison'] }),
+    t('process-definition', 'Process Definition', 'A process and its memory layout: text, data, heap and stack.', 'Draw the memory layout of a process and explain each region.', { prerequisites: ['m03-program-vs-process'], visualizations: ['memory'] }),
+    t('process-states', 'Process States', 'The states a process passes through and the events that move it.', 'Name process states and the events that cause each transition.', { prerequisites: ['m03-process-definition'], visualizations: ['state-diagram'] }),
+    t('five-state-model', 'Five-State Process Model', 'New, Ready, Running, Blocked and Exit.', 'Simulate transitions in the five-state model and reject invalid transitions.', { prerequisites: ['m03-process-states'], visualizations: ['state-diagram', 'step-algorithm'] }),
+    t('seven-state-model', 'Seven-State Process Model', 'The five-state model extended with Ready/Suspend and Blocked/Suspend.', 'Explain why suspension states are needed and trace swapping-related transitions.', { prerequisites: ['m03-five-state-model'], visualizations: ['state-diagram', 'step-algorithm'] }),
+    t('creation', 'Process Creation', 'Events that create processes and what the OS allocates.', 'List the steps the OS performs to create a process.', { prerequisites: ['m03-pcb'], visualizations: ['flowchart', 'step-algorithm'] }),
+    t('termination', 'Process Termination', 'Normal and abnormal termination and resource reclamation.', 'Explain how exit status reaches the parent and what resources are freed.', { prerequisites: ['m03-creation'], visualizations: ['flowchart'] }),
+    t('suspension', 'Process Suspension', 'Moving a process out of main memory or pausing it on request.', 'Explain the reasons for suspension and its effect on process state.', { prerequisites: ['m03-seven-state-model'], visualizations: ['state-diagram'] }),
+    t('resumption', 'Process Resumption', 'Bringing a suspended process back to a schedulable state.', 'Trace the transitions involved in resuming a suspended process.', { prerequisites: ['m03-suspension'], visualizations: ['state-diagram'] }),
+    t('pcb', 'Process Control Block', 'The kernel data structure that represents a process.', 'List the fields of a PCB and explain which are saved on a context switch.', { prerequisites: ['m03-process-definition'], visualizations: ['table', 'memory'] }),
+    t('process-queues', 'Process Queues', 'Linked lists of PCBs that represent processes waiting for something.', 'Explain how PCBs move between queues as state changes.', { prerequisites: ['m03-pcb'], visualizations: ['queue'] }),
+    t('ready-queue', 'Ready Queue', 'Processes in memory that are ready and waiting for the CPU.', 'Simulate the ready queue as processes arrive, run and block.', { prerequisites: ['m03-process-queues'], visualizations: ['queue'] }),
+    t('waiting-queue', 'Waiting Queue', 'Processes blocked on an event.', 'Explain how a process enters and leaves a wait queue.', { prerequisites: ['m03-process-queues'], visualizations: ['queue'] }),
+    t('device-queues', 'Device Queues', 'Per-device queues of processes waiting for I/O.', 'Trace a process through a device queue during an I/O request.', { prerequisites: ['m03-waiting-queue'], visualizations: ['queue'] }),
+    t('process-scheduling', 'Process Scheduling', 'Queueing-diagram view of how processes move between CPU and I/O.', 'Read and draw a queueing diagram of process scheduling.', { prerequisites: ['m03-ready-queue'], visualizations: ['flowchart', 'queue'] }),
+    t('long-term-scheduler', 'Long-Term Scheduler', 'Admits jobs into memory and controls the degree of multiprogramming.', 'Explain how the job scheduler balances CPU-bound and I/O-bound processes.', { prerequisites: ['m03-process-scheduling'], visualizations: ['flowchart'] }),
+    t('short-term-scheduler', 'Short-Term Scheduler', 'Selects the next ready process to run; invoked very frequently.', 'Explain why the CPU scheduler must be fast.', { prerequisites: ['m03-process-scheduling'], visualizations: ['flowchart'] }),
+    t('medium-term-scheduler', 'Medium-Term Scheduler', 'Swaps processes out and in to adjust memory pressure.', 'Relate the medium-term scheduler to suspension states.', { prerequisites: ['m03-process-scheduling', 'm03-seven-state-model'], visualizations: ['flowchart'] }),
+    t('context-switching', 'Context Switching', 'Saving one process’s state into its PCB and loading another’s.', 'Step through a context switch and identify the saved and restored state.', { prerequisites: ['m03-pcb'], visualizations: ['cpu', 'step-algorithm'] }),
+    t('process-hierarchy', 'Process Hierarchy', 'Process trees formed by parent–child creation.', 'Build and read a process tree.', { prerequisites: ['m03-creation'], visualizations: ['architecture'] }),
+    t('parent-child', 'Parent and Child Processes', 'Resource sharing and execution options between parent and child.', 'Compare execution and address-space options for parent and child.', { prerequisites: ['m03-process-hierarchy'], visualizations: ['architecture'] }),
+    t('fork-exec', 'Fork and Exec', 'UNIX process creation: duplicate with fork(), replace image with exec(), collect with wait().', 'Predict output and process count for programs that call fork() repeatedly.', { prerequisites: ['m03-parent-child'], visualizations: ['architecture', 'step-algorithm'] }),
+    t('zombie', 'Zombie Processes', 'Terminated processes whose parent has not yet called wait().', 'Explain how zombies arise and how they are reaped.', { prerequisites: ['m03-fork-exec'], visualizations: ['state-diagram'] }),
+    t('orphan', 'Orphan Processes', 'Children whose parent terminated first; reparented to init.', 'Explain orphan reparenting and how it differs from a zombie.', { prerequisites: ['m03-zombie'], visualizations: ['architecture'] }),
+    t('ipc', 'Inter-Process Communication', 'Why cooperating processes need to exchange data and the two basic IPC models.', 'Compare shared-memory and message-passing IPC.', { prerequisites: ['m03-process-definition'], visualizations: ['comparison'] }),
+    t('shared-memory', 'Shared Memory', 'A memory region mapped into several address spaces.', 'Simulate a shared-memory exchange and explain why synchronization is needed.', { prerequisites: ['m03-ipc'], visualizations: ['memory', 'step-algorithm'] }),
+    t('message-passing', 'Message Passing', 'send/receive primitives: direct or indirect, blocking or non-blocking, buffering.', 'Simulate blocking and non-blocking send/receive with bounded buffers.', { prerequisites: ['m03-ipc'], visualizations: ['network', 'step-algorithm'] }),
+    t('pipes', 'Pipes', 'Unidirectional byte streams between related processes.', 'Trace data through an anonymous pipe between parent and child.', { prerequisites: ['m03-message-passing'], visualizations: ['step-algorithm'] }),
+    t('named-pipes', 'Named Pipes', 'FIFOs with file-system names that unrelated processes can open.', 'Compare named and anonymous pipes.', { prerequisites: ['m03-pipes'], visualizations: ['comparison'] }),
+    t('signals', 'Signals', 'Asynchronous notifications delivered to processes.', 'Trace signal generation, delivery and handling.', { prerequisites: ['m03-ipc'], visualizations: ['flowchart'] }),
+    t('sockets', 'Sockets', 'Communication endpoints for local or network IPC.', 'Explain the socket call sequence for a client and a server.', { prerequisites: ['m03-ipc'], visualizations: ['network', 'step-algorithm'] }),
+  ],
+};

@@ -1,0 +1,96 @@
+# Operating Systems Visual Laboratory
+
+An interactive laboratory for learning operating systems by **watching them work**. Every topic is a
+simulation you can step through, with animation and a visual model of what happens inside the
+machine: kernel structures, CPU modes, interrupts, queues, and the real terms each operating system
+uses.
+
+> Laptop or desktop browser recommended. The interface is in English.
+
+## Features
+
+### CPU Scheduling Lab
+- **Theory | Linux | Windows switch.** The same workload can be run with classic course algorithms or
+  with the scheduling rules of real operating systems. Each mode uses its own terms (process/PCB,
+  task/`task_struct`, thread/`KTHREAD`) and never borrows the other's mechanisms.
+  - **Theory:** FCFS, SJF, SRTF, Priority (preemptive / non-preemptive, aging), Round Robin, HRRN,
+    Multilevel Queue, Multilevel Feedback Queue, Lottery.
+  - **Linux:** EEVDF and CFS (with the live red-black runqueue), SCHED_DEADLINE (EDF),
+    SCHED_FIFO, SCHED_RR, `need_resched` (the switch happens on return from the interrupt), and
+    **replay of recorded traces** (`perf sched script`, `trace-cmd report`, ftrace).
+  - **Windows:** priority scheduler with 32 levels and the I/O priority boost.
+- **CPU and I/O bursts** with Waiting state and device queue.
+- **1, 2 or 4 CPU cores** with per-CPU runqueues and the placement / balancing rules of each OS.
+- **Two views of the machine:** an isometric 2D diagram and a rotatable 3D motherboard.
+- Step-by-step explanation, numbered phases, event log, Gantt chart per CPU, process inspector,
+  draggable playback controls.
+
+### Real-Time Scheduling Lab
+- Periodic tasks (C, T, D, phase) under **Rate Monotonic** and **Earliest Deadline First**.
+- Animated timeline with releases, deadlines and deadline misses; ready jobs in priority order.
+- Schedulability: utilization, Liu & Layland bound, exact response-time analysis, EDF U ≤ 1.
+
+### Curriculum
+18 modules and 393 topics, from introduction to advanced topics. Each topic tracks content,
+diagram, animation, simulation and tests; a completeness audit (a unit test) fails if the registry
+claims something the code does not have. See [CURRICULUM.md](CURRICULUM.md) and
+[VISUALIZATION_COVERAGE.md](VISUALIZATION_COVERAGE.md).
+
+## Technologies
+
+React 19, TypeScript, Vite, Tailwind CSS 4, three.js, framer-motion, Vitest + Testing Library.
+Fonts: Iosevka (SIL Open Font License, bundled).
+
+## Installation
+
+Requires Node.js 20 or newer.
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+```
+
+## Development commands
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` | Type-check and production build (`dist/`) |
+| `npm test` | All tests (simulation engines, UI, curriculum audit) |
+| `npm run typecheck` | TypeScript only |
+| `npm run audit:curriculum` | Registry claims vs. code |
+| `npm run docs` | Regenerate CURRICULUM.md and VISUALIZATION_COVERAGE.md |
+
+## Project structure
+
+```
+src/
+  app/              routes, layout, lab registry (labs.ts)
+  curriculum/       modules, topics, statuses, completeness audit
+  i18n/             message catalogue (locales/en)
+  labs/             interactive labs (cpu-scheduling, realtime-scheduling)
+  simulations/      pure simulation engines, no UI (cpu-scheduling, realtime)
+  visualizations/   2D/3D scenes, charts, colours
+  learning/         lesson content
+tests/              engine, unit and integration tests
+scripts/            documentation generator
+```
+
+## Usage
+
+Open the home page and pick a lab. In the CPU Scheduling Lab choose Theory, Linux or Windows in
+the header, pick an algorithm on the left, then press **Play** or step through the events. **Edit
+processes** changes the workload (bursts like `4 3 2` mean CPU 4, I/O 3, CPU 2); the CPU switch in
+the machine panel selects 1, 2 or 4 cores. To replay a real Linux trace choose **Linux → TRACE**
+and **Load trace**:
+
+```bash
+sudo perf sched record -C 0-1 -- sleep 1
+perf sched script > trace.txt
+```
+
+## Accuracy
+
+Simulations follow the published algorithms (Silberschatz, *Operating System Concepts*; Stallings,
+*Operating Systems*) and the Linux and Windows schedulers' documented behaviour. Every model states
+its simplifications in the app. See [SIMULATION_DOCUMENTATION.md](SIMULATION_DOCUMENTATION.md).

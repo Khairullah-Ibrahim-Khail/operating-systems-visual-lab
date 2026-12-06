@@ -1,0 +1,185 @@
+@import 'tailwindcss';
+
+/* Class-based dark mode so the user's choice overrides the OS preference. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Iosevka (SIL OFL 1.1): technical typeface for the explorer views. */
+@font-face { font-family: 'Iosevka'; src: url('./fonts/iosevka/iosevka-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Iosevka'; src: url('./fonts/iosevka/iosevka-500.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Iosevka'; src: url('./fonts/iosevka/iosevka-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Iosevka'; src: url('./fonts/iosevka/iosevka-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Iosevka'; src: url('./fonts/iosevka/iosevka-800.woff2') format('woff2'); font-weight: 800; font-display: swap; }
+
+/*
+ * Design tokens. Semantic surface/text tokens switch with the theme; domain
+ * colors (cpu, process, memory, ...) are used consistently everywhere a
+ * subsystem appears so students learn to associate color with component.
+ * Color is never the only carrier of meaning: labels/shapes accompany it.
+ */
+:root {
+  --bg: #f7f8fb;
+  --surface: #ffffff;
+  --surface-2: #f1f3f8;
+  --surface-3: #e6e9f1;
+  --border: #dde1ea;
+  --text: #121826;
+  --muted: #5b6475;
+  --accent: #2459d6;
+  --accent-contrast: #ffffff;
+
+  --cpu: #2563eb;
+  --process: #7c3aed;
+  --memory: #059669;
+  --resource: #c27803;
+  --disk: #dc5a1e;
+  --network: #0891b2;
+  --security: #be185d;
+  --neutral: #475569;
+  --active: #f59e0b;
+  --danger: #dc2626;
+  --success: #16a34a;
+  --idle: #9aa3b5;
+  --switch: #64748b;
+
+  /* Explorer panels */
+  --ink: #1e3a8a;
+  --ink-soft: #4a5f9e;
+  --hair: #cfd8ee;
+  --panel: #ffffff;
+  --xbg: #f7f9fe;
+  --select: #e11d48;
+  --play: #1d3fbf;
+}
+
+.dark {
+  --bg: #0b0f19;
+  --surface: #121826;
+  --surface-2: #19202f;
+  --surface-3: #232b3d;
+  --border: #2b3447;
+  --text: #e8ebf2;
+  --muted: #9aa3b5;
+  --accent: #6d97ff;
+  --accent-contrast: #0b0f19;
+
+  --cpu: #6d97ff;
+  --process: #a78bfa;
+  --memory: #34d399;
+  --resource: #fbbf24;
+  --disk: #fb8a52;
+  --network: #22d3ee;
+  --security: #f472b6;
+  --neutral: #94a3b8;
+  --active: #fbbf24;
+  --danger: #f87171;
+  --success: #4ade80;
+  --idle: #4b5568;
+  --switch: #7c8aa3;
+
+  --ink: #c9d7ff;
+  --ink-soft: #8ea3d8;
+  --hair: #26324f;
+  --panel: #111a2e;
+  --xbg: #0b1020;
+  --select: #fb7185;
+  --play: #4f7cff;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-contrast: var(--accent-contrast);
+  --color-cpu: var(--cpu);
+  --color-process: var(--process);
+  --color-memory: var(--memory);
+  --color-resource: var(--resource);
+  --color-disk: var(--disk);
+  --color-network: var(--network);
+  --color-security: var(--security);
+  --color-neutral: var(--neutral);
+  --color-active: var(--active);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-idle: var(--idle);
+  --color-switch: var(--switch);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-hair: var(--hair);
+  --color-panel: var(--panel);
+  --color-xbg: var(--xbg);
+  --color-select: var(--select);
+  --color-play: var(--play);
+
+  --font-sans: 'Inter', 'Noto Sans', 'Noto Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+  --font-tech: 'Iosevka', 'JetBrains Mono', ui-monospace, Consolas, monospace;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+}
+
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Numbers in tables and charts line up. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Long-form lesson typography. */
+.prose-lesson p {
+  line-height: 1.7;
+  margin-block: 0.6rem;
+}
+.prose-lesson ul {
+  list-style: disc;
+  padding-inline-start: 1.25rem;
+  margin-block: 0.5rem;
+}
+.prose-lesson ol {
+  list-style: decimal;
+  padding-inline-start: 1.25rem;
+  margin-block: 0.5rem;
+}
+.prose-lesson li {
+  margin-block: 0.25rem;
+  line-height: 1.6;
+}
+.prose-lesson code {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  background: var(--surface-2);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}

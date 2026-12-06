@@ -1,0 +1,53 @@
+# Development progress
+
+_Last updated: 2026-12-06._ Topic-level status for all 393 topics is generated in
+[VISUALIZATION_COVERAGE.md](VISUALIZATION_COVERAGE.md).
+
+## Completed
+
+### Platform
+- React + TypeScript + Vite app with routing, light/dark theme, Iosevka font, curriculum registry
+  (18 modules, 393 topics), completeness audit as a unit test, generated docs (`npm run docs`).
+- Message catalogue with one folder per language (English only for now).
+
+### Module 4 — CPU Scheduling (lab `cpu-scheduling`)
+- Theory algorithms: FCFS, SJF, SRTF, Priority (NP/P, aging), RR, HRRN, MLQ, MLFQ, Lottery.
+- Linux: EEVDF, CFS (red-black tree view), SCHED_DEADLINE (EDF), SCHED_FIFO, SCHED_RR,
+  `need_resched`, Linux terminology, recorded-trace replay (perf / trace-cmd / ftrace).
+- Windows: priority scheduler with I/O boost, Windows terminology.
+- CPU and I/O bursts, Waiting state, device queue, context-switch cost.
+- Multi-core (1/2/4) with per-OS placement and balancing; in-app note on simplifications.
+- 2D isometric diagram and 3D motherboard; phases, event log, Gantt per CPU, inspector,
+  draggable playback controls.
+
+### Real-time scheduling (lab `realtime-scheduling`, Modules 4 and 16)
+- RMS and EDF on periodic tasks over a hyperperiod; misses; utilization bound, response-time
+  analysis, EDF test; animated timeline and ready-job queue.
+
+### Tests
+135 tests: textbook worked examples, Linux/Windows behaviour, multi-core rules, trace replay,
+real-time scheduling, UI integration, curriculum audit.
+
+## Current work
+- Module 3 — Process Management lab (process creation and life cycle).
+
+## Remaining work
+- Labs for the other modules (threads, synchronization, deadlocks, memory, virtual memory, file
+  systems, I/O, disk scheduling, security, virtualization, distributed, advanced topics).
+- Module 4: group fair-share scheduling; RMS optimality proof and EDF overload text.
+- Publishing to GitHub (needs the owner's GitHub sign-in).
+
+## Known issues and simplifications
+- Linux multi-core: load = number of runnable tasks (not PELT); no scheduling domains; no cache
+  cost after migration; one timer drawn for all cores.
+- Windows multi-core: no processor groups, NUMA or core parking.
+- SCHED_DEADLINE: no CBS throttling or admission control.
+- Trace replay: up to 4 CPUs, 15 tasks, 400 events.
+- 3D view with 4 CPUs is dense at small laptop sizes (zoom helps).
+- Laptop/desktop layout only; English only.
+
+## Next implementation tasks
+1. Process Management lab: `fork()`/`exec()`/`wait()`/`exit()`, process tree, zombie and orphan
+   processes, state transitions; Linux and Windows (`CreateProcess`) models.
+2. Threads lab (user vs kernel threads, threading models).
+3. Synchronization lab (race conditions, mutexes, semaphores, classic problems).

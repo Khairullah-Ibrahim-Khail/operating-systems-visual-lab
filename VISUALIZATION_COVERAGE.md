@@ -1,0 +1,499 @@
+# Visualization coverage
+
+_Generated from `src/curriculum` by `npm run docs` — do not edit by hand._
+
+Legend: ✅ completed · 🟡 in progress · ⬜ not started · — not applicable.
+
+| Dimension | ✅ | 🟡 | ⬜ |
+|---|---|---|---|
+| content | 32 | 4 | 357 |
+| diagram | 36 | 0 | 357 |
+| animation | 28 | 0 | 357 |
+| simulation | 35 | 1 | 357 |
+| testing | 36 | 0 | 357 |
+
+Implemented labs: `cpu-scheduling`, `realtime-scheduling`.
+
+## Module 1: Introduction to Operating Systems
+
+| Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
+|---|---|---|---|---|---|---|
+| What is an Operating System? | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Why Do We Need an OS? | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| History and Evolution of Operating Systems | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Generations of Operating Systems | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Types of Operating Systems | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Operating System Objectives | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Operating System Functions | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Operating System Services | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| OS Components | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| User Interface and Command Interpreter | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Kernel and Shell | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| System Calls | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| System Programs | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Operating System Structures | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| User Mode and Kernel Mode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Interrupts, Traps and Exceptions | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Booting Process | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| BIOS and UEFI | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Bootloaders | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Kernel Initialization | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Virtual Machines | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| System Call Interface | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+
+## Module 2: Computer System Architecture
+
+| Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
+|---|---|---|---|---|---|---|
+| Computer Hardware Organization | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| CPU Architecture | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| CPU Cores | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Registers | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Program Counter | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Instruction Register | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Stack Pointer | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| General-Purpose Registers | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Arithmetic Logic Unit | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Control Unit | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Fetch–Decode–Execute Cycle | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Machine Instructions | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Interrupt Controller | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Timer Hardware | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Memory Hierarchy | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Cache Memory | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| L1, L2 and L3 Cache | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| RAM and ROM | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Secondary Storage | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Memory Bus | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Data Bus | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Address Bus | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Control Bus | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| I/O Controllers | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| DMA | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Privileged Instructions | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Hardware Protection | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Multiprocessor Architecture | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Multicore Architecture | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+
+## Module 3: Process Management
+
+| Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
+|---|---|---|---|---|---|---|
+| Program versus Process | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Process Definition | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Process States | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Five-State Process Model | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Seven-State Process Model | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Process Creation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Process Termination | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Process Suspension | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Process Resumption | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Process Control Block | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Process Queues | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Ready Queue | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Waiting Queue | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Device Queues | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Process Scheduling | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Long-Term Scheduler | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Short-Term Scheduler | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Medium-Term Scheduler | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Context Switching | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Process Hierarchy | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Parent and Child Processes | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Fork and Exec | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Zombie Processes | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Orphan Processes | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Inter-Process Communication | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Shared Memory | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Message Passing | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Pipes | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Named Pipes | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Signals | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Sockets | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+
+## Module 4: CPU Scheduling
+
+| Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
+|---|---|---|---|---|---|---|
+| CPU Scheduling Fundamentals | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| Scheduling Criteria | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| CPU Utilization | ✅ (in lab) | ✅ | — | ✅ | ✅ | `cpu-scheduling` |
+| Throughput | ✅ (in lab) | ✅ | — | ✅ | ✅ | `cpu-scheduling` |
+| Turnaround Time | ✅ (in lab) | ✅ | — | ✅ | ✅ | `cpu-scheduling` |
+| Waiting Time | ✅ (in lab) | ✅ | — | ✅ | ✅ | `cpu-scheduling` |
+| Response Time | ✅ (in lab) | ✅ | — | ✅ | ✅ | `cpu-scheduling` |
+| Arrival Time | ✅ (in lab) | ✅ | — | ✅ | ✅ | `cpu-scheduling` |
+| Burst Time | ✅ (in lab) | ✅ | — | ✅ | ✅ | `cpu-scheduling` |
+| Completion Time | ✅ (in lab) | ✅ | — | ✅ | ✅ | `cpu-scheduling` |
+| Preemptive Scheduling | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| Non-Preemptive Scheduling | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| First-Come, First-Served (FCFS) | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| Shortest Job First (SJF) | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| Shortest Remaining Time First (SRTF) | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| Priority Scheduling | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| Round Robin (RR) | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| Multilevel Queue (MLQ) | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| Multilevel Feedback Queue (MLFQ) | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| Highest Response Ratio Next (HRRN) | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| Dispatcher | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| Dispatch Latency | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| Starvation | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| Aging | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| Real-Time Scheduling Fundamentals | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `realtime-scheduling` |
+| Rate Monotonic Scheduling (RMS) | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `realtime-scheduling` |
+| Earliest Deadline First (EDF) | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `realtime-scheduling` |
+| Multiprocessor Scheduling | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| Lottery and Fair-Share Scheduling | 🟡 | ✅ | ✅ | 🟡 | ✅ | `cpu-scheduling` |
+
+## Module 5: Threads and Multithreading
+
+| Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
+|---|---|---|---|---|---|---|
+| Process versus Thread | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Thread Lifecycle | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| User-Level Threads | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Kernel-Level Threads | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Many-to-One Model | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| One-to-One Model | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Many-to-Many Model | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Multithreading | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Thread Pools | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Thread Creation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Thread Termination | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Thread Scheduling | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Thread Synchronization | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Parallelism versus Concurrency | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Multicore Programming | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Thread-Local Storage | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Thread Libraries | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+
+## Module 6: Process Synchronization
+
+| Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
+|---|---|---|---|---|---|---|
+| Race Conditions | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Critical Section Problem | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Mutual Exclusion | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Progress | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Bounded Waiting | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Peterson’s Solution | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Mutex Locks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Spinlocks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Semaphores | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Binary Semaphores | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Counting Semaphores | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Monitors | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Condition Variables | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Atomic Operations | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Test-and-Set | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Compare-and-Swap | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Producer–Consumer Problem | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Readers–Writers Problem | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Dining Philosophers Problem | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Sleeping Barber Problem | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Memory Barriers | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+
+## Module 7: Deadlocks
+
+| Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
+|---|---|---|---|---|---|---|
+| Deadlock Definition | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Necessary Conditions | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Mutual Exclusion | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Hold and Wait | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| No Preemption | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Circular Wait | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Resource Allocation Graphs | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Wait-For Graphs | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Deadlock Prevention | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Deadlock Avoidance | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Deadlock Detection | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Deadlock Recovery | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Resource Preemption | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Process Termination | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Banker’s Algorithm | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Safe State | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Unsafe State | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Safe Sequence | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+
+## Module 8: Memory Management
+
+| Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
+|---|---|---|---|---|---|---|
+| Memory Management Fundamentals | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Logical Addresses | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Physical Addresses | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Address Binding | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Compile-Time Binding | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Load-Time Binding | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Execution-Time Binding | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Relocation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Memory Protection | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Contiguous Allocation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Fixed Partitioning | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Variable Partitioning | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| First Fit | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Best Fit | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Worst Fit | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Next Fit | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Internal Fragmentation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| External Fragmentation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Compaction | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Paging | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Page Tables | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Multilevel Page Tables | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Hashed Page Tables | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Inverted Page Tables | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Segmentation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Segmentation with Paging | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Translation Lookaside Buffer | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Address Translation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Swapping | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Buddy System and Slab Allocation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+
+## Module 9: Virtual Memory
+
+| Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
+|---|---|---|---|---|---|---|
+| Virtual Memory Fundamentals | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Demand Paging | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Page Faults | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Page Fault Handling | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Copy-on-Write | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Memory-Mapped Files | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Page Replacement | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| FIFO Replacement | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Optimal Replacement | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| LRU Replacement | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Second Chance | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Clock Algorithm | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| LFU Replacement | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| MFU Replacement | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Working Sets | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Locality of Reference | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Thrashing | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Page Fault Frequency | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Frame Allocation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Global Replacement | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Local Replacement | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Prepaging | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Belady’s Anomaly | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+
+## Module 10: File System Management
+
+| Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
+|---|---|---|---|---|---|---|
+| File Concepts | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| File Attributes | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| File Operations | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| File Access Methods | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Sequential Access | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Direct Access | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Indexed Access | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Directory Structures | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Single-Level Directories | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Two-Level Directories | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Tree-Structured Directories | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Acyclic-Graph Directories | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| General-Graph Directories | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Contiguous Allocation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Linked Allocation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Indexed Allocation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Free-Space Management | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Bitmaps | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Linked Free Lists | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| File Control Blocks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Inodes | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| File Permissions | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| File Protection | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Hard Links | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Symbolic Links | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| File-System Mounting | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Journaling | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| File-System Consistency | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| File-System Recovery | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+
+## Module 11: Input and Output Management
+
+| Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
+|---|---|---|---|---|---|---|
+| I/O Hardware | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| I/O Software | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Device Controllers | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Device Drivers | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Polling | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Interrupt-Driven I/O | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| DMA | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Blocking I/O | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Non-Blocking I/O | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Synchronous I/O | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Asynchronous I/O | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Buffering | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Caching | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Spooling | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Interrupt Handling | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| I/O Scheduling | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Device Allocation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Device Reservation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+
+## Module 12: Disk and Storage Management
+
+| Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
+|---|---|---|---|---|---|---|
+| Magnetic Disks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| SSDs | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Disk Architecture | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Disk Access Time | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Seek Time | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Rotational Latency | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Transfer Time | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Disk Scheduling | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| FCFS Disk Scheduling | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| SSTF | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| SCAN | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| C-SCAN | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| LOOK | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| C-LOOK | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| RAID | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| RAID 0 | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| RAID 1 | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| RAID 5 | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| RAID 6 | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| RAID 10 | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Storage Reliability | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Bad Block Management | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Disk Formatting | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Boot Blocks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Swap Space | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+
+## Module 13: Protection and Security
+
+| Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
+|---|---|---|---|---|---|---|
+| Security Fundamentals | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Protection Domains | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Authentication | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Authorization | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Access Control | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Access Control Lists | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Capability-Based Security | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| User and Kernel Mode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Privilege Levels | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Memory Protection | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Process Isolation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| File Permissions | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Encryption Fundamentals | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Secure Boot | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Trusted Execution | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Security Threats | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Malware Fundamentals | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Privilege Escalation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Buffer Overflow Fundamentals | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Sandboxing | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| OS Security Mechanisms | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+
+## Module 14: Virtualization and Cloud Computing
+
+| Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
+|---|---|---|---|---|---|---|
+| Virtualization Fundamentals | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Hypervisors | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Type 1 Hypervisors | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Type 2 Hypervisors | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Full Virtualization | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Para-Virtualization | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Hardware-Assisted Virtualization | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Virtual Machines | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Containers | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Container Isolation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Namespaces | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Control Groups | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Virtual Networking | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Virtual Storage | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Cloud Computing Fundamentals | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| VM versus Container | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+
+## Module 15: Distributed Operating Systems
+
+| Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
+|---|---|---|---|---|---|---|
+| Distributed Systems Fundamentals | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Distributed OS Concepts | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Client–Server Architecture | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Peer-to-Peer Architecture | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Distributed Communication | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Remote Procedure Calls | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Distributed File Systems | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Distributed Scheduling | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Clock Synchronization | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Distributed Mutual Exclusion | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Fault Tolerance | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Replication | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Consistency | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Distributed Deadlocks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Load Balancing | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Scalability | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Leader Election and Consensus | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+
+## Module 16: Real-Time Operating Systems
+
+| Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
+|---|---|---|---|---|---|---|
+| Real-Time Systems | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Hard Real-Time Systems | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Soft Real-Time Systems | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Firm Real-Time Systems | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Tasks and Deadlines | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `realtime-scheduling` |
+| Periodic Tasks | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `realtime-scheduling` |
+| Aperiodic Tasks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Real-Time Scheduling | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `realtime-scheduling` |
+| Rate Monotonic Scheduling | 🟡 | ✅ | ✅ | ✅ | ✅ | `realtime-scheduling` |
+| Earliest Deadline First | 🟡 | ✅ | ✅ | ✅ | ✅ | `realtime-scheduling` |
+| Priority Inversion | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Priority Inheritance | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Interrupt Latency | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Response-Time Analysis | 🟡 | ✅ | ✅ | ✅ | ✅ | `realtime-scheduling` |
+| Embedded OS Fundamentals | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+
+## Module 17: Linux and Windows Internals
+
+| Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
+|---|---|---|---|---|---|---|
+| Linux Architecture | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Windows Architecture | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Kernel Architecture | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Process Management | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Thread Management | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Memory Management | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Virtual Memory | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| File Systems | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| System Calls | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Device Drivers | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Permissions | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Scheduling | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `cpu-scheduling` |
+| Boot Processes | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Shell and Command Interpreter | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| System Utilities | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Kernel Modules | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+
+## Module 18: Advanced Operating Systems
+
+| Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
+|---|---|---|---|---|---|---|
+| Kernel Design | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Kernel Modules | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Loadable Kernel Modules | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Kernel Synchronization | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Multiprocessor Systems | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Symmetric Multiprocessing | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| NUMA Architecture | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| CPU Affinity | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Cache Coherence | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Memory Consistency | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Power Management | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Energy-Aware Scheduling | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| OS Performance Monitoring | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| System Tracing | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Fault Handling | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Recovery Mechanisms | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+
