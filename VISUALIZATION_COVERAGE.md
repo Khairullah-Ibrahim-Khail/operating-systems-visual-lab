@@ -6,11 +6,11 @@ Legend: ✅ completed · 🟡 in progress · ⬜ not started · — not applicab
 
 | Dimension | ✅ | 🟡 | ⬜ |
 |---|---|---|---|
-| content | 129 | 9 | 255 |
-| diagram | 138 | 0 | 255 |
-| animation | 130 | 0 | 255 |
-| simulation | 134 | 4 | 255 |
-| testing | 138 | 0 | 255 |
+| content | 138 | 9 | 246 |
+| diagram | 147 | 0 | 246 |
+| animation | 139 | 0 | 246 |
+| simulation | 143 | 4 | 246 |
+| testing | 147 | 0 | 246 |
 
 Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, `ipc`, `synchronization`, `deadlocks`, `memory`.
 
@@ -223,12 +223,12 @@ Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, 
 | Memory Management Fundamentals | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Logical Addresses | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Physical Addresses | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
-| Address Binding | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Compile-Time Binding | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Load-Time Binding | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Execution-Time Binding | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Relocation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Memory Protection | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Address Binding | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Compile-Time Binding | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Load-Time Binding | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Execution-Time Binding | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Relocation | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Memory Protection | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Contiguous Allocation | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Fixed Partitioning | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Variable Partitioning | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
@@ -244,11 +244,11 @@ Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, 
 | Multilevel Page Tables | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Hashed Page Tables | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Inverted Page Tables | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
-| Segmentation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Segmentation with Paging | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Segmentation | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Segmentation with Paging | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Translation Lookaside Buffer | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Address Translation | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
-| Swapping | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Swapping | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Buddy System and Slab Allocation | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 
 ## Module 9: Virtual Memory

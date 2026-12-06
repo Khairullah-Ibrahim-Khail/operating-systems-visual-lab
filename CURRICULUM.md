@@ -1951,6 +1951,8 @@ When symbolic and relocatable addresses become physical ones.
 
 **Prerequisites:** `m08-physical-addresses`
 
+**Lab:** `memory`
+
 ### Compile-Time Binding (`m08-compile-time-binding`)
 
 Absolute code generated when the load location is known.
@@ -1960,6 +1962,8 @@ Absolute code generated when the load location is known.
 - Explain when compile-time binding is possible and its drawback.
 
 **Prerequisites:** `m08-address-binding`
+
+**Lab:** `memory`
 
 ### Load-Time Binding (`m08-load-time-binding`)
 
@@ -1971,6 +1975,8 @@ Relocatable code bound by the loader.
 
 **Prerequisites:** `m08-address-binding`
 
+**Lab:** `memory`
+
 ### Execution-Time Binding (`m08-execution-time-binding`)
 
 Binding delayed to run time with hardware support.
@@ -1980,6 +1986,8 @@ Binding delayed to run time with hardware support.
 - Explain why execution-time binding requires an MMU.
 
 **Prerequisites:** `m08-address-binding`
+
+**Lab:** `memory`
 
 ### Relocation (`m08-relocation`)
 
@@ -1991,6 +1999,8 @@ Base (relocation) registers adding an offset to every address.
 
 **Prerequisites:** `m08-execution-time-binding`
 
+**Lab:** `memory`
+
 ### Memory Protection (`m08-protection`)
 
 Base and limit registers checking every access.
@@ -2000,6 +2010,8 @@ Base and limit registers checking every access.
 - Decide whether an access traps given base and limit values.
 
 **Prerequisites:** `m08-relocation`
+
+**Lab:** `memory`
 
 ### Contiguous Allocation (`m08-contiguous`)
 
@@ -2191,6 +2203,8 @@ Variable-size logical segments with a segment table.
 
 **Prerequisites:** `m08-protection`
 
+**Lab:** `memory`
+
 ### Segmentation with Paging (`m08-segmentation-paging`)
 
 Segments divided into pages (e.g. IA-32).
@@ -2200,6 +2214,8 @@ Segments divided into pages (e.g. IA-32).
 - Trace a two-stage segment-then-page translation.
 
 **Prerequisites:** `m08-segmentation`, `m08-paging`
+
+**Lab:** `memory`
 
 ### Translation Lookaside Buffer (`m08-tlb`)
 
@@ -2234,6 +2250,8 @@ Moving whole processes or pages between memory and backing store.
 - Explain swapping and compute its cost from transfer rates.
 
 **Prerequisites:** `m08-contiguous`
+
+**Lab:** `memory`
 
 ### Buddy System and Slab Allocation (`m08-buddy-slab`)
 

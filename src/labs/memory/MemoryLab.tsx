@@ -21,6 +21,20 @@ import { KernelAllocView, OpList } from "./KernelAllocView";
 import { ShareView } from "./ShareView";
 import { HashedView, InvertedView, MultilevelView } from "./PageTableViews";
 import {
+  BindingView,
+  ProtectionView,
+  SegmentationView,
+  SwappingView,
+} from "./BindingViews";
+import {
+  bindingStages,
+  protection,
+  segmentation,
+  swapping,
+  LIMIT,
+  type BindOs,
+} from "@/simulations/memory/binding";
+import {
   hashedTable,
   invertedTable,
   multilevel,
@@ -128,8 +142,11 @@ const MODES = [
   "kalloc",
   "share",
   "ptables",
+  "binding",
 ] as const;
 const PT_SUBS = ["multilevel", "hashed", "inverted"] as const;
+const BD_SUBS = ["binding", "protection", "segmentation", "swapping"] as const;
+type BdSub = (typeof BD_SUBS)[number];
 type PtSub = (typeof PT_SUBS)[number];
 type Mode = (typeof MODES)[number];
 const MP_POLICIES: MpPolicy[] = [
@@ -166,6 +183,12 @@ export default function MemoryLab() {
   const [raMode, setRaMode] = useState<ReadaheadMode>("linux");
   const [ptSub, setPtSub] = useState<PtSub>(
     (PT_SUBS.find((x) => x === params.get("sub")) as PtSub) ?? "multilevel",
+  );
+  const [bdSub, setBdSub] = useState<BdSub>(
+    (BD_SUBS.find((x) => x === params.get("sub")) as BdSub) ?? "binding",
+  );
+  const [bdOs, setBdOs] = useState<BindOs>(
+    params.get("os") === "windows" ? "windows" : "linux",
   );
   const [ptOs, setPtOs] = useState<VmOs>(
     params.get("os") === "windows" ? "windows" : "linux",
@@ -270,6 +293,10 @@ export default function MemoryLab() {
     () => (mode === "share" ? runSharing(shOs) : []),
     [mode, shOs],
   );
+  const bdStages = useMemo(() => bindingStages(bdOs), [bdOs]);
+  const bdProt = useMemo(() => protection(), []);
+  const bdSeg = useMemo(() => segmentation(bdOs), [bdOs]);
+  const bdSwap = useMemo(() => swapping(), []);
   const ptLayout = useMemo(() => processLayout(ptOs), [ptOs]);
   const ptMl = useMemo(() => multilevel(ptLayout.vmas), [ptLayout]);
   const ptPages = useMemo(
@@ -379,11 +406,19 @@ export default function MemoryLab() {
                   : ptSub === "hashed"
                     ? ptHash.length
                     : ptInv.length
-                : alloc.length);
+                : mode === "binding"
+                  ? bdSub === "binding"
+                    ? bdStages.length
+                    : bdSub === "protection"
+                      ? bdProt.length
+                      : bdSub === "segmentation"
+                        ? bdSeg.length
+                        : bdSwap.length
+                  : alloc.length);
   const player = useStepPlayer(
     total,
     mode === "replace" ? 1200 : mode === "ws" ? 450 : 1400,
-    `${mode}|${algo}|${frames}|${refs.join(",")}|${vmOs}|${fit}|${partitioning}|${allocSet}|${rcOs}|${rcRefsText}|${JSON.stringify(mpCfg)}|${kaOs}|${shOs}|${vcSub}|${vcDelta}|${raMode}|${ptSub}|${ptOs}`,
+    `${mode}|${algo}|${frames}|${refs.join(",")}|${vmOs}|${fit}|${partitioning}|${allocSet}|${rcOs}|${rcRefsText}|${JSON.stringify(mpCfg)}|${kaOs}|${shOs}|${vcSub}|${vcDelta}|${raMode}|${ptSub}|${ptOs}|${bdSub}|${bdOs}`,
   );
   usePlaybackKeys(player);
   const startStep = Number(params.get("step"));
@@ -513,6 +548,63 @@ export default function MemoryLab() {
   const kaStep = mode === "kalloc" && idx >= 0 ? kaSteps[idx] : null;
   const shStep = mode === "share" && idx >= 0 ? shSteps[idx] : null;
   const view = (() => {
+    if (mode === "binding") {
+      const about =
+        bdSub === "binding"
+          ? "bd.bind.about"
+          : bdSub === "protection"
+            ? "bd.prot.about"
+            : bdSub === "segmentation"
+              ? "bd.seg.about"
+              : "bd.swap.about";
+      if (idx < 0) return { title: k(`bd.sub.${bdSub}`), body: [k(about)] };
+      const hx = (n: number) => `0x${n.toString(16)}`;
+      if (bdSub === "binding") {
+        const s = bdStages[idx];
+        return {
+          title: k(`bd.stage.${s.stage}`),
+          body: [
+            k(`bd.bind.step.${s.stage}`, { detail: s.detail, addr: s.address }),
+          ],
+        };
+      }
+      if (bdSub === "protection") {
+        const s = bdProt[idx];
+        return {
+          title: s.scheme === "baselimit" ? "Base / limit" : "Page permissions",
+          body: [
+            k(`bd.prot.step.${s.reason}`, {
+              a: hx(s.logical),
+              lim: hx(LIMIT),
+              pa: s.physical !== null ? hx(s.physical) : "",
+              op: s.op,
+            }),
+          ],
+        };
+      }
+      if (bdSub === "segmentation") {
+        const s = bdSeg[idx];
+        return {
+          title: s.instr,
+          body: [
+            k("bd.seg.step", {
+              instr: s.instr,
+              selector: s.selector,
+              base: hx(s.descriptor.base),
+              off: hx(s.offset),
+              lin: hx(s.linear),
+              pa: hx(s.physical),
+            }),
+            k(`bd.seg.note.${s.note}`),
+          ],
+        };
+      }
+      const s = bdSwap[idx];
+      return {
+        title: k("bd.sub.swapping"),
+        body: [k(`bd.swap.ev.${s.event}`)],
+      };
+    }
     if (mode === "ptables") {
       if (idx < 0)
         return {
@@ -998,7 +1090,9 @@ export default function MemoryLab() {
                     ? k(`sh.title.${shOs}`)
                     : mode === "ptables"
                       ? k("pt.title")
-                      : k("vm.title")
+                      : mode === "binding"
+                        ? k("bd.title")
+                        : k("vm.title")
         }
         topic={k("topic")}
         steps={total}
@@ -1127,6 +1221,52 @@ export default function MemoryLab() {
                     </div>
                   </>
                 )}
+              </>
+            ) : mode === "binding" ? (
+              <>
+                <ul className="space-y-1">
+                  {BD_SUBS.map((x) => (
+                    <li key={x}>
+                      <button
+                        className={item(x === bdSub)}
+                        onClick={() => setBdSub(x)}
+                        aria-current={x === bdSub ? "true" : undefined}
+                      >
+                        {k(`bd.sub.${x}`)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {(bdSub === "binding" || bdSub === "segmentation") && (
+                  <div
+                    className="mt-4 flex border border-hair"
+                    role="radiogroup"
+                    aria-label={k("vm.os")}
+                  >
+                    {(["linux", "windows"] as const).map((o) => (
+                      <button
+                        key={o}
+                        role="radio"
+                        aria-checked={bdOs === o}
+                        onClick={() => setBdOs(o)}
+                        className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${bdOs === o ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                      >
+                        {o === "linux" ? "Linux" : "Windows"}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">
+                  {k(
+                    bdSub === "binding"
+                      ? "bd.bind.about"
+                      : bdSub === "protection"
+                        ? "bd.prot.about"
+                        : bdSub === "segmentation"
+                          ? "bd.seg.about"
+                          : "bd.swap.about",
+                  )}
+                </p>
               </>
             ) : mode === "ptables" ? (
               <>
@@ -1536,6 +1676,16 @@ export default function MemoryLab() {
                 reset: vmLabels.resetView,
               }}
             />
+          ) : mode === "binding" ? (
+            bdSub === "binding" ? (
+              <BindingView stages={bdStages} idx={idx} k={k} />
+            ) : bdSub === "protection" ? (
+              <ProtectionView step={idx >= 0 ? bdProt[idx] : null} k={k} />
+            ) : bdSub === "segmentation" ? (
+              <SegmentationView step={idx >= 0 ? bdSeg[idx] : null} k={k} />
+            ) : (
+              <SwappingView step={bdSwap[Math.max(0, idx)]} k={k} />
+            )
           ) : mode === "ptables" ? (
             ptSub === "multilevel" ? (
               <MultilevelView
@@ -1745,7 +1895,9 @@ export default function MemoryLab() {
                           ? `sh.real.${shOs}`
                           : mode === "ptables"
                             ? `pt.real.${ptSub}`
-                            : `vm.${vmOs}.real`,
+                            : mode === "binding"
+                              ? `bd.real.${bdSub}`
+                              : `vm.${vmOs}.real`,
               )}
             </div>
             {mode === "translate" && <VmState step={ts} k={k} />}
