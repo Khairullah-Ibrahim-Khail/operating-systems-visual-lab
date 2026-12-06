@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { I18nProvider } from '@/i18n/I18nProvider';
+import MemoryLab from '@/labs/memory/MemoryLab';
+
+describe('Memory lab', () => {
+  it('counts FIFO faults and walks a translation through a page fault', () => {
+    render(
+      <I18nProvider>
+        <MemoryRouter initialEntries={['/lab/memory?algo=fifo&step=21']}>
+          <MemoryLab />
+        </MemoryRouter>
+      </I18nProvider>,
+    );
+    expect(screen.getByText('15')).toBeTruthy(); // Silberschatz: FIFO, 3 frames → 15 faults
+    fireEvent.click(screen.getByRole('radio', { name: 'Address translation' }));
+    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole('button', { name: 'Next step' }));
+    expect(screen.getByRole('heading', { name: 'Page fault' })).toBeTruthy();
+  });
+});

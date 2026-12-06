@@ -40,12 +40,16 @@ _Last updated: 2026-12-06._ Topic-level status for all 393 topics is generated i
 - Resource-allocation graphs (detection, recovery, prevention) and the Banker's algorithm
   (safety check, requests granted / waiting / denied), verified against Silberschatz.
 
+### Modules 8–9 — Memory (lab `memory`)
+- Page replacement (FIFO 15 / OPT 9 / LRU 12 faults on Silberschatz's string, Clock, LFU, MFU,
+  Belady's anomaly) and address translation with TLB, page table, page faults and eviction.
+
 ### Tests
-174 tests: textbook worked examples, Linux/Windows behaviour, multi-core rules, trace replay,
+183 tests: textbook worked examples, Linux/Windows behaviour, multi-core rules, trace replay,
 real-time scheduling, UI integration, curriculum audit.
 
 ## Current work
-- Module 8/9 — Memory management and virtual memory (paging, address translation, page replacement).
+- Module 8 — contiguous allocation (first/best/worst/next fit, fragmentation, compaction).
 
 ## Remaining work
 - Labs for the other modules (threads, synchronization, deadlocks, memory, virtual memory, file
@@ -63,6 +67,6 @@ real-time scheduling, UI integration, curriculum audit.
 - Laptop/desktop layout only; English only.
 
 ## Next implementation tasks
-1. Memory lab: paging and address translation, TLB, page faults, page replacement (FIFO, OPT, LRU, Clock).
+1. Memory: contiguous allocation and fragmentation; multilevel page tables; working sets and thrashing.
 2. Synchronization: readers–writers, sleeping barber, memory barriers; deadlocks: wait-for graph drawing, resource preemption.
 3. Threads lab (user vs kernel threads, threading models).

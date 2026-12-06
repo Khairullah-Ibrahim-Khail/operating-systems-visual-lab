@@ -54,6 +54,13 @@ uses.
 - Banker's algorithm on Silberschatz's example: Allocation, Max, Need, Work, Finish, safe
   sequence; requests that are granted, must wait, or are denied as unsafe.
 
+### Memory Lab
+- Page replacement on a reference string — FIFO, Optimal, LRU, Clock (second chance), LFU, MFU —
+  as the textbook grid, with the data each algorithm decides on (load time, last use, next use,
+  reference bits and clock hand, counts); Belady's anomaly.
+- Address translation: page number and offset, TLB, page table with valid bits, page faults,
+  LRU eviction, loading from disk, physical address.
+
 ### Real-Time Scheduling Lab
 - Periodic tasks (C, T, D, phase) under **Rate Monotonic** and **Earliest Deadline First**.
 - Animated timeline with releases, deadlines and deadline misses; ready jobs in priority order.
@@ -97,8 +104,8 @@ src/
   app/              routes, layout, lab registry (labs.ts)
   curriculum/       modules, topics, statuses, completeness audit
   i18n/             message catalogue (locales/en)
-  labs/             interactive labs (cpu-scheduling, realtime-scheduling, process, ipc, sync, deadlock)
-  simulations/      pure simulation engines, no UI (cpu-scheduling, realtime, process, ipc, sync, deadlock)
+  labs/             interactive labs (cpu-scheduling, realtime-scheduling, process, ipc, sync, deadlock, memory)
+  simulations/      pure simulation engines, no UI (cpu-scheduling, realtime, process, ipc, sync, deadlock, memory)
   visualizations/   2D/3D scenes, charts, colours
   learning/         lesson content
 tests/              engine, unit and integration tests

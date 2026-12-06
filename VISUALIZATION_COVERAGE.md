@@ -6,13 +6,13 @@ Legend: ✅ completed · 🟡 in progress · ⬜ not started · — not applicab
 
 | Dimension | ✅ | 🟡 | ⬜ |
 |---|---|---|---|
-| content | 87 | 9 | 297 |
-| diagram | 96 | 0 | 297 |
-| animation | 88 | 0 | 297 |
-| simulation | 92 | 4 | 297 |
-| testing | 96 | 0 | 297 |
+| content | 105 | 9 | 279 |
+| diagram | 114 | 0 | 279 |
+| animation | 106 | 0 | 279 |
+| simulation | 110 | 4 | 279 |
+| testing | 114 | 0 | 279 |
 
-Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, `ipc`, `synchronization`, `deadlocks`.
+Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, `ipc`, `synchronization`, `deadlocks`, `memory`.
 
 ## Module 1: Introduction to Operating Systems
 
@@ -221,8 +221,8 @@ Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, 
 | Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
 |---|---|---|---|---|---|---|
 | Memory Management Fundamentals | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Logical Addresses | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Physical Addresses | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Logical Addresses | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Physical Addresses | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Address Binding | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Compile-Time Binding | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Load-Time Binding | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
@@ -239,15 +239,15 @@ Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, 
 | Internal Fragmentation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | External Fragmentation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Compaction | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Paging | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Page Tables | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Paging | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Page Tables | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Multilevel Page Tables | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Hashed Page Tables | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Inverted Page Tables | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Segmentation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Segmentation with Paging | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Translation Lookaside Buffer | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Address Translation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Translation Lookaside Buffer | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Address Translation | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Swapping | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Buddy System and Slab Allocation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 
@@ -256,19 +256,19 @@ Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, 
 | Topic | Content | Diagram | Animation | Simulation | Tests | Lab |
 |---|---|---|---|---|---|---|
 | Virtual Memory Fundamentals | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Demand Paging | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Page Faults | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Page Fault Handling | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Demand Paging | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Page Faults | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Page Fault Handling | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Copy-on-Write | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Memory-Mapped Files | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Page Replacement | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| FIFO Replacement | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Optimal Replacement | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| LRU Replacement | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Second Chance | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Clock Algorithm | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| LFU Replacement | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| MFU Replacement | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Page Replacement | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| FIFO Replacement | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Optimal Replacement | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| LRU Replacement | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Second Chance | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Clock Algorithm | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| LFU Replacement | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| MFU Replacement | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Working Sets | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Locality of Reference | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Thrashing | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
@@ -277,7 +277,7 @@ Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, 
 | Global Replacement | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Local Replacement | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Prepaging | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Belady’s Anomaly | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Belady’s Anomaly | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 
 ## Module 10: File System Management
 

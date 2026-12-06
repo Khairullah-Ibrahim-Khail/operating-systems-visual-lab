@@ -42,6 +42,11 @@ export const LABS: readonly LabDefinition[] = [
     messages: 'lab.dl',
     component: lazy(() => import('@/labs/deadlock/DeadlockLab')),
   },
+  {
+    id: 'memory',
+    messages: 'lab.mem',
+    component: lazy(() => import('@/labs/memory/MemoryLab')),
+  },
 ];
 
 export const IMPLEMENTED_LAB_IDS: ReadonlySet<string> = new Set(LABS.map((l) => l.id));
