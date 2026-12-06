@@ -15,6 +15,12 @@ import {
   type VmStep,
 } from "@/simulations/memory/vm";
 import { VmMaps, VmState, VmView } from "./VmView";
+import { ReclaimView, type RcOs } from "./ReclaimView";
+import {
+  parseRefs,
+  RECLAIM_REFS,
+  runReclaim,
+} from "@/simulations/memory/reclaim";
 import {
   allocate,
   silberschatzHoles,
@@ -98,12 +104,23 @@ export default function MemoryLab() {
   const [algo, setAlgo] = useState<ReplAlgo>(
     (ALGOS.find((a) => a === params.get("algo")) as ReplAlgo) ?? "fifo",
   );
-  const [frames, setFrames] = useState(Number(params.get("frames")) || 3);
+  const [frames, setFrames] = useState(
+    Number(params.get("frames")) ||
+      (params.get("rc") === "linux" || params.get("rc") === "windows" ? 4 : 3),
+  );
   const [refsText, setRefsText] = useState(
     (params.get("preset") === "belady" ? BELADY_REFS : SILBERSCHATZ_REFS).join(
       " ",
     ),
   );
+  const [rcOs, setRcOs] = useState<RcOs>(
+    params.get("rc") === "linux"
+      ? "linux"
+      : params.get("rc") === "windows"
+        ? "windows"
+        : "theory",
+  );
+  const [rcRefsText, setRcRefsText] = useState(RECLAIM_REFS);
   const [vmOs, setVmOs] = useState<VmOs>(
     params.get("os") === "windows" ? "windows" : "linux",
   );
@@ -128,6 +145,14 @@ export default function MemoryLab() {
   const repl = useMemo(
     () => (refs.length ? replace(refs, frames, algo) : []),
     [refs, frames, algo],
+  );
+  const rcRefs = useMemo(() => parseRefs(rcRefsText), [rcRefsText]);
+  const osSteps = useMemo(
+    () =>
+      rcOs === "theory" || !rcRefs.length
+        ? []
+        : runReclaim(rcOs, rcRefs, frames),
+    [rcOs, rcRefs, frames],
   );
   const layout = useMemo(() => processLayout(vmOs), [vmOs]);
   const trans = useMemo(
@@ -161,14 +186,16 @@ export default function MemoryLab() {
   const total =
     1 +
     (mode === "replace"
-      ? repl.length
+      ? rcOs === "theory"
+        ? repl.length
+        : osSteps.length
       : mode === "translate"
         ? trans.length
         : alloc.length);
   const player = useStepPlayer(
     total,
     mode === "replace" ? 1200 : 1400,
-    `${mode}|${algo}|${frames}|${refs.join(",")}|${vmOs}|${fit}|${partitioning}|${allocSet}`,
+    `${mode}|${algo}|${frames}|${refs.join(",")}|${vmOs}|${fit}|${partitioning}|${allocSet}|${rcOs}|${rcRefsText}`,
   );
   usePlaybackKeys(player);
   const startStep = Number(params.get("step"));
@@ -267,12 +294,55 @@ export default function MemoryLab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [vmLabels, vmOs],
   );
+  const rcDiaLabels = useMemo(
+    () => ({
+      reclaimer: k(`rc.reclaimer.${rcOs}`),
+      reclaimerSub:
+        rcOs === "theory" ? k(`algo.${algo}`) : k(`rc.reclaimerSub.${rcOs}`),
+      handler: k(`rc.handler.${rcOs}`),
+      ssdSub: k(`rc.ssdSub.${rcOs}`),
+      swap: k(`rc.swapName.${rcOs}`),
+      zero: k("rc.zero"),
+      cpu: k("vm.dia.cpu"),
+      mmu: k("vm.dia.mmu"),
+      mmuSub: k("rc.mmuSub"),
+      imc: k("vm.dia.imc"),
+      imcSub: k("vm.dia.imcSub"),
+      ram: k("rc.ram"),
+      ssd: k("vm.dia.ssd"),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rcOs, algo, t],
+  );
   const rs = mode === "replace" && idx >= 0 ? repl[idx] : null;
   const ts: VmStep | null =
     mode === "translate" && idx >= 0 ? trans[idx] : null;
   const as = mode === "allocate" && idx >= 0 ? alloc[idx] : null;
 
+  const rcStep =
+    mode === "replace" && rcOs !== "theory" && idx >= 0 ? osSteps[idx] : null;
   const view = (() => {
+    if (mode === "replace" && rcOs !== "theory") {
+      if (!rcStep)
+        return { title: k(`rc.title.${rcOs}`), body: [k(`rc.about.${rcOs}`)] };
+      const s = rcStep;
+      const own = (key: string, p: Record<string, string | number>) => {
+        const w = `mem.rc.step.windows.${key}`;
+        const v = rcOs === "windows" ? t(w as MessageKey, p) : w;
+        return v !== w ? v : k(`rc.step.${key}`, p);
+      };
+      const d: Record<string, string | number> = {
+        page: s.page,
+        frame: s.frame ?? "—",
+        from: s.data.from ? k(`rc.listName.${s.data.from}`) : "",
+        to: s.data.to ? k(`rc.listName.${s.data.to}`) : "",
+        age: s.data.age ?? "",
+        dirty: s.kind === "hit" && s.ref.write ? k("rc.step.dirty") : "",
+      };
+      const key = s.kind === "hit" && s.data.zero ? "hitZero" : s.kind;
+      const title = k(`rc.kind.${s.kind}`);
+      return { title, body: [own(key, d)] };
+    }
     if (mode === "replace") {
       if (!rs) return { title: k(`algo.${algo}`), body: [k(`about.${algo}`)] };
       if (rs.hit)
@@ -469,7 +539,9 @@ export default function MemoryLab() {
       <ExplorerHeader
         subject={
           mode === "replace"
-            ? k(`algo.${algo}`)
+            ? rcOs === "theory"
+              ? k(`algo.${algo}`)
+              : k(`rc.title.${rcOs}`)
             : mode === "allocate"
               ? k(`fit.${fit}`)
               : k("vm.title")
@@ -489,57 +561,118 @@ export default function MemoryLab() {
           >
             {mode === "replace" ? (
               <>
-                <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
-                  {k("algorithms")}
-                </h2>
-                <ul className="mt-1.5 space-y-1">
-                  {ALGOS.map((a) => (
-                    <li key={a}>
-                      <button
-                        className={item(a === algo)}
-                        onClick={() => setAlgo(a)}
-                        aria-current={a === algo ? "true" : undefined}
-                      >
-                        {k(`algo.${a}`)}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
-                  {k("frames")}
-                </h3>
-                <div className="mt-1 flex border border-hair">
-                  {[3, 4, 5].map((n) => (
+                <div
+                  className="flex border border-hair"
+                  role="radiogroup"
+                  aria-label={k("rc.os")}
+                >
+                  {(["theory", "linux", "windows"] as const).map((o) => (
                     <button
-                      key={n}
-                      onClick={() => setFrames(n)}
-                      aria-pressed={frames === n}
-                      className={`flex-1 py-1.5 text-sm font-bold ${frames === n ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                      key={o}
+                      role="radio"
+                      aria-checked={rcOs === o}
+                      onClick={() => {
+                        setRcOs(o);
+                        setFrames(o === "theory" ? 3 : 4);
+                      }}
+                      className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${rcOs === o ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
                     >
-                      {n}
+                      {o === "theory"
+                        ? k("rc.theory")
+                        : o === "linux"
+                          ? "Linux"
+                          : "Windows"}
                     </button>
                   ))}
                 </div>
-                <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
-                  {k("refString")}
-                </h3>
-                <input
-                  value={refsText}
-                  onChange={(e) => setRefsText(e.target.value)}
-                  aria-label={k("refString")}
-                  className="mt-1 w-full border border-hair bg-surface px-2 py-1 font-mono text-[12px]"
-                />
-                <div className="mt-2 space-y-1">
-                  {PRESETS.map((p) => (
-                    <button
-                      key={p.id}
-                      className={item(refsText === p.refs.join(" "))}
-                      onClick={() => setRefsText(p.refs.join(" "))}
-                    >
-                      {k(`preset.${p.id}`)}
-                    </button>
-                  ))}
-                </div>
+                {rcOs !== "theory" ? (
+                  <>
+                    <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                      {k("frames")}
+                    </h3>
+                    <div className="mt-1 flex border border-hair">
+                      {[3, 4, 5].map((n) => (
+                        <button
+                          key={n}
+                          onClick={() => setFrames(n)}
+                          aria-pressed={frames === n}
+                          className={`flex-1 py-1.5 text-sm font-bold ${frames === n ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                        >
+                          {n}
+                        </button>
+                      ))}
+                    </div>
+                    <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                      {k("refString")}
+                    </h3>
+                    <input
+                      value={rcRefsText}
+                      onChange={(e) => setRcRefsText(e.target.value)}
+                      aria-label={k("refString")}
+                      className="mt-1 w-full border border-hair bg-surface px-2 py-1 font-mono text-[12px]"
+                    />
+                    <p className="mt-1.5 text-[11px] leading-snug text-ink-soft">
+                      {k("rc.writeHint")}
+                    </p>
+                    <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">
+                      {k(`rc.about.${rcOs}`)}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h2 className="mt-4 text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
+                      {k("algorithms")}
+                    </h2>
+                    <ul className="mt-1.5 space-y-1">
+                      {ALGOS.map((a) => (
+                        <li key={a}>
+                          <button
+                            className={item(a === algo)}
+                            onClick={() => setAlgo(a)}
+                            aria-current={a === algo ? "true" : undefined}
+                          >
+                            {k(`algo.${a}`)}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                      {k("frames")}
+                    </h3>
+                    <div className="mt-1 flex border border-hair">
+                      {[3, 4, 5].map((n) => (
+                        <button
+                          key={n}
+                          onClick={() => setFrames(n)}
+                          aria-pressed={frames === n}
+                          className={`flex-1 py-1.5 text-sm font-bold ${frames === n ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                        >
+                          {n}
+                        </button>
+                      ))}
+                    </div>
+                    <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                      {k("refString")}
+                    </h3>
+                    <input
+                      value={refsText}
+                      onChange={(e) => setRefsText(e.target.value)}
+                      aria-label={k("refString")}
+                      className="mt-1 w-full border border-hair bg-surface px-2 py-1 font-mono text-[12px]"
+                    />
+                    <div className="mt-2 space-y-1">
+                      {PRESETS.map((p) => (
+                        <button
+                          key={p.id}
+                          className={item(refsText === p.refs.join(" "))}
+                          onClick={() => setRefsText(p.refs.join(" "))}
+                        >
+                          {k(`preset.${p.id}`)}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </>
             ) : mode === "allocate" ? (
               <>
@@ -646,13 +779,37 @@ export default function MemoryLab() {
           style={{ gridArea: "center" }}
         >
           {mode === "replace" ? (
-            <ReplGrid
-              refs={refs}
-              steps={repl}
-              idx={idx}
-              frames={frames}
+            <ReclaimView
+              os={rcOs}
               algo={algo}
+              nFrames={frames}
+              refs={
+                rcOs === "theory"
+                  ? refs.map((page) => ({ page, write: false }))
+                  : rcRefs
+              }
+              osSteps={osSteps}
+              theorySteps={repl}
+              idx={idx}
+              machineLabels={{
+                ...vmLabels,
+                swap: k(`rc.swapName.${rcOs}`),
+                files: k(`rc.ssdSub.${rcOs}`),
+              }}
+              diaLabels={rcDiaLabels}
               k={k}
+              freeze={
+                params.get("freeze") !== null
+                  ? Number(params.get("freeze"))
+                  : undefined
+              }
+              initialView={params.get("view") === "2d" ? "2d" : "3d"}
+              hint={k("vm.dia.hint")}
+              zoom={{
+                in: vmLabels.zoomIn,
+                out: vmLabels.zoomOut,
+                reset: vmLabels.resetView,
+              }}
             />
           ) : mode === "allocate" ? (
             <AllocView step={as} initial={aInitial} colors={aColors} k={k} />
@@ -701,144 +858,32 @@ export default function MemoryLab() {
               </span>
               {k(
                 mode === "replace"
-                  ? "real.replace"
+                  ? rcOs === "theory"
+                    ? "real.replace"
+                    : `rc.real.${rcOs}`
                   : mode === "allocate"
                     ? "real.allocate"
                     : `vm.${vmOs}.real`,
               )}
             </div>
             {mode === "translate" && <VmState step={ts} k={k} />}
+            {mode === "replace" && rcOs === "theory" && rs && (
+              <div className="mt-4 border border-hair p-2 text-[11.5px] text-ink-soft">
+                {k("rc.theoryStats", { f: rs.faults, h: rs.t + 1 - rs.faults })}
+              </div>
+            )}
+            {rcStep && (
+              <div className="mt-4 border border-hair p-2 text-[11.5px] text-ink-soft">
+                {k("rc.stats", {
+                  h: rcStep.stats.hits,
+                  mi: rcStep.stats.minor,
+                  ma: rcStep.stats.major,
+                  w: rcStep.stats.writes,
+                })}
+              </div>
+            )}
           </section>
         )}
-      </div>
-    </div>
-  );
-}
-
-function ReplGrid({
-  refs,
-  steps,
-  idx,
-  frames,
-  algo,
-  k,
-}: {
-  refs: number[];
-  steps: ReturnType<typeof replace>;
-  idx: number;
-  frames: number;
-  algo: ReplAlgo;
-  k: (key: string, p?: Record<string, string | number>) => string;
-}) {
-  const cur = idx >= 0 ? steps[idx] : null;
-  const faults = cur?.faults ?? 0;
-  return (
-    <div>
-      <table className="border-collapse text-[14px]">
-        <thead>
-          <tr>
-            <th className="pe-3 text-start text-[11px] uppercase tracking-[0.1em] text-ink-soft">
-              {k("reference")}
-            </th>
-            {refs.map((r, i) => (
-              <th
-                key={i}
-                className={`h-9 w-9 border border-hair text-center font-bold ${i === idx ? "bg-play text-white" : i < idx ? "text-ink" : "text-ink-soft/60"}`}
-              >
-                {r}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {Array.from({ length: frames }, (_, f) => (
-            <tr key={f}>
-              <td className="pe-3 text-[11px] uppercase tracking-[0.1em] text-ink-soft">
-                {k("frame")} {f}
-              </td>
-              {refs.map((_, i) => {
-                const s = i <= idx ? steps[i] : null;
-                const v = s?.frames[f];
-                const changed = s && !s.hit && s.frame === f;
-                return (
-                  <td
-                    key={i}
-                    className={`h-9 w-9 border border-hair text-center font-mono font-bold ${changed ? "bg-danger/10 text-danger" : "text-ink"} ${i === idx && s?.hit && s.frame === f ? "bg-success/15" : ""}`}
-                  >
-                    {s ? (v ?? "") : ""}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-          <tr>
-            <td className="pe-3 text-[11px] uppercase tracking-[0.1em] text-ink-soft">
-              {k("result")}
-            </td>
-            {refs.map((_, i) => (
-              <td
-                key={i}
-                className={`h-7 text-center text-[11px] font-bold ${i <= idx ? (steps[i].hit ? "text-success" : "text-danger") : ""}`}
-              >
-                {i <= idx
-                  ? steps[i].hit
-                    ? k("hitShort")
-                    : k("faultShort")
-                  : ""}
-              </td>
-            ))}
-          </tr>
-        </tbody>
-      </table>
-
-      <div className="mt-5 text-[11px] font-bold uppercase tracking-[0.1em] text-ink-soft">
-        {k(`metaTitle.${algo}`)}
-      </div>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {Array.from({ length: frames }, (_, f) => {
-          const m = cur?.meta[f];
-          const page = cur?.frames[f];
-          const handHere = algo === "clock" && cur && cur.hand === f;
-          return (
-            <div
-              key={f}
-              className={`min-w-[8.5rem] border p-2 ${cur && cur.frame === f ? "border-active" : "border-hair"}`}
-            >
-              <div className="flex items-baseline justify-between">
-                <span className="text-[11px] uppercase tracking-[0.1em] text-ink-soft">
-                  {k("frame")} {f}
-                </span>
-                {handHere && (
-                  <span className="text-[11px] font-bold text-play">
-                    ◀ {k("hand")}
-                  </span>
-                )}
-              </div>
-              <div className="font-mono text-[22px] font-bold text-ink">
-                {page ?? "—"}
-              </div>
-              {m && (
-                <div className="text-[11.5px] text-ink-soft">
-                  {algo === "fifo" && k("meta.loaded", { t: m.loaded })}
-                  {algo === "lru" && k("meta.lastUse", { t: m.lastUse })}
-                  {algo === "opt" &&
-                    k("meta.nextUse", {
-                      t: m.nextUse === null ? k("never") : m.nextUse,
-                    })}
-                  {algo === "clock" && k("meta.ref", { b: m.ref })}
-                  {(algo === "lfu" || algo === "mfu") &&
-                    k("meta.count", { n: m.count })}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      <div className="mt-4 text-[14px] text-ink">
-        {k("faults")}: <b className="text-danger">{faults}</b> · {k("hits")}:{" "}
-        <b className="text-success">{cur ? cur.t + 1 - faults : 0}</b>
-        {cur &&
-          ` · ${k("faultRate")}: ${Math.round((faults / (cur.t + 1)) * 100)}%`}
       </div>
     </div>
   );

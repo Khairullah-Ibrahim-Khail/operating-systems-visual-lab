@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Box, Network } from "lucide-react";
 import type { Vma, VmOs, VmStep } from "@/simulations/memory/vm";
 import { splitVa } from "@/simulations/memory/vm";
 import {
   MemoryMachine3D,
+  vmMachineState,
   type MemoryMachineLabels,
 } from "@/visualizations/three/MemoryMachine3D";
 import { canUseWebGL } from "@/visualizations/three/CpuMachine3D";
@@ -93,6 +94,11 @@ export function VmView({
   initialView?: "3d" | "2d";
   k: (key: string, p?: Record<string, string | number>) => string;
 }) {
+  // Memoised so the scene only restarts its animation when the step changes.
+  const machine = useMemo(
+    () => vmMachineState(step, labels, frameCount),
+    [step, labels, frameCount],
+  );
   const [view, setView] = useState<"3d" | "2d">(initialView);
   const webgl = canUseWebGL();
   return (
@@ -103,10 +109,9 @@ export function VmView({
           <div className="p-4 text-sm text-ink-soft">{k("vm.noWebgl")}</div>
         ) : view === "3d" ? (
           <MemoryMachine3D
-            step={step}
+            state={machine}
             frameCount={frameCount}
             labels={labels}
-            view="3d"
             freeze={freeze}
           />
         ) : (

@@ -9,6 +9,7 @@ import { Maximize2, Minus, Plus } from "lucide-react";
 import {
   CACHE_LINES,
   type CacheAccess,
+  type CacheState,
   type Frame,
   type VmStep,
 } from "@/simulations/memory/vm";
@@ -45,6 +46,73 @@ export interface MemoryMachineLabels {
   pcie: string;
   die: string;
   block: Record<"regs" | "mmu" | "l1i" | "l1d" | "l2" | "l3" | "imc", string>;
+}
+
+/** What the machine shows in one step: frame contents and which parts carry traffic. */
+export interface MachineState {
+  frames: Array<{ top: string; sub: string; sub2?: string; color: string }>;
+  /** Frame in focus. */
+  active?: number;
+  /** The frame itself is read or written in DRAM in this step. */
+  ramFocus: boolean;
+  /**
+   * core = a read served inside the CPU (cache hit); mem = a read that reaches DRAM;
+   * kernel = a kernel store to the frame; ssdIn / ssdOut = DMA between the SSD and the frame.
+   */
+  flow: "none" | "core" | "mem" | "kernel" | "ssdIn" | "ssdOut";
+  cache?: CacheAccess;
+  caches?: CacheState;
+  /** Extra die blocks to light (registers, MMU...). */
+  lit: Array<"regs" | "mmu" | "l1i" | "l1d" | "l2" | "l3" | "imc">;
+  /** Pages held in swap / pagefile.sys. */
+  swapUsed: number;
+}
+
+/** Address translation -> machine state. */
+export function vmMachineState(
+  s: VmStep | null,
+  L: Pick<
+    MemoryMachineLabels,
+    "free" | "kernel" | "cache" | "table" | "region"
+  >,
+  frameCount: number,
+): MachineState | null {
+  if (!s) return null;
+  const frames = Array.from({ length: frameCount }, (_, i) => {
+    const f = s.frames[i];
+    return { ...frameText(f, i, L), color: frameColor(f) };
+  });
+  const c = s.cache;
+  const io =
+    s.frame !== undefined &&
+    (s.kind === "readFile" ||
+      s.kind === "swapIn" ||
+      (s.kind === "reclaim" && s.data.action !== "drop"));
+  const flow: MachineState["flow"] = io
+    ? s.kind === "reclaim"
+      ? "ssdOut"
+      : "ssdIn"
+    : (s.kind === "walk" || s.kind === "physical") && c
+      ? c.level === "RAM"
+        ? "mem"
+        : "core"
+      : s.kind === "allocTable" || s.kind === "pteSet"
+        ? "kernel"
+        : "none";
+  return {
+    frames,
+    active: s.frame,
+    ramFocus: s.kind !== "tlbFill" && (!c || c.level === "RAM"),
+    flow,
+    cache: c,
+    caches: s.caches,
+    lit: ["access", "tlbHit", "tlbMiss", "pwcHit", "tlbFill", "fault"].includes(
+      s.kind,
+    )
+      ? ["mmu", "regs"]
+      : [],
+    swapUsed: s.swap.filter((v) => v >= 0).length,
+  };
 }
 
 const BOARD = { w: 23, d: 12.5, cx: 0, cz: 1.5 };
@@ -115,21 +183,19 @@ export function frameColor(f: Frame) {
  * DIMMs showing their contents, and the NVMe SSD holding program files and swap.
  */
 export function MemoryMachine3D({
-  step,
+  state,
   frameCount,
   labels,
-  view,
   freeze,
 }: {
-  step: VmStep | null;
+  state: MachineState | null;
   frameCount: number;
   labels: MemoryMachineLabels;
-  view: "3d" | "top";
   freeze?: number;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{
-    update: (s: VmStep | null) => void;
+    update: (s: MachineState | null) => void;
     zoom: (f: number) => void;
     reset: () => void;
   } | null>(null);
@@ -146,12 +212,12 @@ export function MemoryMachine3D({
     });
     return () => mo.disconnect();
   }, []);
-  const latest = useRef({ step, labels, freeze });
-  latest.current = { step, labels, freeze };
+  const latest = useRef({ state, labels, freeze });
+  latest.current = { state, labels, freeze };
 
   useEffect(() => {
     const el = host.current!;
-    const top = view === "top";
+    const top = false;
     const palette = PALETTES[dark ? "dark" : "light"];
     const kit = makeKit(palette);
     const L = latest.current.labels;
@@ -705,62 +771,45 @@ export function MemoryMachine3D({
       labelRenderer.render(scene, camera);
     };
 
-    const update = (s: VmStep | null) => {
-      const frames = s?.frames;
-      const active = s?.frame;
-      // A frame is touched in DRAM only if the read missed all caches, or by the kernel / DMA.
-      const ramUsed =
-        !!s && s.kind !== "tlbFill" && (!s.cache || s.cache.level === "RAM");
+    const update = (m: MachineState | null) => {
+      const active = m?.active;
       tiles.forEach((t, i) => {
-        const f =
-          frames?.[i] ??
-          ({
-            kind: i < 3 ? "kernel" : i === 3 ? "table" : "free",
-            level: 4,
-            lastUse: -1,
-          } as Frame);
-        t.mat.color.set(frameColor(f));
-        const on = active === i && ramUsed;
+        const f = m?.frames[i] ?? { top: `#${i}`, sub: "", color: "#ffffff" };
+        t.mat.color.set(f.color);
+        const on = active === i && !!m?.ramFocus;
         t.edges.material = on ? walkMat : kit.line;
         t.mesh.parent!.position.y = on ? LAYER_Y + 0.25 : LAYER_Y;
-        const txt = frameText(f, i, L);
         t.label.replaceChildren();
         const a = document.createElement("div");
         a.style.cssText = `font-size:9.5px;font-weight:700;color:${on ? "var(--active)" : "#1f2937"}`;
-        a.textContent = txt.top;
+        a.textContent = f.top;
         const b = document.createElement("div");
         b.style.cssText = "font-size:9.5px;color:#374151";
-        b.textContent = txt.sub;
+        b.textContent = f.sub;
         t.label.append(a, b);
-        if (txt.sub2) {
+        if (f.sub2) {
           const c = document.createElement("div");
           c.style.cssText = "font-size:9px;color:#374151";
-          c.textContent = txt.sub2;
+          c.textContent = f.sub2;
           t.label.append(c);
         }
       });
-      // Walk / access line from the MMU to the frame being read.
-      const c = s?.cache;
-      // DRAM is used only when the read missed every cache level (or the kernel writes a frame).
+      const flow = m?.flow ?? "none";
+      const c = m?.cache;
+      // DRAM and the memory bus are used by a read that missed every cache, or by a kernel store.
       const showLine =
-        !!s &&
-        active !== undefined &&
-        ((["walk", "physical"].includes(s.kind) && c?.level === "RAM") ||
-          ["allocTable", "pteSet"].includes(s.kind));
-      const inDie = c ? dieRoute(c) : [];
+        active !== undefined && (flow === "mem" || flow === "kernel");
+      const inDie: BlockKey[] =
+        flow === "core" || flow === "mem"
+          ? c
+            ? dieRoute(c)
+            : ["regs", "mmu", "imc"]
+          : [];
       // Die blocks: the path taken is outlined, the level that had the line is filled.
-      const litBlocks = new Set<BlockKey>(inDie);
-      if (
-        s &&
-        ["access", "tlbHit", "tlbMiss", "pwcHit", "tlbFill", "fault"].includes(
-          s.kind,
-        )
-      )
-        litBlocks.add("mmu").add("regs");
-      const io0 =
-        (!!s && ["readFile", "swapIn"].includes(s.kind)) ||
-        (s?.kind === "reclaim" && s.data.action !== "drop");
-      if (io0 || showLine) litBlocks.add("imc");
+      const litBlocks = new Set<BlockKey>([...inDie, ...(m?.lit ?? [])]);
+      const io =
+        active !== undefined && (flow === "ssdIn" || flow === "ssdOut");
+      if (io || showLine) litBlocks.add("imc");
       const hitBlock: BlockKey | null =
         c && c.level !== "RAM" ? inDie[inDie.length - 1] : null;
       for (const [k, b] of blocks) {
@@ -769,9 +818,9 @@ export function MemoryMachine3D({
         const cacheKey =
           k === "l1i" || k === "l1d" || k === "l2" || k === "l3" ? k : null;
         const name = L.block[k];
-        if (cacheKey) {
+        if (cacheKey && m?.caches) {
           const looked = inDie.includes(k);
-          b.label.textContent = `${name} ${s?.caches[cacheKey].length ?? 0}/${CACHE_LINES[cacheKey]}${looked ? (k === hitBlock ? " ✓" : " ✗") : ""}`;
+          b.label.textContent = `${name} ${m.caches[cacheKey].length}/${CACHE_LINES[cacheKey]}${looked ? (k === hitBlock ? " ✓" : " ✗") : ""}`;
           b.label.style.color = looked
             ? k === hitBlock
               ? "#15803d"
@@ -782,16 +831,10 @@ export function MemoryMachine3D({
           b.label.style.color = litBlocks.has(k) ? "var(--active)" : "#1f2937";
         }
       }
-      // Disk I/O over PCIe: reading a page in, or writing a dirty page out (a clean page is just dropped).
-      const io =
-        s &&
-        ["readFile", "swapIn", "reclaim"].includes(s.kind) &&
-        active !== undefined &&
-        !(s.kind === "reclaim" && s.data.action === "drop");
-      walkLine.visible = !!(showLine || io);
+      walkLine.visible = showLine || io;
       if (showLine || io) walkLine.geometry.setFromPoints(intoChip(active!));
-      memBus.forEach((m) => (m.material = showLine ? busOn : busMat));
-      // Signal pulses travel all lanes of the bus in use, then up to the frame.
+      memBus.forEach((x) => (x.material = showLine || io ? busOn : busMat));
+      // Signal pulses travel every lane of the bus in use, then up to the frame.
       const diePath = inDie.map(blockAt);
       if (showLine)
         signals = {
@@ -801,12 +844,12 @@ export function MemoryMachine3D({
           start: performance.now(),
           dur: 1300,
         };
-      else if (c && c.level !== "RAM")
+      else if (flow === "core" && diePath.length)
         signals = { paths: [diePath], start: performance.now(), dur: 800 };
       else if (io)
         signals = {
           paths:
-            s!.kind === "reclaim"
+            flow === "ssdOut"
               ? pcieRoute(active!).map((p) => [...p].reverse())
               : pcieRoute(active!),
           start: performance.now(),
@@ -814,14 +857,14 @@ export function MemoryMachine3D({
         };
       else signals = null;
       pulses.forEach(
-        (m, i) => (m.visible = !!signals && i < signals.paths.length),
+        (x, i) => (x.visible = !!signals && i < signals.paths.length),
       );
-      pcie.forEach((m) => (m.material = io ? busOn : busMat));
-      // Data moving between the SSD and a frame.
-      if (io && !(s!.kind === "reclaim" && s!.data.action === "drop")) {
+      pcie.forEach((x) => (x.material = io ? busOn : busMat));
+      // The 4 KiB page moving between the SSD and a frame.
+      if (io) {
         const p = ssdToFrame(active!);
         flight = {
-          path: s!.kind === "reclaim" ? [...p].reverse() : p,
+          path: flow === "ssdOut" ? [...p].reverse() : p,
           start: performance.now(),
           dur: 1100,
         };
@@ -830,14 +873,12 @@ export function MemoryMachine3D({
         flight = null;
         packet.visible = false;
       }
-      (s?.swap ?? []).slice(0, 4).forEach((vpn, i) => {
-        const el2 = swapSlots[i].element as HTMLElement;
-        el2.textContent = vpn >= 0 ? "▣" : "";
+      const used = m?.swapUsed ?? 0;
+      swapSlots.forEach((o, i) => {
+        const el2 = o.element as HTMLElement;
+        el2.textContent = i < used ? "▣" : "";
         el2.style.color = "#16a34a";
       });
-      swapSlots
-        .slice((s?.swap ?? []).length)
-        .forEach((o) => ((o.element as HTMLElement).textContent = ""));
       draw();
     };
 
@@ -886,7 +927,7 @@ export function MemoryMachine3D({
     };
     resize();
     home();
-    update(latest.current.step);
+    update(latest.current.state);
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
@@ -901,11 +942,11 @@ export function MemoryMachine3D({
       api.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dark, view, frameCount]);
+  }, [dark, frameCount]);
 
   useEffect(() => {
-    api.current?.update(step);
-  }, [step]);
+    api.current?.update(state);
+  }, [state]);
 
   const btn =
     "grid h-8 w-8 place-items-center border border-border bg-surface text-muted hover:text-text";
