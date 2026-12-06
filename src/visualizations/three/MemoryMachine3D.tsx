@@ -22,6 +22,8 @@ export interface MemoryMachineLabels {
   zoomIn: string;
   zoomOut: string;
   resetView: string;
+  memBus: string;
+  pcie: string;
 }
 
 const BOARD = { w: 23, d: 12.5, cx: 0, cz: 1.5 };
@@ -35,21 +37,22 @@ const COLS = 5;
 const TW = 2.05;
 const TD = 1.25;
 const GAP = 0.32;
-const LAYER_X0 = -6.4;
+const GAP_X = 0.8; // wider horizontal spacing so frame labels never touch
+const LAYER_X0 = -7.6;
 const LAYER_Z0 = -3.4;
 const SWAP_P = new THREE.Vector3(-8.2, 0.55, 2.2);
 
 const REGION_COLOR: Record<string, string> = { code: '#7b9cf0', heap: '#7fd6a8', stack: '#c39bf0', libc: '#79d0d6', ntdll: '#79d0d6' };
 const KIND_COLOR = { kernel: '#c7ccd8', table: '#f2c46b', cache: '#79d0d6', free: '#ffffff' } as const;
 
-const tileCenter = (i: number) => new THREE.Vector3(LAYER_X0 + (i % COLS) * (TW + GAP) + TW / 2, LAYER_Y, LAYER_Z0 + Math.floor(i / COLS) * (TD + GAP) + TD / 2);
+const tileCenter = (i: number) => new THREE.Vector3(LAYER_X0 + (i % COLS) * (TW + GAP_X) + TW / 2, LAYER_Y, LAYER_Z0 + Math.floor(i / COLS) * (TD + GAP) + TD / 2);
 
 /** What a frame holds, in short words for its label. */
-function frameText(f: Frame, i: number, L: MemoryMachineLabels) {
+function frameText(f: Frame, i: number, L: MemoryMachineLabels): { top: string; sub: string; sub2?: string } {
   if (f.kind === 'free') return { top: `#${i}`, sub: L.free };
   if (f.kind === 'kernel') return { top: `#${i}`, sub: L.kernel };
   if (f.kind === 'table') return { top: `#${i}`, sub: L.table[f.level ?? 1] };
-  if (f.kind === 'cache') return { top: `#${i}`, sub: `${L.region[f.region ?? ''] ?? f.region} · ${L.cache}` };
+  if (f.kind === 'cache') return { top: `#${i}`, sub: L.region[f.region ?? ''] ?? f.region ?? '', sub2: L.cache };
   return { top: `#${i}`, sub: L.region[f.region ?? ''] ?? f.region ?? '' };
 }
 
@@ -146,28 +149,97 @@ export function MemoryMachine3D({ step, frameCount, labels, view, freeze }: { st
     // Memory bus (RAM ↔ CPU) and PCIe lanes (SSD ↔ RAM, via DMA).
     const busMat = new THREE.MeshBasicMaterial({ color: palette.link });
     const busOn = new THREE.MeshBasicMaterial({ color: palette.accent });
-    const memBus = [-0.25, 0, 0.25].flatMap((dz) => copperTrace([new THREE.Vector3(RAM_X[1] + 0.4, 0.19, -0.4 + dz), new THREE.Vector3(CPU_P.x - 2, 0.19, -0.4 + dz)], 0.08, busMat));
+    // Memory bus: 8 parallel lanes from the CPU's memory controller to the DIMM slots.
+    const BUS_Z = -0.4;
+    const laneZ = Array.from({ length: 8 }, (_, i) => BUS_Z - 0.42 + i * 0.12);
+    const BUS_X0 = RAM_X[1] + 0.45;
+    const BUS_X1 = CPU_P.x - 1.95;
+    const memBus = laneZ.flatMap((z) => copperTrace([new THREE.Vector3(BUS_X0, 0.19, z), new THREE.Vector3(BUS_X1, 0.19, z)], 0.07, busMat));
     memBus.forEach((m) => scene.add(m));
-    const pcie = [-0.2, 0.2].flatMap((dz) => copperTrace([new THREE.Vector3(SSD_P.x + 2.4, 0.19, SSD_P.z + dz), new THREE.Vector3(RAM_X[0] - 0.6, 0.19, SSD_P.z + dz), new THREE.Vector3(RAM_X[0] - 0.6, 0.19, RAM_Z + 2.4)], 0.07, busMat));
+    // PCIe x4: four lanes from the SSD to the memory side (DMA transfers).
+    const pcieZ = [-0.27, -0.09, 0.09, 0.27].map((d) => SSD_P.z + d);
+    const PCIE_X = RAM_X[0] - 0.7;
+    const pcieX = (i: number) => PCIE_X - (3 - i) * 0.12;
+    const pcie = pcieZ.flatMap((z, i) => copperTrace([new THREE.Vector3(SSD_P.x + 2.4, 0.19, z), new THREE.Vector3(pcieX(i), 0.19, z), new THREE.Vector3(pcieX(i), 0.19, RAM_Z + 2.5)], 0.07, busMat));
     pcie.forEach((m) => scene.add(m));
+    const SMALL = 'font-mono text-[9px] text-[var(--ink-soft)] whitespace-nowrap';
+    tag(L.memBus, SMALL, new THREE.Vector3((BUS_X0 + BUS_X1) / 2, 0.3, BUS_Z + 0.8));
+    tag(L.pcie, SMALL, new THREE.Vector3((SSD_P.x + 2.4 + PCIE_X) / 2, 0.3, SSD_P.z + 0.75));
 
     // ---- Physical memory layer: one tile per 4 KiB frame ----
     const rows = Math.ceil(frameCount / COLS);
     const layerLine = new THREE.LineDashedMaterial({ color: palette.line, dashSize: 0.18, gapSize: 0.12 });
     const corners = [
       [LAYER_X0 - 0.3, LAYER_Z0 - 0.3],
-      [LAYER_X0 + COLS * (TW + GAP) + 0.1, LAYER_Z0 - 0.3],
-      [LAYER_X0 + COLS * (TW + GAP) + 0.1, LAYER_Z0 + rows * (TD + GAP) + 0.1],
+      [LAYER_X0 + COLS * (TW + GAP_X) + 0.1, LAYER_Z0 - 0.3],
+      [LAYER_X0 + COLS * (TW + GAP_X) + 0.1, LAYER_Z0 + rows * (TD + GAP) + 0.1],
       [LAYER_X0 - 0.3, LAYER_Z0 + rows * (TD + GAP) + 0.1],
       [LAYER_X0 - 0.3, LAYER_Z0 - 0.3],
     ].map(([x, z]) => new THREE.Vector3(x, LAYER_Y - 0.08, z));
-    const outline = polyline(corners, layerLine);
-    scene.add(outline);
-    scene.add(polyline([new THREE.Vector3(RAM_X[0], 1.5, RAM_Z + 2), new THREE.Vector3(RAM_X[0], LAYER_Y - 0.08, RAM_Z + 2)], layerLine));
-    tag(L.physical, DEVICE, new THREE.Vector3(LAYER_X0 + 1.6, LAYER_Y, LAYER_Z0 - 0.75));
+    void corners;
+    // Enlarged DIMM: green PCB, gold contact fingers with the key notch, DRAM chip packages.
+    const pcbW = COLS * (TW + GAP_X) + 0.5;
+    const pcbD = rows * (TD + GAP) + 1.0;
+    const pcbX = LAYER_X0 - 0.35 + pcbW / 2;
+    const pcbZ = LAYER_Z0 - 0.35 + pcbD / 2;
+    const PCB_Y = LAYER_Y - 0.22;
+    const pcb = box(kit, pcbW, 0.1, pcbD, { mat: new THREE.MeshLambertMaterial({ color: dark ? '#1f5a40' : '#2e7d57' }) });
+    pcb.position.set(pcbX, PCB_Y, pcbZ);
+    scene.add(pcb);
+    const gold = new THREE.MeshLambertMaterial({ color: '#d4a537' });
+    const fingerZ = pcbZ + pcbD / 2 - 0.24;
+    const fingers = Math.floor((pcbW - 0.6) / 0.22);
+    const notch = Math.round(fingers * 0.42);
+    for (let f = 0; f < fingers; f++) {
+      if (Math.abs(f - notch) < 1) continue; // key notch
+      const g = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.34), gold);
+      g.position.set(pcbX - pcbW / 2 + 0.35 + f * 0.22, PCB_Y + 0.112, fingerZ);
+      scene.add(g);
+    }
+    // Projection beam: from the RAM sticks on the board up to their enlarged view.
+    const dimmTop = [
+      new THREE.Vector3(RAM_X[0] - 0.3, 1.6, RAM_Z - 2.3),
+      new THREE.Vector3(RAM_X[1] + 0.3, 1.6, RAM_Z - 2.3),
+      new THREE.Vector3(RAM_X[1] + 0.3, 1.6, RAM_Z + 2.3),
+      new THREE.Vector3(RAM_X[0] - 0.3, 1.6, RAM_Z + 2.3),
+    ];
+    const pcbCorners = [
+      new THREE.Vector3(pcbX - pcbW / 2, PCB_Y - 0.05, pcbZ - pcbD / 2),
+      new THREE.Vector3(pcbX + pcbW / 2, PCB_Y - 0.05, pcbZ - pcbD / 2),
+      new THREE.Vector3(pcbX + pcbW / 2, PCB_Y - 0.05, pcbZ + pcbD / 2),
+      new THREE.Vector3(pcbX - pcbW / 2, PCB_Y - 0.05, pcbZ + pcbD / 2),
+    ];
+    const tri: number[] = [];
+    for (let q = 0; q < 4; q++) {
+      const a = dimmTop[q];
+      const b = dimmTop[(q + 1) % 4];
+      const c = pcbCorners[(q + 1) % 4];
+      const d = pcbCorners[q];
+      tri.push(...a.toArray(), ...b.toArray(), ...c.toArray(), ...a.toArray(), ...c.toArray(), ...d.toArray());
+    }
+    const beamGeo = new THREE.BufferGeometry();
+    beamGeo.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3));
+    scene.add(new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: palette.accent, transparent: true, opacity: 0.06, side: THREE.DoubleSide, depthWrite: false })));
+    for (let q = 0; q < 4; q++) {
+      const ln = polyline([dimmTop[q], pcbCorners[q]], layerLine);
+      scene.add(ln);
+    }
+    const DIMM_TOP = new THREE.Vector3((RAM_X[0] + RAM_X[1]) / 2, 1.6, RAM_Z);
+    // Into the DIMM: up the beam to the gold fingers, then across the board to the chip holding the frame.
+    const intoChip = (i: number) => {
+      const c = tileCenter(i);
+      const gx = c.x - TW / 2 - GAP_X / 2; // board trace runs in the gap left of the chip's column
+      const ty = PCB_Y + 0.13;
+      return [DIMM_TOP.clone(), new THREE.Vector3(gx, ty, fingerZ), new THREE.Vector3(gx, ty, c.z), new THREE.Vector3(c.x - TW / 2, LAYER_Y + 0.08, c.z)];
+    };
+    tag(L.physical, DEVICE, new THREE.Vector3(LAYER_X0 + 3.2, LAYER_Y + 0.1, LAYER_Z0 - 2.3));
 
+    const chipMat = new THREE.MeshLambertMaterial({ color: '#262b36' });
     const tiles: Array<{ mesh: THREE.Mesh; mat: THREE.MeshLambertMaterial; edges: THREE.LineSegments; label: HTMLElement }> = [];
     for (let i = 0; i < frameCount; i++) {
+      const pkg = new THREE.Mesh(new THREE.BoxGeometry(TW + 0.14, 0.08, TD + 0.14), chipMat);
+      pkg.position.copy(tileCenter(i)).setY(LAYER_Y - 0.12);
+      scene.add(pkg);
       const g = box(kit, TW, 0.12, TD, { mat: new THREE.MeshLambertMaterial({ color: '#ffffff' }) });
       g.position.copy(tileCenter(i));
       scene.add(g);
@@ -197,12 +269,25 @@ export function MemoryMachine3D({ step, frameCount, labels, view, freeze }: { st
 
     // The walk line (MMU → frame) and the moving data packet.
     const walkMat = new THREE.LineBasicMaterial({ color: palette.accent });
-    const walkLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([MMU, MMU]), walkMat);
+    // Riser inside the projection beam: from the DIMM up to the addressed frame.
+    const walkLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([DIMM_TOP, DIMM_TOP]), walkMat);
+    walkLine.renderOrder = 2;
     scene.add(walkLine);
+    // One signal pulse per lane (8 on the memory bus, 4 on PCIe).
+    const pulseMat = new THREE.MeshBasicMaterial({ color: palette.accent });
+    const pulses = Array.from({ length: 8 }, () => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.1), pulseMat);
+      m.visible = false;
+      scene.add(m);
+      return m;
+    });
     const packet = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.34), new THREE.MeshBasicMaterial({ color: palette.accent }));
     packet.visible = false;
     scene.add(packet);
     let flight: { path: THREE.Vector3[]; start: number; dur: number } | null = null;
+    let signals: { paths: THREE.Vector3[][]; start: number; dur: number } | null = null;
+    const memRoute = (i: number) => laneZ.map((z) => [MMU.clone(), new THREE.Vector3(BUS_X1, 0.26, z), new THREE.Vector3(BUS_X0, 0.26, z), ...intoChip(i)]);
+    const pcieRoute = (i: number) => pcieZ.map((z, k) => [new THREE.Vector3(SSD_P.x + 2.4, 0.26, z), new THREE.Vector3(pcieX(k), 0.26, z), new THREE.Vector3(pcieX(k), 0.26, RAM_Z + 2.5), ...intoChip(i)]);
     const along = (pts: THREE.Vector3[], u: number) => {
       const lens = pts.slice(1).map((p, i) => p.distanceTo(pts[i]));
       let d = THREE.MathUtils.clamp(u, 0, 1) * lens.reduce((a, b) => a + b, 0);
@@ -212,7 +297,7 @@ export function MemoryMachine3D({ step, frameCount, labels, view, freeze }: { st
       }
       return pts[pts.length - 1].clone();
     };
-    const ssdToFrame = (i: number) => [SSD_P.clone().setY(0.6), new THREE.Vector3(RAM_X[0] - 0.6, 0.6, SSD_P.z), new THREE.Vector3(RAM_X[0] - 0.6, 0.6, RAM_Z + 2.4), tileCenter(i).setY(LAYER_Y + 0.4)];
+    const ssdToFrame = (i: number) => [SSD_P.clone().setY(0.6), new THREE.Vector3(pcieX(1), 0.6, SSD_P.z), new THREE.Vector3(pcieX(1), 0.6, RAM_Z + 2.5), ...intoChip(i)];
 
     // ---- Camera fit ----
     const FIT = [
@@ -221,7 +306,7 @@ export function MemoryMachine3D({ step, frameCount, labels, view, freeze }: { st
       new THREE.Vector3(BOARD.cx - BOARD.w / 2, 0, BOARD.cz + BOARD.d / 2),
       new THREE.Vector3(BOARD.cx + BOARD.w / 2, 0, BOARD.cz - BOARD.d / 2),
       new THREE.Vector3(LAYER_X0, LAYER_Y + 0.6, LAYER_Z0 - 1),
-      new THREE.Vector3(LAYER_X0 + COLS * (TW + GAP), LAYER_Y + 0.6, LAYER_Z0 + rows * (TD + GAP)),
+      new THREE.Vector3(LAYER_X0 + COLS * (TW + GAP_X), LAYER_Y + 0.6, LAYER_Z0 + rows * (TD + GAP)),
     ];
     const fit = () => {
       camera.updateMatrixWorld();
@@ -284,13 +369,25 @@ export function MemoryMachine3D({ step, frameCount, labels, view, freeze }: { st
         b.style.cssText = 'font-size:9.5px;color:#374151';
         b.textContent = txt.sub;
         t.label.append(a, b);
+        if (txt.sub2) {
+          const c = document.createElement('div');
+          c.style.cssText = 'font-size:9px;color:#374151';
+          c.textContent = txt.sub2;
+          t.label.append(c);
+        }
       });
       // Walk / access line from the MMU to the frame being read.
       const showLine = s && active !== undefined && ['walk', 'allocTable', 'physical', 'tlbFill', 'pteSet'].includes(s.kind);
-      walkLine.visible = !!showLine;
-      if (showLine) walkLine.geometry.setFromPoints([MMU, tileCenter(active!).setY(LAYER_Y + 0.1)]);
+      // Disk I/O over PCIe: reading a page in, or writing a dirty page out (a clean page is just dropped).
+      const io = s && ['readFile', 'swapIn', 'reclaim'].includes(s.kind) && active !== undefined && !(s.kind === 'reclaim' && s.data.action === 'drop');
+      walkLine.visible = !!(showLine || io);
+      if (showLine || io) walkLine.geometry.setFromPoints(intoChip(active!));
       memBus.forEach((m) => (m.material = showLine ? busOn : busMat));
-      const io = s && ['readFile', 'swapIn', 'reclaim'].includes(s.kind) && active !== undefined;
+      // Signal pulses travel all lanes of the bus in use, then up to the frame.
+      if (showLine) signals = { paths: memRoute(active!), start: performance.now(), dur: 1000 };
+      else if (io) signals = { paths: s!.kind === 'reclaim' ? pcieRoute(active!).map((p) => [...p].reverse()) : pcieRoute(active!), start: performance.now(), dur: 1100 };
+      else signals = null;
+      pulses.forEach((m, i) => (m.visible = !!signals && i < signals.paths.length));
       pcie.forEach((m) => (m.material = io ? busOn : busMat));
       // Data moving between the SSD and a frame.
       if (io && !(s!.kind === 'reclaim' && s!.data.action === 'drop')) {
@@ -315,6 +412,13 @@ export function MemoryMachine3D({ step, frameCount, labels, view, freeze }: { st
       raf = requestAnimationFrame(loop);
       if (size !== `${el.clientWidth}x${el.clientHeight}`) resize();
       controls.update();
+      if (signals) {
+        const sg = signals;
+        const fz = latest.current.freeze;
+        const k = fz !== undefined ? fz : (performance.now() - sg.start) / sg.dur;
+        sg.paths.forEach((path, i) => pulses[i].position.copy(along(path, Math.min(1, k * (1 - i * 0.012)))));
+        if (k >= 1.25 && fz === undefined) sg.start = performance.now(); // repeat while the step is shown
+      }
       if (flight) {
         const fz = latest.current.freeze;
         const k = fz !== undefined ? fz : (performance.now() - flight.start) / flight.dur;

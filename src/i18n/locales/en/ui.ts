@@ -453,7 +453,7 @@ export const en = {
       notLoaded: 'not loaded',
       gaps: 'The gaps between the regions are unmapped: an access there is a segmentation fault (Linux) or an access violation (Windows). The full 128 TiB of user space exists only as page-table entries — most of it is never backed by RAM.',
       hint: 'Drag to rotate · right-drag to move · scroll to zoom',
-      hw: { cpu: 'CPU · MMU + TLB', ram: 'RAM (DDR5)', ssd: 'NVMe SSD', files: 'program files + swap', physical: 'Physical memory — 4 KiB frames' },
+      hw: { cpu: 'CPU · MMU + TLB', ram: 'RAM (DDR5)', ssd: 'NVMe SSD', files: 'program files + swap', physical: 'RAM, enlarged — 4 KiB frames on the DRAM chips', memBus: 'memory bus (64 data lines)', pcie: 'PCIe ×4' },
       frame: { free: 'free', kernel: 'kernel' },
       region: { code: 'code', heap: 'heap', stack: 'stack', libc: 'libc', ntdll: 'ntdll' },
       op: { fetch: 'fetches an instruction from', read: 'reads from', write: 'writes to' },

@@ -38,14 +38,14 @@ function AddressBar({ step, k }: { step: VmStep | null; k: (key: string, p?: Rec
   );
 }
 
-export function VmView({ step, frameCount, labels, k }: { step: VmStep | null; frameCount: number; labels: MemoryMachineLabels; k: (key: string, p?: Record<string, string | number>) => string }) {
+export function VmView({ step, frameCount, labels, k, freeze }: { freeze?: number; step: VmStep | null; frameCount: number; labels: MemoryMachineLabels; k: (key: string, p?: Record<string, string | number>) => string }) {
   const [view, setView] = useState<'3d' | 'top'>('3d');
   const webgl = canUseWebGL();
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <AddressBar step={step} k={k} />
       <div className="relative min-h-0 flex-1 border border-hair">
-        {webgl ? <MemoryMachine3D step={step} frameCount={frameCount} labels={labels} view={view} /> : <div className="p-4 text-sm text-ink-soft">{k('vm.noWebgl')}</div>}
+        {webgl ? <MemoryMachine3D step={step} frameCount={frameCount} labels={labels} view={view} freeze={freeze} /> : <div className="p-4 text-sm text-ink-soft">{k('vm.noWebgl')}</div>}
         {webgl && (
           <div className="absolute start-2 top-2 flex border border-hair bg-panel" role="group" aria-label={k('vm.view')}>
             {(['3d', 'top'] as const).map((v) => (

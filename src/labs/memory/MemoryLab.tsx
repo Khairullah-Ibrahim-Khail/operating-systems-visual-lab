@@ -93,6 +93,8 @@ export default function MemoryLab() {
       swap: k(`vm.${vmOs}.swapName`),
       files: k('vm.hw.files'),
       physical: k('vm.hw.physical'),
+      memBus: k('vm.hw.memBus'),
+      pcie: k('vm.hw.pcie'),
       free: k('vm.frame.free'),
       kernel: k('vm.frame.kernel'),
       cache: k(`vm.${vmOs}.cacheName`),
@@ -263,7 +265,7 @@ export default function MemoryLab() {
         )}
 
         <section className="relative flex min-h-0 flex-col overflow-auto border border-hair bg-panel p-4" style={{ gridArea: 'center' }}>
-          {mode === 'replace' ? <ReplGrid refs={refs} steps={repl} idx={idx} frames={frames} algo={algo} k={k} /> : mode === 'allocate' ? <AllocView step={as} initial={aInitial} colors={aColors} k={k} /> : <VmView step={ts} frameCount={layout.frames} labels={vmLabels} k={k} />}
+          {mode === 'replace' ? <ReplGrid refs={refs} steps={repl} idx={idx} frames={frames} algo={algo} k={k} /> : mode === 'allocate' ? <AllocView step={as} initial={aInitial} colors={aColors} k={k} /> : <VmView freeze={params.get('freeze') !== null ? Number(params.get('freeze')) : undefined} step={ts} frameCount={layout.frames} labels={vmLabels} k={k} />}
           <FloatingPlayback>
             <PlaybackBar player={player} />
           </FloatingPlayback>
