@@ -19,6 +19,22 @@ import { ReclaimView, type RcOs } from "./ReclaimView";
 import { MultiprogView, ProcTable, ThrashingChart } from "./MultiprogView";
 import { KernelAllocView, OpList } from "./KernelAllocView";
 import { ShareView } from "./ShareView";
+import {
+  LocalityView,
+  PffView,
+  ReadaheadView,
+  WorkingSetView,
+} from "./VmConceptViews";
+import {
+  conceptTrace,
+  runPff,
+  runReadahead,
+  TRACE_LEN,
+  TRACE_PAGES,
+  workingSets,
+  type ReadaheadMode,
+} from "@/simulations/memory/vmconcepts";
+import { makeTrace } from "@/simulations/memory/multiprog";
 import { runSharing, type ShareOs } from "@/simulations/memory/sharing";
 import {
   ALLOC_WORKLOAD,
@@ -114,6 +130,10 @@ const MP_POLICIES: MpPolicy[] = [
   "ws",
   "pff",
 ];
+const VC_SUBS = ["thrashing", "locality", "wset", "pff", "prepage"] as const;
+type VcSub = (typeof VC_SUBS)[number];
+const PFF_LOW = 0.1;
+const PFF_HIGH = 0.3;
 
 /** Memory lab: page replacement on a reference string, and paged address translation with a TLB. */
 export default function MemoryLab() {
@@ -130,6 +150,11 @@ export default function MemoryLab() {
   const [mpFrames, setMpFrames] = useState(MP_DEFAULT.frames);
   const [mpDelta, setMpDelta] = useState(MP_DEFAULT.delta);
   const [mpPrepage, setMpPrepage] = useState(false);
+  const [vcSub, setVcSub] = useState<VcSub>(
+    (VC_SUBS.find((x) => x === params.get("sub")) as VcSub) ?? "thrashing",
+  );
+  const [vcDelta, setVcDelta] = useState(6);
+  const [raMode, setRaMode] = useState<ReadaheadMode>("linux");
   const [shOs, setShOs] = useState<ShareOs>(
     params.get("os") === "windows" ? "windows" : "linux",
   );
@@ -230,6 +255,27 @@ export default function MemoryLab() {
     () => (mode === "share" ? runSharing(shOs) : []),
     [mode, shOs],
   );
+  const vcTrace = useMemo(() => conceptTrace(), []);
+  const vcLocs = useMemo(
+    () => makeTrace(1, TRACE_PAGES, TRACE_LEN).map((r) => r.loc),
+    [],
+  );
+  const vcWs = useMemo(() => workingSets(vcTrace, vcDelta), [vcTrace, vcDelta]);
+  const pffSteps = useMemo(() => runPff(vcTrace, PFF_LOW, PFF_HIGH), [vcTrace]);
+  const raSteps = useMemo(
+    () => (mode === "ws" && vcSub === "prepage" ? runReadahead(raMode) : []),
+    [mode, vcSub, raMode],
+  );
+  const raCompare = useMemo(
+    () =>
+      Object.fromEntries(
+        (["demand", "linux", "windows"] as const).map((m) => [
+          m,
+          runReadahead(m).at(-1)!.stats,
+        ]),
+      ),
+    [],
+  );
   const layout = useMemo(() => processLayout(vmOs), [vmOs]);
   const trans = useMemo(
     () =>
@@ -268,7 +314,11 @@ export default function MemoryLab() {
       : mode === "translate"
         ? trans.length
         : mode === "ws"
-          ? mpSteps.length
+          ? vcSub === "thrashing"
+            ? mpSteps.length
+            : vcSub === "prepage"
+              ? raSteps.length
+              : TRACE_LEN
           : mode === "kalloc"
             ? kaSteps.length
             : mode === "share"
@@ -277,7 +327,7 @@ export default function MemoryLab() {
   const player = useStepPlayer(
     total,
     mode === "replace" ? 1200 : mode === "ws" ? 450 : 1400,
-    `${mode}|${algo}|${frames}|${refs.join(",")}|${vmOs}|${fit}|${partitioning}|${allocSet}|${rcOs}|${rcRefsText}|${JSON.stringify(mpCfg)}|${kaOs}|${shOs}`,
+    `${mode}|${algo}|${frames}|${refs.join(",")}|${vmOs}|${fit}|${partitioning}|${allocSet}|${rcOs}|${rcRefsText}|${JSON.stringify(mpCfg)}|${kaOs}|${shOs}|${vcSub}|${vcDelta}|${raMode}`,
   );
   usePlaybackKeys(player);
   const startStep = Number(params.get("step"));
@@ -476,6 +526,88 @@ export default function MemoryLab() {
       const wtxt = kaOs === "windows" ? t(wkey as MessageKey, d) : wkey;
       const body = [wtxt !== wkey ? wtxt : k(`ka.step.${s.kind}`, d)];
       return { title: k(`ka.kind.${s.kind}`), body };
+    }
+    if (mode === "ws" && vcSub !== "thrashing") {
+      const sub = vcSub;
+      if (idx < 0) {
+        const about =
+          sub === "locality"
+            ? "vc.loc.about"
+            : sub === "wset"
+              ? "vc.ws.about"
+              : sub === "pff"
+                ? "vc.pff.about"
+                : "vc.ra.about";
+        return { title: k(`vc.sub.${sub}`), body: [k(about)] };
+      }
+      if (sub === "locality") {
+        const p = vcTrace[idx];
+        const loc = vcLocs[idx];
+        const prev = vcTrace.lastIndexOf(p, idx - 1);
+        const recent = prev >= 0 && idx - prev <= 8;
+        return {
+          title: `${k("vc.sub.locality")} · t ${idx}`,
+          body: [
+            k("vc.loc.step", {
+              t: idx,
+              page: p,
+              n: loc.length,
+              pages: loc.join(", "),
+              repeat: recent
+                ? k("vc.loc.repeat", { k: idx - prev })
+                : k("vc.loc.newPage"),
+            }),
+          ],
+        };
+      }
+      if (sub === "wset") {
+        const cur = vcWs[idx];
+        const before = idx > 0 ? vcWs[idx - 1].size : cur.size;
+        const change =
+          cur.size > before
+            ? k("vc.ws.grew")
+            : cur.size < before
+              ? k("vc.ws.shrank")
+              : k("vc.ws.same");
+        return {
+          title: `WS(${idx}, ${vcDelta})`,
+          body: [
+            k("vc.ws.step", {
+              t: idx,
+              d: vcDelta,
+              ws: `{${cur.ws.join(", ")}}`,
+              n: cur.size,
+              change,
+            }),
+          ],
+        };
+      }
+      if (sub === "pff") {
+        const s = pffSteps[idx];
+        return {
+          title: `${k("vc.sub.pff")} · t ${idx}`,
+          body: [
+            k(`vc.pff.ev.${s.event}`, {
+              p: s.page,
+              r: s.rate === null ? "—" : s.rate.toFixed(2),
+              f: s.frames,
+            }),
+          ],
+        };
+      }
+      const s = raSteps[idx];
+      return {
+        title: `${k(`vc.ra.modes.${raMode}`)} · ${s?.t ?? 0}`,
+        body: [
+          s
+            ? k(`vc.ra.ev.${s.event}`, {
+                p: s.cursor,
+                n: s.io?.n ?? 0,
+                start: s.io?.start ?? 0,
+              })
+            : "",
+        ],
+      };
     }
     if (mode === "ws") {
       if (!mpStep)
@@ -914,9 +1046,88 @@ export default function MemoryLab() {
                   k={k}
                 />
               </>
+            ) : mode === "ws" && vcSub !== "thrashing" ? (
+              <>
+                <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
+                  {k("vc.subtopic")}
+                </h2>
+                <ul className="mt-1.5 space-y-1">
+                  {VC_SUBS.map((x) => (
+                    <li key={x}>
+                      <button
+                        className={item(x === vcSub)}
+                        onClick={() => setVcSub(x)}
+                        aria-current={x === vcSub ? "true" : undefined}
+                      >
+                        {k(`vc.sub.${x}`)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {vcSub === "wset" && (
+                  <>
+                    <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                      {k("mp.delta")}
+                    </h3>
+                    <div className="mt-1 flex border border-hair">
+                      {[4, 6, 8, 12].map((x) => (
+                        <button
+                          key={x}
+                          onClick={() => setVcDelta(x)}
+                          aria-pressed={vcDelta === x}
+                          className={`flex-1 py-1.5 text-[12px] font-bold ${vcDelta === x ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                        >
+                          {x}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {vcSub === "pff" && (
+                  <p className="mt-3 text-[11px] text-ink-soft">
+                    {k("mp.bounds", { lo: PFF_LOW, hi: PFF_HIGH })}
+                  </p>
+                )}
+                {vcSub === "prepage" && (
+                  <>
+                    <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                      {k("vc.ra.modeTitle")}
+                    </h3>
+                    <ul className="mt-1 space-y-1">
+                      {(["demand", "linux", "windows"] as const).map((m) => (
+                        <li key={m}>
+                          <button
+                            className={item(m === raMode)}
+                            onClick={() => setRaMode(m)}
+                            aria-current={m === raMode ? "true" : undefined}
+                          >
+                            {k(`vc.ra.modes.${m}`)}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </>
             ) : mode === "ws" ? (
               <>
                 <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
+                  {k("vc.subtopic")}
+                </h2>
+                <ul className="mt-1.5 space-y-1">
+                  {VC_SUBS.map((x) => (
+                    <li key={x}>
+                      <button
+                        className={item(x === vcSub)}
+                        onClick={() => setVcSub(x)}
+                        aria-current={x === vcSub ? "true" : undefined}
+                      >
+                        {k(`vc.sub.${x}`)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <h2 className="mt-4 text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
                   {k("mp.policyTitle")}
                 </h2>
                 <ul className="mt-1.5 space-y-1">
@@ -1202,6 +1413,37 @@ export default function MemoryLab() {
               }
               initialView={params.get("view") === "3d" ? "3d" : "2d"}
             />
+          ) : mode === "ws" && vcSub === "locality" ? (
+            <LocalityView
+              initialView={params.get("view") === "3d" ? "3d" : "2d"}
+              trace={vcTrace}
+              locs={vcLocs}
+              t={Math.max(0, idx)}
+              k={k}
+            />
+          ) : mode === "ws" && vcSub === "wset" ? (
+            <WorkingSetView
+              initialView={params.get("view") === "3d" ? "3d" : "2d"}
+              trace={vcTrace}
+              t={Math.max(0, idx)}
+              delta={vcDelta}
+              k={k}
+            />
+          ) : mode === "ws" && vcSub === "pff" ? (
+            <PffView
+              steps={pffSteps}
+              t={Math.max(0, idx)}
+              low={PFF_LOW}
+              high={PFF_HIGH}
+              k={k}
+            />
+          ) : mode === "ws" && vcSub === "prepage" ? (
+            <ReadaheadView
+              steps={raSteps}
+              idx={Math.max(0, idx)}
+              compare={raCompare}
+              k={k}
+            />
           ) : mode === "ws" ? (
             <MultiprogView
               step={mpStep}
@@ -1287,7 +1529,9 @@ export default function MemoryLab() {
                   : mode === "allocate"
                     ? "real.allocate"
                     : mode === "ws"
-                      ? "mp.real"
+                      ? vcSub === "thrashing"
+                        ? "mp.real"
+                        : `vc.real.${vcSub}`
                       : mode === "kalloc"
                         ? `ka.real.${kaOs}`
                         : mode === "share"
@@ -1296,7 +1540,7 @@ export default function MemoryLab() {
               )}
             </div>
             {mode === "translate" && <VmState step={ts} k={k} />}
-            {mode === "ws" && mpCurve.length > 0 && (
+            {mode === "ws" && vcSub === "thrashing" && mpCurve.length > 0 && (
               <ThrashingChart curve={mpCurve} reference={mpRef} n={mpN} k={k} />
             )}
             {mode === "replace" && rcOs === "theory" && rs && (
