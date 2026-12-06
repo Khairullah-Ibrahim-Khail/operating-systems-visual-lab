@@ -1922,7 +1922,13 @@ export default function MemoryLab() {
               initialView={params.get("view") === "3d" ? "3d" : "2d"}
             />
           ) : mode === "allocate" ? (
-            <AllocView step={as} initial={aInitial} colors={aColors} k={k} />
+            <AllocView
+              prev={idx > 0 ? alloc[idx - 1].blocks : aInitial}
+              step={as}
+              initial={aInitial}
+              colors={aColors}
+              k={k}
+            />
           ) : (
             <VmView
               freeze={

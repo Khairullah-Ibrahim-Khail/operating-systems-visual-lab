@@ -1066,6 +1066,15 @@ export const en = {
       fixedAbout: 'Fixed partitions: memory is divided in advance; a process gets a whole partition, and the unused part is wasted (internal fragmentation).',
     },
     alloc: {
+      viz: {
+        map: 'Memory map with the free list',
+        freeList: 'free list (head →)',
+        pointer: 'search',
+        searching: 'searching the free list — hole {n} of {total}',
+        placed: 'placed at {at} KB',
+        failed: 'no hole is large enough — the request waits',
+        legend: 'Dashed arrows: the free list linking the holes in address order. The search pointer walks it: ✗ too small, ✓ large enough; the chosen hole gets a thick border. Red hatching: unused part of a fixed partition (internal fragmentation). Real allocators work the same way inside a heap — glibc malloc keeps free chunks in bins, Windows heaps in free lists and low-fragmentation buckets.',
+      },
       hole: 'free',
       freeTotal: 'Free in total',
       largest: 'Largest hole',
