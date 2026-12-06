@@ -19,6 +19,12 @@ import { ReclaimView, type RcOs } from "./ReclaimView";
 import { MultiprogView, ProcTable, ThrashingChart } from "./MultiprogView";
 import { KernelAllocView, OpList } from "./KernelAllocView";
 import { ShareView } from "./ShareView";
+import { HashedView, InvertedView, MultilevelView } from "./PageTableViews";
+import {
+  hashedTable,
+  invertedTable,
+  multilevel,
+} from "@/simulations/memory/pagetables";
 import {
   LocalityView,
   PffView,
@@ -121,7 +127,10 @@ const MODES = [
   "ws",
   "kalloc",
   "share",
+  "ptables",
 ] as const;
+const PT_SUBS = ["multilevel", "hashed", "inverted"] as const;
+type PtSub = (typeof PT_SUBS)[number];
 type Mode = (typeof MODES)[number];
 const MP_POLICIES: MpPolicy[] = [
   "global",
@@ -155,6 +164,12 @@ export default function MemoryLab() {
   );
   const [vcDelta, setVcDelta] = useState(6);
   const [raMode, setRaMode] = useState<ReadaheadMode>("linux");
+  const [ptSub, setPtSub] = useState<PtSub>(
+    (PT_SUBS.find((x) => x === params.get("sub")) as PtSub) ?? "multilevel",
+  );
+  const [ptOs, setPtOs] = useState<VmOs>(
+    params.get("os") === "windows" ? "windows" : "linux",
+  );
   const [shOs, setShOs] = useState<ShareOs>(
     params.get("os") === "windows" ? "windows" : "linux",
   );
@@ -255,6 +270,41 @@ export default function MemoryLab() {
     () => (mode === "share" ? runSharing(shOs) : []),
     [mode, shOs],
   );
+  const ptLayout = useMemo(() => processLayout(ptOs), [ptOs]);
+  const ptMl = useMemo(() => multilevel(ptLayout.vmas), [ptLayout]);
+  const ptPages = useMemo(
+    () =>
+      ptLayout.vmas.flatMap((v) =>
+        Array.from({ length: v.pages }, (_, i) => v.start + i * 4096),
+      ),
+    [ptLayout],
+  );
+  const ptHash = useMemo(() => {
+    const vpns = ptPages.map((va) => Math.floor(va / 4096));
+    return hashedTable(vpns, [vpns[2], vpns[0] + 7]);
+  }, [ptPages]);
+  const ptInv = useMemo(
+    () =>
+      invertedTable(
+        [
+          [1, 5],
+          [2, 5],
+          [1, 6],
+          [2, 9],
+          [1, 12],
+          [2, 1],
+          [1, 7],
+          [2, 3],
+        ],
+        [
+          [2, 9],
+          [1, 7],
+          [2, 5],
+          [1, 4],
+        ],
+      ),
+    [],
+  );
   const vcTrace = useMemo(() => conceptTrace(), []);
   const vcLocs = useMemo(
     () => makeTrace(1, TRACE_PAGES, TRACE_LEN).map((r) => r.loc),
@@ -323,11 +373,17 @@ export default function MemoryLab() {
             ? kaSteps.length
             : mode === "share"
               ? shSteps.length
-              : alloc.length);
+              : mode === "ptables"
+                ? ptSub === "multilevel"
+                  ? ptPages.length
+                  : ptSub === "hashed"
+                    ? ptHash.length
+                    : ptInv.length
+                : alloc.length);
   const player = useStepPlayer(
     total,
     mode === "replace" ? 1200 : mode === "ws" ? 450 : 1400,
-    `${mode}|${algo}|${frames}|${refs.join(",")}|${vmOs}|${fit}|${partitioning}|${allocSet}|${rcOs}|${rcRefsText}|${JSON.stringify(mpCfg)}|${kaOs}|${shOs}|${vcSub}|${vcDelta}|${raMode}`,
+    `${mode}|${algo}|${frames}|${refs.join(",")}|${vmOs}|${fit}|${partitioning}|${allocSet}|${rcOs}|${rcRefsText}|${JSON.stringify(mpCfg)}|${kaOs}|${shOs}|${vcSub}|${vcDelta}|${raMode}|${ptSub}|${ptOs}`,
   );
   usePlaybackKeys(player);
   const startStep = Number(params.get("step"));
@@ -457,6 +513,82 @@ export default function MemoryLab() {
   const kaStep = mode === "kalloc" && idx >= 0 ? kaSteps[idx] : null;
   const shStep = mode === "share" && idx >= 0 ? shSteps[idx] : null;
   const view = (() => {
+    if (mode === "ptables") {
+      if (idx < 0)
+        return {
+          title: k(`pt.sub.${ptSub}`),
+          body: [
+            k(
+              ptSub === "multilevel"
+                ? "pt.ml.about"
+                : ptSub === "hashed"
+                  ? "pt.hash.about"
+                  : "pt.inv.about",
+            ),
+          ],
+        };
+      if (ptSub === "multilevel") {
+        const va = ptPages[idx];
+        const ix = [
+          Math.floor(va / 2 ** 39) % 512,
+          Math.floor(va / 2 ** 30) % 512,
+          Math.floor(va / 2 ** 21) % 512,
+          Math.floor(va / 2 ** 12) % 512,
+        ];
+        return {
+          title: `0x${va.toString(16)}`,
+          body: [
+            k("pt.ml.step", {
+              va: `0x${va.toString(16)}`,
+              a: ix[0],
+              b: ix[1],
+              c: ix[2],
+              d: ix[3],
+              n: ptMl.tables.length,
+            }),
+          ],
+        };
+      }
+      if (ptSub === "hashed") {
+        const s = ptHash[idx];
+        const res = s.found
+          ? k("pt.hash.found", { f: s.frame ?? "", n: s.probes })
+          : k("pt.hash.missing", { n: s.probes });
+        return {
+          title: `${s.op === "insert" ? "Insert" : "Lookup"} VPN 0x${s.vpn.toString(16)}`,
+          body: [
+            s.op === "insert"
+              ? k("pt.hash.step.insert", {
+                  vpn: s.vpn.toString(16),
+                  b: s.bucket,
+                  col: s.probes ? k("pt.hash.step.col", { n: s.probes }) : "",
+                })
+              : k("pt.hash.step.lookup", {
+                  vpn: s.vpn.toString(16),
+                  b: s.bucket,
+                  res,
+                }),
+          ],
+        };
+      }
+      const s = ptInv[idx];
+      const res =
+        s.frame !== null
+          ? k("pt.inv.found", { f: s.frame, n: s.chain.length })
+          : k("pt.inv.missing", { n: s.chain.length });
+      return {
+        title: `(pid ${s.pid}, VPN ${s.vpn})`,
+        body: [
+          k("pt.inv.step", {
+            pid: s.pid,
+            vpn: s.vpn,
+            a: s.anchor,
+            n: s.chain.length,
+            res,
+          }),
+        ],
+      };
+    }
     if (mode === "share") {
       if (!shStep)
         return { title: k(`sh.title.${shOs}`), body: [k(`sh.about.${shOs}`)] };
@@ -864,7 +996,9 @@ export default function MemoryLab() {
                   ? k(`ka.title.${kaOs}`)
                   : mode === "share"
                     ? k(`sh.title.${shOs}`)
-                    : k("vm.title")
+                    : mode === "ptables"
+                      ? k("pt.title")
+                      : k("vm.title")
         }
         topic={k("topic")}
         steps={total}
@@ -993,6 +1127,50 @@ export default function MemoryLab() {
                     </div>
                   </>
                 )}
+              </>
+            ) : mode === "ptables" ? (
+              <>
+                <ul className="space-y-1">
+                  {PT_SUBS.map((x) => (
+                    <li key={x}>
+                      <button
+                        className={item(x === ptSub)}
+                        onClick={() => setPtSub(x)}
+                        aria-current={x === ptSub ? "true" : undefined}
+                      >
+                        {k(`pt.sub.${x}`)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {ptSub !== "inverted" && (
+                  <div
+                    className="mt-4 flex border border-hair"
+                    role="radiogroup"
+                    aria-label={k("vm.os")}
+                  >
+                    {(["linux", "windows"] as const).map((o) => (
+                      <button
+                        key={o}
+                        role="radio"
+                        aria-checked={ptOs === o}
+                        onClick={() => setPtOs(o)}
+                        className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${ptOs === o ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                      >
+                        {o === "linux" ? "Linux" : "Windows"}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">
+                  {k(
+                    ptSub === "multilevel"
+                      ? "pt.ml.about"
+                      : ptSub === "hashed"
+                        ? "pt.hash.about"
+                        : "pt.inv.about",
+                  )}
+                </p>
               </>
             ) : mode === "share" ? (
               <>
@@ -1358,6 +1536,35 @@ export default function MemoryLab() {
                 reset: vmLabels.resetView,
               }}
             />
+          ) : mode === "ptables" ? (
+            ptSub === "multilevel" ? (
+              <MultilevelView
+                tables={ptMl.tables}
+                path={
+                  idx >= 0
+                    ? [
+                        Math.floor(ptPages[idx] / 2 ** 39) % 512,
+                        Math.floor(ptPages[idx] / 2 ** 30) % 512,
+                        Math.floor(ptPages[idx] / 2 ** 21) % 512,
+                        Math.floor(ptPages[idx] / 2 ** 12) % 512,
+                      ]
+                    : null
+                }
+                va={idx >= 0 ? `0x${ptPages[idx].toString(16)}` : ""}
+                multilevelBytes={ptMl.multilevelBytes}
+                flatBytes={ptMl.flatBytes}
+                k={k}
+                initialView={params.get("view") === "3d" ? "3d" : "2d"}
+              />
+            ) : ptSub === "hashed" ? (
+              <HashedView
+                step={idx >= 0 ? ptHash[idx] : null}
+                buckets={8}
+                k={k}
+              />
+            ) : (
+              <InvertedView step={idx >= 0 ? ptInv[idx] : null} k={k} />
+            )
           ) : mode === "share" ? (
             <ShareView
               step={shStep}
@@ -1536,7 +1743,9 @@ export default function MemoryLab() {
                         ? `ka.real.${kaOs}`
                         : mode === "share"
                           ? `sh.real.${shOs}`
-                          : `vm.${vmOs}.real`,
+                          : mode === "ptables"
+                            ? `pt.real.${ptSub}`
+                            : `vm.${vmOs}.real`,
               )}
             </div>
             {mode === "translate" && <VmState step={ts} k={k} />}

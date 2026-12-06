@@ -2155,6 +2155,8 @@ Hierarchical page tables for large address spaces.
 
 **Prerequisites:** `m08-page-tables`
 
+**Lab:** `memory`
+
 ### Hashed Page Tables (`m08-hashed-page-tables`)
 
 Hash tables keyed by virtual page number with chaining.
@@ -2165,6 +2167,8 @@ Hash tables keyed by virtual page number with chaining.
 
 **Prerequisites:** `m08-page-tables`
 
+**Lab:** `memory`
+
 ### Inverted Page Tables (`m08-inverted-page-tables`)
 
 One entry per physical frame, searched by (pid, page).
@@ -2174,6 +2178,8 @@ One entry per physical frame, searched by (pid, page).
 - Compare inverted page tables with per-process tables in size and lookup cost.
 
 **Prerequisites:** `m08-page-tables`
+
+**Lab:** `memory`
 
 ### Segmentation (`m08-segmentation`)
 

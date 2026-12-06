@@ -6,11 +6,11 @@ Legend: ✅ completed · 🟡 in progress · ⬜ not started · — not applicab
 
 | Dimension | ✅ | 🟡 | ⬜ |
 |---|---|---|---|
-| content | 126 | 9 | 258 |
-| diagram | 135 | 0 | 258 |
-| animation | 127 | 0 | 258 |
-| simulation | 131 | 4 | 258 |
-| testing | 135 | 0 | 258 |
+| content | 129 | 9 | 255 |
+| diagram | 138 | 0 | 255 |
+| animation | 130 | 0 | 255 |
+| simulation | 134 | 4 | 255 |
+| testing | 138 | 0 | 255 |
 
 Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, `ipc`, `synchronization`, `deadlocks`, `memory`.
 
@@ -241,9 +241,9 @@ Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, 
 | Compaction | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Paging | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Page Tables | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
-| Multilevel Page Tables | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Hashed Page Tables | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Inverted Page Tables | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Multilevel Page Tables | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Hashed Page Tables | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Inverted Page Tables | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Segmentation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Segmentation with Paging | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
 | Translation Lookaside Buffer | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
