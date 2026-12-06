@@ -6,11 +6,11 @@ Legend: ✅ completed · 🟡 in progress · ⬜ not started · — not applicab
 
 | Dimension | ✅ | 🟡 | ⬜ |
 |---|---|---|---|
-| content | 115 | 9 | 269 |
-| diagram | 124 | 0 | 269 |
-| animation | 116 | 0 | 269 |
-| simulation | 120 | 4 | 269 |
-| testing | 124 | 0 | 269 |
+| content | 123 | 9 | 261 |
+| diagram | 132 | 0 | 261 |
+| animation | 124 | 0 | 261 |
+| simulation | 128 | 4 | 261 |
+| testing | 132 | 0 | 261 |
 
 Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, `ipc`, `synchronization`, `deadlocks`, `memory`.
 
@@ -269,14 +269,14 @@ Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, 
 | Clock Algorithm | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | LFU Replacement | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | MFU Replacement | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
-| Working Sets | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Locality of Reference | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Thrashing | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Page Fault Frequency | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Frame Allocation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Global Replacement | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Local Replacement | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Prepaging | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Working Sets | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Locality of Reference | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Thrashing | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Page Fault Frequency | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Frame Allocation | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Global Replacement | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Local Replacement | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Prepaging | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Belady’s Anomaly | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 
 ## Module 10: File System Management

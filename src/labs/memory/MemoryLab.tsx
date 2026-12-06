@@ -16,6 +16,13 @@ import {
 } from "@/simulations/memory/vm";
 import { VmMaps, VmState, VmView } from "./VmView";
 import { ReclaimView, type RcOs } from "./ReclaimView";
+import { MultiprogView, ProcTable, ThrashingChart } from "./MultiprogView";
+import {
+  MP_DEFAULT,
+  runMultiprog,
+  thrashingCurve,
+  type MpPolicy,
+} from "@/simulations/memory/multiprog";
 import {
   parseRefs,
   RECLAIM_REFS,
@@ -83,17 +90,31 @@ const ALLOC_SETS: Array<{
   },
 ];
 
+const MODES = ["replace", "translate", "allocate", "ws"] as const;
+type Mode = (typeof MODES)[number];
+const MP_POLICIES: MpPolicy[] = [
+  "global",
+  "equal",
+  "proportional",
+  "ws",
+  "pff",
+];
+
 /** Memory lab: page replacement on a reference string, and paged address translation with a TLB. */
 export default function MemoryLab() {
   const { t } = useI18n();
   const [params] = useSearchParams();
-  const [mode, setMode] = useState<"replace" | "translate" | "allocate">(
-    params.get("mode") === "translate"
-      ? "translate"
-      : params.get("mode") === "allocate"
-        ? "allocate"
-        : "replace",
+  const [mode, setMode] = useState<Mode>(
+    (MODES.find((m) => m === params.get("mode")) as Mode) ?? "replace",
   );
+  const [mpPolicy, setMpPolicy] = useState<MpPolicy>(
+    (MP_POLICIES.find((x) => x === params.get("policy")) as MpPolicy) ??
+      "global",
+  );
+  const [mpN, setMpN] = useState(Number(params.get("n")) || MP_DEFAULT.n);
+  const [mpFrames, setMpFrames] = useState(MP_DEFAULT.frames);
+  const [mpDelta, setMpDelta] = useState(MP_DEFAULT.delta);
+  const [mpPrepage, setMpPrepage] = useState(false);
   const [fit, setFit] = useState<FitAlgo>(
     (FITS.find((f) => f === params.get("fit")) as FitAlgo) ?? "first",
   );
@@ -154,6 +175,32 @@ export default function MemoryLab() {
         : runReclaim(rcOs, rcRefs, frames),
     [rcOs, rcRefs, frames],
   );
+  const mpCfg = useMemo(
+    () => ({
+      ...MP_DEFAULT,
+      policy: mpPolicy,
+      n: mpN,
+      frames: mpFrames,
+      delta: mpDelta,
+      prepage: mpPrepage,
+    }),
+    [mpPolicy, mpN, mpFrames, mpDelta, mpPrepage],
+  );
+  const mpSteps = useMemo(
+    () => (mode === "ws" ? runMultiprog(mpCfg) : []),
+    [mode, mpCfg],
+  );
+  const mpCurve = useMemo(
+    () => (mode === "ws" ? thrashingCurve(mpCfg) : []),
+    [mode, mpCfg],
+  );
+  const mpRef = useMemo(
+    () =>
+      mode === "ws" && mpPolicy !== "global"
+        ? thrashingCurve({ ...mpCfg, policy: "global" })
+        : null,
+    [mode, mpCfg, mpPolicy],
+  );
   const layout = useMemo(() => processLayout(vmOs), [vmOs]);
   const trans = useMemo(
     () =>
@@ -191,11 +238,13 @@ export default function MemoryLab() {
         : osSteps.length
       : mode === "translate"
         ? trans.length
-        : alloc.length);
+        : mode === "ws"
+          ? mpSteps.length
+          : alloc.length);
   const player = useStepPlayer(
     total,
-    mode === "replace" ? 1200 : 1400,
-    `${mode}|${algo}|${frames}|${refs.join(",")}|${vmOs}|${fit}|${partitioning}|${allocSet}|${rcOs}|${rcRefsText}`,
+    mode === "replace" ? 1200 : mode === "ws" ? 450 : 1400,
+    `${mode}|${algo}|${frames}|${refs.join(",")}|${vmOs}|${fit}|${partitioning}|${allocSet}|${rcOs}|${rcRefsText}|${JSON.stringify(mpCfg)}`,
   );
   usePlaybackKeys(player);
   const startStep = Number(params.get("step"));
@@ -321,7 +370,35 @@ export default function MemoryLab() {
 
   const rcStep =
     mode === "replace" && rcOs !== "theory" && idx >= 0 ? osSteps[idx] : null;
+  const mpStep = mode === "ws" && idx >= 0 ? mpSteps[idx] : null;
   const view = (() => {
+    if (mode === "ws") {
+      if (!mpStep)
+        return {
+          title: k(`mp.policy.${mpPolicy}`),
+          body: [k(`mp.about.${mpPolicy}`)],
+        };
+      const s = mpStep;
+      const q = s.disk.queue.length - (s.event === "fault" ? 1 : 0);
+      const p = s.pid ? s.procs[s.pid - 1] : null;
+      const d = {
+        pid: s.pid ?? "",
+        page: s.page ?? "",
+        frame: s.frame ?? "",
+        frames: mpFrames,
+        alloc: p?.alloc ?? "",
+        queue: q > 0 ? k("mp.ev.queue", { q }) : "",
+      };
+      const key =
+        s.event === "ioDone" && s.frame === null ? "ioDoneNoFrame" : s.event;
+      const body = [k(`mp.ev.${key}`, d)];
+      if (s.event === "idle" && s.disk.queue.length >= 2)
+        body[0] += k("mp.ev.thrash");
+      return {
+        title: `${k("mp.tick")} ${s.t} · ${k(`mp.policy.${mpPolicy}`)}`,
+        body,
+      };
+    }
     if (mode === "replace" && rcOs !== "theory") {
       if (!rcStep)
         return { title: k(`rc.title.${rcOs}`), body: [k(`rc.about.${rcOs}`)] };
@@ -499,23 +576,23 @@ export default function MemoryLab() {
   })();
 
   const modeSwitch = (
-    <div
-      className="flex shrink-0 border border-hair"
-      role="radiogroup"
-      aria-label={k("mode")}
-    >
-      {(["replace", "translate", "allocate"] as const).map((m, i) => (
-        <button
-          key={m}
-          role="radio"
-          aria-checked={mode === m}
-          onClick={() => setMode(m)}
-          className={`h-10 px-4 text-xs font-bold uppercase tracking-[0.1em] ${i ? "border-s border-hair" : ""} ${mode === m ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
-        >
-          {k(`modes.${m}`)}
-        </button>
-      ))}
-    </div>
+    <label className="flex shrink-0 items-center gap-2">
+      <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+        {k("mode")}
+      </span>
+      <select
+        value={mode}
+        onChange={(e) => setMode(e.target.value as Mode)}
+        aria-label={k("mode")}
+        className="h-10 border border-hair bg-panel px-3 text-xs font-bold uppercase tracking-[0.08em] text-ink"
+      >
+        {MODES.map((m) => (
+          <option key={m} value={m}>
+            {k(`modes.${m}`)}
+          </option>
+        ))}
+      </select>
+    </label>
   );
   const gridStyle = {
     gridTemplateAreas: `"${[panels.left && "left", "center", panels.right && "right"].filter(Boolean).join(" ")}"`,
@@ -544,7 +621,9 @@ export default function MemoryLab() {
               : k(`rc.title.${rcOs}`)
             : mode === "allocate"
               ? k(`fit.${fit}`)
-              : k("vm.title")
+              : mode === "ws"
+                ? k("mp.title")
+                : k("vm.title")
         }
         topic={k("topic")}
         steps={total}
@@ -673,6 +752,102 @@ export default function MemoryLab() {
                     </div>
                   </>
                 )}
+              </>
+            ) : mode === "ws" ? (
+              <>
+                <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
+                  {k("mp.policyTitle")}
+                </h2>
+                <ul className="mt-1.5 space-y-1">
+                  {MP_POLICIES.map((x) => (
+                    <li key={x}>
+                      <button
+                        className={item(x === mpPolicy)}
+                        onClick={() => setMpPolicy(x)}
+                        aria-current={x === mpPolicy ? "true" : undefined}
+                      >
+                        {k(`mp.policy.${x}`)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                  {k("mp.processes")}
+                </h3>
+                <div className="mt-1 flex border border-hair">
+                  {[1, 2, 3, 4, 5, 6, 7, 8].map((x) => (
+                    <button
+                      key={x}
+                      onClick={() => setMpN(x)}
+                      aria-pressed={mpN === x}
+                      className={`flex-1 py-1.5 text-[12px] font-bold ${mpN === x ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                    >
+                      {x}
+                    </button>
+                  ))}
+                </div>
+                <h3 className="mt-3 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                  {k("mp.frames")}
+                </h3>
+                <div className="mt-1 flex border border-hair">
+                  {[8, 12, 16].map((x) => (
+                    <button
+                      key={x}
+                      onClick={() => setMpFrames(x)}
+                      aria-pressed={mpFrames === x}
+                      className={`flex-1 py-1.5 text-[12px] font-bold ${mpFrames === x ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                    >
+                      {x}
+                    </button>
+                  ))}
+                </div>
+                {mpPolicy === "ws" && (
+                  <>
+                    <h3 className="mt-3 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                      {k("mp.delta")}
+                    </h3>
+                    <div className="mt-1 flex border border-hair">
+                      {[4, 8, 12].map((x) => (
+                        <button
+                          key={x}
+                          onClick={() => setMpDelta(x)}
+                          aria-pressed={mpDelta === x}
+                          className={`flex-1 py-1.5 text-[12px] font-bold ${mpDelta === x ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                        >
+                          {x}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {mpPolicy === "pff" && (
+                  <p className="mt-2 text-[11px] text-ink-soft">
+                    {k("mp.bounds", {
+                      lo: MP_DEFAULT.pffLow,
+                      hi: MP_DEFAULT.pffHigh,
+                    })}
+                  </p>
+                )}
+                <label className="mt-3 flex items-start gap-2 text-[12px] text-ink">
+                  <input
+                    type="checkbox"
+                    checked={mpPrepage}
+                    onChange={(e) => setMpPrepage(e.target.checked)}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <b>{k("mp.prepage")}</b> — {k("mp.prepageAbout")}
+                  </span>
+                </label>
+                <ProcTable
+                  step={mpStep}
+                  k={k}
+                  showAlloc={
+                    mpPolicy === "equal" ||
+                    mpPolicy === "proportional" ||
+                    mpPolicy === "pff"
+                  }
+                />
               </>
             ) : mode === "allocate" ? (
               <>
@@ -811,6 +986,38 @@ export default function MemoryLab() {
                 reset: vmLabels.resetView,
               }}
             />
+          ) : mode === "ws" ? (
+            <MultiprogView
+              step={mpStep}
+              frameCount={mpFrames}
+              machineLabels={{
+                ...vmLabels,
+                swap: k("rc.swapName.linux"),
+                files: k("mp.dia.ssdSub"),
+              }}
+              labels={{
+                ready: k("mp.dia.ready"),
+                cpu: k("mp.dia.cpu"),
+                idle: k("mp.dia.idle"),
+                ssd: k("mp.dia.ssd"),
+                ssdSub: k("mp.dia.ssdSub"),
+                deviceQueue: k("mp.dia.deviceQueue"),
+                suspended: k("mp.dia.suspended"),
+                imc: k("mp.dia.imc"),
+                ram: k("mp.dia.ram"),
+                hint: k("vm.dia.hint"),
+                zoomIn: vmLabels.zoomIn,
+                zoomOut: vmLabels.zoomOut,
+                resetView: vmLabels.resetView,
+              }}
+              k={k}
+              freeze={
+                params.get("freeze") !== null
+                  ? Number(params.get("freeze"))
+                  : undefined
+              }
+              initialView={params.get("view") === "3d" ? "3d" : "2d"}
+            />
           ) : mode === "allocate" ? (
             <AllocView step={as} initial={aInitial} colors={aColors} k={k} />
           ) : (
@@ -863,10 +1070,15 @@ export default function MemoryLab() {
                     : `rc.real.${rcOs}`
                   : mode === "allocate"
                     ? "real.allocate"
-                    : `vm.${vmOs}.real`,
+                    : mode === "ws"
+                      ? "mp.real"
+                      : `vm.${vmOs}.real`,
               )}
             </div>
             {mode === "translate" && <VmState step={ts} k={k} />}
+            {mode === "ws" && mpCurve.length > 0 && (
+              <ThrashingChart curve={mpCurve} reference={mpRef} n={mpN} k={k} />
+            )}
             {mode === "replace" && rcOs === "theory" && rs && (
               <div className="mt-4 border border-hair p-2 text-[11.5px] text-ink-soft">
                 {k("rc.theoryStats", { f: rs.faults, h: rs.t + 1 - rs.faults })}

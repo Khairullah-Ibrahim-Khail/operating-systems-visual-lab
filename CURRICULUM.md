@@ -2415,6 +2415,8 @@ The set of pages referenced in the last Δ references.
 
 **Prerequisites:** `m09-locality`
 
+**Lab:** `memory`
+
 ### Locality of Reference (`m09-locality`)
 
 Temporal and spatial locality in program behaviour.
@@ -2424,6 +2426,8 @@ Temporal and spatial locality in program behaviour.
 - Recognise locality in a reference trace and explain why paging works.
 
 **Prerequisites:** `m09-fundamentals`
+
+**Lab:** `memory`
 
 ### Thrashing (`m09-thrashing`)
 
@@ -2435,6 +2439,8 @@ Spending more time paging than executing.
 
 **Prerequisites:** `m09-working-sets`
 
+**Lab:** `memory`
+
 ### Page Fault Frequency (`m09-pff`)
 
 Controlling frame allocation using upper and lower fault-rate bounds.
@@ -2444,6 +2450,8 @@ Controlling frame allocation using upper and lower fault-rate bounds.
 - Apply the PFF strategy to decide when to add or remove frames.
 
 **Prerequisites:** `m09-thrashing`
+
+**Lab:** `memory`
 
 ### Frame Allocation (`m09-frame-allocation`)
 
@@ -2455,6 +2463,8 @@ Equal and proportional allocation; minimum frames per process.
 
 **Prerequisites:** `m09-page-replacement`
 
+**Lab:** `memory`
+
 ### Global Replacement (`m09-global-replacement`)
 
 A process may take frames from others.
@@ -2464,6 +2474,8 @@ A process may take frames from others.
 - Compare global with local replacement.
 
 **Prerequisites:** `m09-frame-allocation`
+
+**Lab:** `memory`
 
 ### Local Replacement (`m09-local-replacement`)
 
@@ -2475,6 +2487,8 @@ A process replaces only its own frames.
 
 **Prerequisites:** `m09-frame-allocation`
 
+**Lab:** `memory`
+
 ### Prepaging (`m09-prepaging`)
 
 Loading pages before they are referenced.
@@ -2484,6 +2498,8 @@ Loading pages before they are referenced.
 - Decide whether prepaging pays off given the fraction of prepaged pages used.
 
 **Prerequisites:** `m09-demand-paging`
+
+**Lab:** `memory`
 
 ### Belady’s Anomaly (`m09-beladys-anomaly`)
 

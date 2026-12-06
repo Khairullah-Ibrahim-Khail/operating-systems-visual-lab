@@ -14,7 +14,9 @@ describe("Memory lab", () => {
       </I18nProvider>,
     );
     expect(screen.getByText(/15 page faults/)).toBeTruthy(); // Silberschatz: FIFO, 3 frames → 15 faults
-    fireEvent.click(screen.getByRole("radio", { name: "Address translation" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Mode" }), {
+      target: { value: "translate" },
+    });
     expect(screen.getByText("$ cat /proc/4242/maps")).toBeTruthy();
     for (let i = 0; i < 4; i++)
       fireEvent.click(screen.getByRole("button", { name: "Next step" }));
@@ -58,5 +60,25 @@ describe("Memory lab: page replacement in real kernels", () => {
     expect(screen.getByText(/Accessed bit is set/)).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Windows" }));
     expect(screen.getAllByText(/working set/i).length).toBeGreaterThan(0);
+  });
+});
+
+describe("Memory lab: working sets and thrashing", () => {
+  it("runs several processes and shows the thrashing curve", () => {
+    render(
+      <I18nProvider>
+        <MemoryRouter initialEntries={["/lab/memory?mode=ws&n=8&step=60"]}>
+          <MemoryLab />
+        </MemoryRouter>
+      </I18nProvider>,
+    );
+    expect(
+      screen.getByText("CPU utilization vs. number of processes"),
+    ).toBeTruthy();
+    expect(screen.getAllByText("P8").length).toBeGreaterThan(0);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Working-set model (Δ)" }),
+    );
+    expect(screen.getByText(/Window Δ/)).toBeTruthy();
   });
 });

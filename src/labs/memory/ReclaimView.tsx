@@ -60,26 +60,22 @@ function buildOs(
           {
             name: k("rc.lane.active"),
             note: k("rc.lane.headTail"),
-            cards: [...s.lists.active]
-              .reverse()
-              .map((p) => ({
-                text: `p${p}`,
-                sub: `A${s.frames.find((f) => f?.page === p)?.a ?? 0}`,
-                color: LIST_COLOR.active,
-                hot: hot(p),
-              })),
+            cards: [...s.lists.active].reverse().map((p) => ({
+              text: `p${p}`,
+              sub: `A${s.frames.find((f) => f?.page === p)?.a ?? 0}`,
+              color: LIST_COLOR.active,
+              hot: hot(p),
+            })),
           },
           {
             name: k("rc.lane.inactive"),
             note: k("rc.lane.scanTail"),
-            cards: [...s.lists.inactive]
-              .reverse()
-              .map((p) => ({
-                text: `p${p}`,
-                sub: `A${s.frames.find((f) => f?.page === p)?.a ?? 0}`,
-                color: LIST_COLOR.inactive,
-                hot: hot(p),
-              })),
+            cards: [...s.lists.inactive].reverse().map((p) => ({
+              text: `p${p}`,
+              sub: `A${s.frames.find((f) => f?.page === p)?.a ?? 0}`,
+              color: LIST_COLOR.inactive,
+              hot: hot(p),
+            })),
           },
         ]
       : [
