@@ -15,8 +15,12 @@ describe('Memory lab', () => {
     );
     expect(screen.getByText('15')).toBeTruthy(); // Silberschatz: FIFO, 3 frames → 15 faults
     fireEvent.click(screen.getByRole('radio', { name: 'Address translation' }));
-    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole('button', { name: 'Next step' }));
-    expect(screen.getByRole('heading', { name: 'Page fault' })).toBeTruthy();
+    expect(screen.getByText('$ cat /proc/4242/maps')).toBeTruthy();
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Next step' }));
+    expect(screen.getByRole('heading', { name: 'Page fault (major)' })).toBeTruthy();
+    expect(screen.getByText(/exc_page_fault/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Windows' }));
+    expect(screen.getByText(/VMMap/)).toBeTruthy();
   });
   it('shows external fragmentation, then compaction', () => {
     render(

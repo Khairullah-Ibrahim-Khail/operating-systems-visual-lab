@@ -58,8 +58,11 @@ uses.
 - Page replacement on a reference string — FIFO, Optimal, LRU, Clock (second chance), LFU, MFU —
   as the textbook grid, with the data each algorithm decides on (load time, last use, next use,
   reference bits and clock hand, counts); Belady's anomaly.
-- Address translation: page number and offset, TLB, page table with valid bits, page faults,
-  LRU eviction, loading from disk, physical address.
+- Virtual memory on a 3D machine (CPU with MMU and TLB, DDR5 RAM showing every 4 KiB frame,
+  NVMe SSD with program files and swap): the real x86-64 4-level page walk (PML4 → PDPT → PD → PT),
+  page tables that occupy RAM frames, minor faults (zero-filled pages, page-cache hits), major faults
+  (program file, swap), reclaim (clean pages dropped, anonymous pages swapped out), the process's
+  memory map at real Linux / Windows addresses.
 - Contiguous allocation: first, best, worst and next fit on a to-scale memory map; variable and
   fixed partitions; internal and external fragmentation; freeing with hole merging; compaction.
 

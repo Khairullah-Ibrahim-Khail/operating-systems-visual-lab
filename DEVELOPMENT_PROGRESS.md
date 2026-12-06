@@ -43,6 +43,8 @@ _Last updated: 2026-12-06._ Topic-level status for all 393 topics is generated i
 ### Modules 8–9 — Memory (lab `memory`)
 - Page replacement (FIFO 15 / OPT 9 / LRU 12 faults on Silberschatz's string, Clock, LFU, MFU,
   Belady's anomaly) and address translation with TLB, page table, page faults and eviction.
+- Virtual memory machine (3D/2D): x86-64 4-level walk, page tables in frames, minor/major faults,
+  reclaim to swap, per-OS fault handling (Linux / Windows) and real address-space layouts.
 - Contiguous allocation: first/best/worst/next fit (Silberschatz exercise), fixed and variable
   partitions, internal/external fragmentation, hole merging, compaction.
 

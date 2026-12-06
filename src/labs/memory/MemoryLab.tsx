@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { useI18n } from '@/i18n/I18nProvider';
 import type { MessageKey } from '@/i18n/translate';
 import { BELADY_REFS, SILBERSCHATZ_REFS, replace, type ReplAlgo } from '@/simulations/memory/replacement';
-import { translate, type TransStep } from '@/simulations/memory/translation';
+import { processLayout, runVm, type VmOs, type VmStep } from '@/simulations/memory/vm';
+import { VmMaps, VmView } from './VmView';
 import { allocate, silberschatzHoles, type AllocOp, type Block, type FitAlgo, type Partitioning } from '@/simulations/memory/allocation';
 import { colorMap } from '@/visualizations/processes/processColors';
 import { AllocView } from './AllocView';
@@ -18,11 +19,7 @@ const PRESETS = [
   { id: 'silberschatz', refs: SILBERSCHATZ_REFS },
   { id: 'belady', refs: BELADY_REFS },
 ];
-const ADDR_SETS = [
-  { id: 'basic', addrs: [0x1234, 0x1ff0, 0x0040, 0x2a00, 0x1008, 0x3c10, 0x0044] },
-  { id: 'locality', addrs: [0x0010, 0x0014, 0x0018, 0x1000, 0x1004, 0x0020, 0x1008] },
-];
-const TCFG = { pageSize: 4096, frames: 3, tlbSize: 2 };
+
 const FITS: FitAlgo[] = ['first', 'best', 'worst', 'next'];
 const ALLOC_SETS: Array<{ id: string; initial: () => Block[]; ops: AllocOp[] }> = [
   {
@@ -55,7 +52,6 @@ const ALLOC_SETS: Array<{ id: string; initial: () => Block[]; ops: AllocOp[] }> 
     ],
   },
 ];
-const hex = (n: number, w = 4) => `0x${n.toString(16).toUpperCase().padStart(w, '0')}`;
 
 /** Memory lab: page replacement on a reference string, and paged address translation with a TLB. */
 export default function MemoryLab() {
@@ -68,20 +64,20 @@ export default function MemoryLab() {
   const [algo, setAlgo] = useState<ReplAlgo>((ALGOS.find((a) => a === params.get('algo')) as ReplAlgo) ?? 'fifo');
   const [frames, setFrames] = useState(Number(params.get('frames')) || 3);
   const [refsText, setRefsText] = useState((params.get('preset') === 'belady' ? BELADY_REFS : SILBERSCHATZ_REFS).join(' '));
-  const [addrSet, setAddrSet] = useState('basic');
+  const [vmOs, setVmOs] = useState<VmOs>(params.get('os') === 'windows' ? 'windows' : 'linux');
   const [panels, setPanels] = useState<Record<PanelKey, boolean>>({ left: true, right: true, bottom: false });
   const k = (key: string, p?: Record<string, string | number>) => t(`mem.${key}` as MessageKey, p);
 
   const refs = useMemo(() => refsText.split(/[\s,]+/).filter(Boolean).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < 100).slice(0, 30), [refsText]);
   const repl = useMemo(() => (refs.length ? replace(refs, frames, algo) : []), [refs, frames, algo]);
-  const addrs = ADDR_SETS.find((a) => a.id === addrSet)!.addrs;
-  const trans = useMemo(() => translate(addrs, TCFG), [addrs]);
+  const layout = useMemo(() => processLayout(vmOs), [vmOs]);
+  const trans = useMemo(() => runVm({ os: vmOs, vmas: layout.vmas, frames: layout.frames, tlbSize: 4, accesses: layout.accesses }), [vmOs, layout]);
   const aset = ALLOC_SETS.find((a) => a.id === allocSet)!;
   const aInitial = useMemo(() => aset.initial(), [aset]);
   const alloc = useMemo(() => allocate(aInitial, aset.ops, fit, partitioning), [aInitial, aset, fit, partitioning]);
   const aColors = useMemo(() => colorMap([...new Set(aset.ops.filter((o) => o.op !== 'compact').map((o) => (o as { p: string }).p))]), [aset]);
   const total = 1 + (mode === 'replace' ? repl.length : mode === 'translate' ? trans.length : alloc.length);
-  const player = useStepPlayer(total, mode === 'replace' ? 1200 : 1400, `${mode}|${algo}|${frames}|${refs.join(',')}|${addrSet}|${fit}|${partitioning}|${allocSet}`);
+  const player = useStepPlayer(total, mode === 'replace' ? 1200 : 1400, `${mode}|${algo}|${frames}|${refs.join(',')}|${vmOs}|${fit}|${partitioning}|${allocSet}`);
   usePlaybackKeys(player);
   const startStep = Number(params.get('step'));
   useEffect(() => {
@@ -89,8 +85,29 @@ export default function MemoryLab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const idx = player.index - 1;
+  const vmLabels = useMemo(
+    () => ({
+      cpu: k('vm.hw.cpu'),
+      ram: k('vm.hw.ram'),
+      ssd: k('vm.hw.ssd'),
+      swap: k(`vm.${vmOs}.swapName`),
+      files: k('vm.hw.files'),
+      physical: k('vm.hw.physical'),
+      free: k('vm.frame.free'),
+      kernel: k('vm.frame.kernel'),
+      cache: k(`vm.${vmOs}.cacheName`),
+      table: { 4: 'PML4', 3: 'PDPT', 2: 'PD', 1: 'PT' } as Record<number, string>,
+      region: Object.fromEntries(['code', 'heap', 'stack', 'libc', 'ntdll'].map((r) => [r, k(`vm.region.${r}`)])),
+      hint: k('vm.hint'),
+      zoomIn: t('explorer.machine.zoomIn'),
+      zoomOut: t('explorer.machine.zoomOut'),
+      resetView: t('explorer.machine.resetView'),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [t, vmOs],
+  );
   const rs = mode === 'replace' && idx >= 0 ? repl[idx] : null;
-  const ts: TransStep | null = mode === 'translate' && idx >= 0 ? trans[idx] : null;
+  const ts: VmStep | null = mode === 'translate' && idx >= 0 ? trans[idx] : null;
   const as = mode === 'allocate' && idx >= 0 ? alloc[idx] : null;
 
   const view = (() => {
@@ -112,9 +129,30 @@ export default function MemoryLab() {
       if (as.kind === 'free') return { title: k('alloc.title.free'), body: [k('alloc.free', { p: as.p! })] };
       return { title: k('alloc.title.compact'), body: [k(partitioning === 'fixed' ? 'alloc.compactFixed' : 'alloc.compact', { free: as.freeTotal })] };
     }
-    if (!ts) return { title: k('trans.title'), body: [k('trans.about')] };
-    const d = { va: hex(ts.va), page: ts.page, offset: hex(ts.offset, 3), frame: ts.frame ?? '—', pa: ts.pa === null ? '—' : hex(ts.pa), victim: ts.victim ?? '' };
-    return { title: k(`trans.kind.${ts.kind}`), body: [k(`trans.${ts.kind}`, d)] };
+    if (!ts) return { title: k('vm.title'), body: [k('vm.about'), k(`vm.${vmOs}.about`)] };
+    const vk = (key: string, p?: Record<string, string | number>) => {
+      const own = `mem.vm.${vmOs}.${key}`;
+      const v = t(own as MessageKey, p);
+      return v !== own ? v : k(`vm.${key}`, p);
+    };
+    const TABLE = ['', 'PT', 'PD', 'PDPT', 'PML4'];
+    const d: Record<string, string | number> = {
+      va: `0x${ts.va.toString(16)}`,
+      op: vk(`op.${ts.op}`),
+      region: vk(`region.${ts.data.region ?? ''}`),
+      frame: ts.frame ?? '—',
+      table: TABLE[ts.level ?? 0] ?? '',
+      index: ts.data.index ?? '',
+      file: ts.data.file ?? '',
+      slot: ts.data.slot ?? '',
+      victim: ts.data.victim !== undefined ? `0x${Number(ts.data.victim).toString(16)}` : '',
+      pa: ts.pa !== undefined ? `0x${ts.pa.toString(16)}` : '',
+      offset: `0x${ts.offset.toString(16)}`,
+      type: ts.data.type ? vk(`faultType.${ts.data.type}`) : '',
+    };
+    const variant = ts.kind === 'walk' ? (ts.data.present ? (ts.level === 1 ? 'leaf' : 'present') : 'missing') : ts.kind === 'reclaim' ? String(ts.data.action) : 'body';
+    if (ts.kind === 'reclaim') d.region = vk(`region.${ts.data.region}`);
+    return { title: vk(`kind.${ts.kind}${ts.kind === 'fault' ? (ts.data.major ? 'Major' : 'Minor') : ''}`), body: [vk(`step.${ts.kind}.${variant}`, d)] };
   })();
 
   const modeSwitch = (
@@ -135,7 +173,7 @@ export default function MemoryLab() {
 
   return (
     <div className="flex h-dvh flex-col gap-3 bg-xbg p-3" style={{ fontFamily: 'var(--font-tech)' }}>
-      <ExplorerHeader subject={mode === 'replace' ? k(`algo.${algo}`) : mode === 'allocate' ? k(`fit.${fit}`) : k('trans.title')} topic={k('topic')} steps={total} index={player.index} panels={panels} onTogglePanel={(p) => setPanels((x) => ({ ...x, [p]: !x[p] }))} extra={modeSwitch} />
+      <ExplorerHeader subject={mode === 'replace' ? k(`algo.${algo}`) : mode === 'allocate' ? k(`fit.${fit}`) : k('vm.title')} topic={k('topic')} steps={total} index={player.index} panels={panels} onTogglePanel={(p) => setPanels((x) => ({ ...x, [p]: !x[p] }))} extra={modeSwitch} />
       <div className="grid min-h-0 flex-1 gap-3" style={gridStyle}>
         {panels.left && (
           <section className="flex min-h-0 flex-col overflow-y-auto border border-hair bg-panel p-4" style={{ gridArea: 'left' }}>
@@ -208,29 +246,24 @@ export default function MemoryLab() {
               </>
             ) : (
               <>
-                <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink">{k('addresses')}</h2>
-                <div className="mt-1.5 space-y-1">
-                  {ADDR_SETS.map((a) => (
-                    <button key={a.id} className={item(a.id === addrSet)} onClick={() => setAddrSet(a.id)}>
-                      {k(`addrSet.${a.id}`)}
+                <div className="flex border border-hair" role="radiogroup" aria-label={k('vm.os')}>
+                  {(['linux', 'windows'] as const).map((o) => (
+                    <button key={o} role="radio" aria-checked={vmOs === o} onClick={() => setVmOs(o)} className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${vmOs === o ? 'bg-play text-white' : 'text-ink hover:bg-xbg'}`}>
+                      {o === 'linux' ? 'Linux' : 'Windows'}
                     </button>
                   ))}
                 </div>
-                <ol className="mt-3 space-y-0.5 font-mono text-[12px]">
-                  {addrs.map((a, i) => (
-                    <li key={i} className={ts?.n === i ? 'font-bold text-play' : 'text-ink-soft'}>
-                      {i + 1}. {hex(a)}
-                    </li>
-                  ))}
-                </ol>
-                <p className="mt-3 text-[11.5px] leading-snug text-ink-soft">{k('trans.config')}</p>
+                <h2 className="mt-3 text-[13px] font-bold uppercase tracking-[0.08em] text-ink">{k('vm.mapTitle')}</h2>
+                <div className="mt-1.5">
+                  <VmMaps os={vmOs} vmas={layout.vmas} step={ts} k={k} />
+                </div>
               </>
             )}
           </section>
         )}
 
         <section className="relative flex min-h-0 flex-col overflow-auto border border-hair bg-panel p-4" style={{ gridArea: 'center' }}>
-          {mode === 'replace' ? <ReplGrid refs={refs} steps={repl} idx={idx} frames={frames} algo={algo} k={k} /> : mode === 'allocate' ? <AllocView step={as} initial={aInitial} colors={aColors} k={k} /> : <TransView step={ts} k={k} />}
+          {mode === 'replace' ? <ReplGrid refs={refs} steps={repl} idx={idx} frames={frames} algo={algo} k={k} /> : mode === 'allocate' ? <AllocView step={as} initial={aInitial} colors={aColors} k={k} /> : <VmView step={ts} frameCount={layout.frames} labels={vmLabels} k={k} />}
           <FloatingPlayback>
             <PlaybackBar player={player} />
           </FloatingPlayback>
@@ -249,7 +282,7 @@ export default function MemoryLab() {
             ))}
             <div className="mt-4 border-s-2 border-ink-soft/50 bg-xbg px-3 py-2 text-[12px] leading-relaxed text-ink-soft">
               <span className="me-1.5 font-bold uppercase tracking-[0.1em] text-ink">{k('realTitle')}</span>
-              {k(mode === 'replace' ? 'real.replace' : mode === 'allocate' ? 'real.allocate' : 'real.translate')}
+              {k(mode === 'replace' ? 'real.replace' : mode === 'allocate' ? 'real.allocate' : `vm.${vmOs}.real`)}
             </div>
           </section>
         )}
@@ -334,104 +367,6 @@ function ReplGrid({ refs, steps, idx, frames, algo, k }: { refs: number[]; steps
       <div className="mt-4 text-[14px] text-ink">
         {k('faults')}: <b className="text-danger">{faults}</b> · {k('hits')}: <b className="text-success">{cur ? cur.t + 1 - faults : 0}</b>
         {cur && ` · ${k('faultRate')}: ${Math.round((faults / (cur.t + 1)) * 100)}%`}
-      </div>
-    </div>
-  );
-}
-
-function TransView({ step, k }: { step: TransStep | null; k: (key: string, p?: Record<string, string | number>) => string }) {
-  const on = (kinds: string[]) => !!step && kinds.includes(step.kind);
-  const box = (active: boolean) => `border p-3 ${active ? 'border-active bg-play/5' : 'border-hair'}`;
-  const pageBits = step ? step.page.toString(2).padStart(4, '0') : '----';
-  const offBits = step ? step.offset.toString(2).padStart(12, '0') : '-'.repeat(12);
-  return (
-    <div className="flex flex-col gap-4">
-      <div className={box(on(['split']))}>
-        <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-ink-soft">{k('trans.va')}</div>
-        <div className="mt-1 flex items-center gap-3 font-mono">
-          <span className="text-[20px] font-bold text-ink">{step ? hex(step.va) : '—'}</span>
-          <span className="border border-play px-2 py-1 text-[13px] text-ink">
-            {k('trans.pageNo')} <b>{pageBits}</b> = {step?.page ?? '—'}
-          </span>
-          <span className="border border-hair px-2 py-1 text-[13px] text-ink">
-            {k('trans.offset')} <b>{offBits}</b> = {step ? hex(step.offset, 3) : '—'}
-          </span>
-        </div>
-      </div>
-      <div className="grid grid-cols-3 gap-4">
-        <div className={box(on(['tlbHit', 'tlbMiss']))}>
-          <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-ink-soft">TLB</div>
-          <table className="mt-1 w-full text-[13px]">
-            <thead className="text-[11px] text-ink-soft">
-              <tr>
-                <th className="text-start">{k('trans.page')}</th>
-                <th className="text-end">{k('trans.frameCol')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(step?.tlb ?? []).map((e) => (
-                <tr key={e.page} className={step && e.page === step.page && step.kind === 'tlbHit' ? 'font-bold text-success' : 'text-ink'}>
-                  <td>{e.page}</td>
-                  <td className="text-end">{e.frame}</td>
-                </tr>
-              ))}
-              {!step?.tlb.length && (
-                <tr>
-                  <td colSpan={2} className="text-ink-soft">
-                    {k('trans.emptyTlb')}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        <div className={box(on(['ptHit', 'fault', 'load', 'evict']))}>
-          <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-ink-soft">{k('trans.pageTable')}</div>
-          <table className="mt-1 w-full text-[13px]">
-            <thead className="text-[11px] text-ink-soft">
-              <tr>
-                <th className="text-start">{k('trans.page')}</th>
-                <th>{k('trans.valid')}</th>
-                <th className="text-end">{k('trans.frameCol')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[0, 1, 2, 3].map((p) => {
-                const e = step?.pageTable[p];
-                const cur = step && step.page === p;
-                return (
-                  <tr key={p} className={cur ? (step!.kind === 'fault' ? 'font-bold text-danger' : 'font-bold text-ink') : 'text-ink'}>
-                    <td>{p}</td>
-                    <td className="text-center">{e?.valid ? 'v' : 'i'}</td>
-                    <td className="text-end">{e?.valid ? e.frame : '—'}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <div className={box(on(['load', 'evict', 'physical']))}>
-          <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-ink-soft">{k('trans.memory')}</div>
-          <div className="mt-1 space-y-1">
-            {(step?.memory ?? [null, null, null]).map((p, f) => (
-              <div key={f} className={`flex justify-between border px-2 py-1 text-[13px] ${step && step.frame === f && on(['load', 'physical']) ? 'border-play bg-play/10 font-bold' : 'border-hair'}`}>
-                <span className="text-ink-soft">
-                  {k('frame')} {f}
-                </span>
-                <span className="text-ink">{p === null ? '—' : `${k('trans.page')} ${p}`}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-      <div className="flex items-center gap-6 text-[14px]">
-        <div className={box(on(['physical']))}>
-          <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-ink-soft">{k('trans.pa')}</span> <b className="font-mono text-[18px] text-play">{step?.pa != null ? hex(step.pa) : '—'}</b>
-        </div>
-        <div className="text-ink-soft">
-          {k('trans.stats', { a: step?.stats.accesses ?? 0, h: step?.stats.tlbHits ?? 0, f: step?.stats.faults ?? 0 })}
-        </div>
-        <div className={`${box(on(['fault', 'load']))} text-[12px] text-ink-soft`}>{k('trans.disk')}</div>
       </div>
     </div>
   );
