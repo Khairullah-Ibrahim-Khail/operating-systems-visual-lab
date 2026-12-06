@@ -2301,6 +2301,8 @@ Sharing pages after fork() until one side writes.
 
 **Prerequisites:** `m09-demand-paging`, `m03-fork-exec`
 
+**Lab:** `memory`
+
 ### Memory-Mapped Files (`m09-memory-mapped-files`)
 
 Mapping file blocks into the virtual address space.
@@ -2310,6 +2312,8 @@ Mapping file blocks into the virtual address space.
 - Explain how mmap turns file I/O into memory accesses.
 
 **Prerequisites:** `m09-demand-paging`
+
+**Lab:** `memory`
 
 ### Page Replacement (`m09-page-replacement`)
 

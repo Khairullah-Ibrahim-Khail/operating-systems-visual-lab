@@ -18,6 +18,8 @@ import { VmMaps, VmState, VmView } from "./VmView";
 import { ReclaimView, type RcOs } from "./ReclaimView";
 import { MultiprogView, ProcTable, ThrashingChart } from "./MultiprogView";
 import { KernelAllocView, OpList } from "./KernelAllocView";
+import { ShareView } from "./ShareView";
+import { runSharing, type ShareOs } from "@/simulations/memory/sharing";
 import {
   ALLOC_WORKLOAD,
   runAllocators,
@@ -96,7 +98,14 @@ const ALLOC_SETS: Array<{
   },
 ];
 
-const MODES = ["replace", "translate", "allocate", "ws", "kalloc"] as const;
+const MODES = [
+  "replace",
+  "translate",
+  "allocate",
+  "ws",
+  "kalloc",
+  "share",
+] as const;
 type Mode = (typeof MODES)[number];
 const MP_POLICIES: MpPolicy[] = [
   "global",
@@ -121,6 +130,9 @@ export default function MemoryLab() {
   const [mpFrames, setMpFrames] = useState(MP_DEFAULT.frames);
   const [mpDelta, setMpDelta] = useState(MP_DEFAULT.delta);
   const [mpPrepage, setMpPrepage] = useState(false);
+  const [shOs, setShOs] = useState<ShareOs>(
+    params.get("os") === "windows" ? "windows" : "linux",
+  );
   const [kaOs, setKaOs] = useState<AllocOs>(
     params.get("os") === "windows" ? "windows" : "linux",
   );
@@ -214,6 +226,10 @@ export default function MemoryLab() {
     () => (mode === "kalloc" ? runAllocators(kaOs) : []),
     [mode, kaOs],
   );
+  const shSteps = useMemo(
+    () => (mode === "share" ? runSharing(shOs) : []),
+    [mode, shOs],
+  );
   const layout = useMemo(() => processLayout(vmOs), [vmOs]);
   const trans = useMemo(
     () =>
@@ -255,11 +271,13 @@ export default function MemoryLab() {
           ? mpSteps.length
           : mode === "kalloc"
             ? kaSteps.length
-            : alloc.length);
+            : mode === "share"
+              ? shSteps.length
+              : alloc.length);
   const player = useStepPlayer(
     total,
     mode === "replace" ? 1200 : mode === "ws" ? 450 : 1400,
-    `${mode}|${algo}|${frames}|${refs.join(",")}|${vmOs}|${fit}|${partitioning}|${allocSet}|${rcOs}|${rcRefsText}|${JSON.stringify(mpCfg)}|${kaOs}`,
+    `${mode}|${algo}|${frames}|${refs.join(",")}|${vmOs}|${fit}|${partitioning}|${allocSet}|${rcOs}|${rcRefsText}|${JSON.stringify(mpCfg)}|${kaOs}|${shOs}`,
   );
   usePlaybackKeys(player);
   const startStep = Number(params.get("step"));
@@ -387,7 +405,25 @@ export default function MemoryLab() {
     mode === "replace" && rcOs !== "theory" && idx >= 0 ? osSteps[idx] : null;
   const mpStep = mode === "ws" && idx >= 0 ? mpSteps[idx] : null;
   const kaStep = mode === "kalloc" && idx >= 0 ? kaSteps[idx] : null;
+  const shStep = mode === "share" && idx >= 0 ? shSteps[idx] : null;
   const view = (() => {
+    if (mode === "share") {
+      if (!shStep)
+        return { title: k(`sh.title.${shOs}`), body: [k(`sh.about.${shOs}`)] };
+      const s = shStep;
+      const d: Record<string, string | number> = {
+        proc: s.proc !== null ? (s.procs[s.proc]?.name ?? "") : "",
+        page: s.page ?? "",
+        frame: s.frame ?? "",
+        call: s.data.call ?? "",
+      };
+      const wkey = `mem.sh.step.windows.${s.kind}`;
+      const wtxt = shOs === "windows" ? t(wkey as MessageKey, d) : wkey;
+      return {
+        title: k(`sh.kind.${s.kind}`),
+        body: [wtxt !== wkey ? wtxt : k(`sh.step.${s.kind}`, d)],
+      };
+    }
     if (mode === "kalloc") {
       if (!kaStep)
         return { title: k(`ka.title.${kaOs}`), body: [k(`ka.about.${kaOs}`)] };
@@ -694,7 +730,9 @@ export default function MemoryLab() {
                 ? k("mp.title")
                 : mode === "kalloc"
                   ? k(`ka.title.${kaOs}`)
-                  : k("vm.title")
+                  : mode === "share"
+                    ? k(`sh.title.${shOs}`)
+                    : k("vm.title")
         }
         topic={k("topic")}
         steps={total}
@@ -823,6 +861,29 @@ export default function MemoryLab() {
                     </div>
                   </>
                 )}
+              </>
+            ) : mode === "share" ? (
+              <>
+                <div
+                  className="flex border border-hair"
+                  role="radiogroup"
+                  aria-label={k("vm.os")}
+                >
+                  {(["linux", "windows"] as const).map((o) => (
+                    <button
+                      key={o}
+                      role="radio"
+                      aria-checked={shOs === o}
+                      onClick={() => setShOs(o)}
+                      className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${shOs === o ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                    >
+                      {o === "linux" ? "Linux" : "Windows"}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">
+                  {k(`sh.about.${shOs}`)}
+                </p>
               </>
             ) : mode === "kalloc" ? (
               <>
@@ -1086,6 +1147,30 @@ export default function MemoryLab() {
                 reset: vmLabels.resetView,
               }}
             />
+          ) : mode === "share" ? (
+            <ShareView
+              step={shStep}
+              machineLabels={{ ...vmLabels, swap: "", files: "data.bin" }}
+              labels={{
+                pageTable: k("sh.dia.pageTable"),
+                handler: k(`sh.dia.handler.${shOs}`),
+                imc: k("sh.dia.imc"),
+                ram: k("sh.dia.ram"),
+                ssd: k("sh.dia.ssd"),
+                refs: k("sh.dia.refs"),
+                hint: k("vm.dia.hint"),
+                zoomIn: vmLabels.zoomIn,
+                zoomOut: vmLabels.zoomOut,
+                resetView: vmLabels.resetView,
+              }}
+              k={k}
+              freeze={
+                params.get("freeze") !== null
+                  ? Number(params.get("freeze"))
+                  : undefined
+              }
+              initialView={params.get("view") === "3d" ? "3d" : "2d"}
+            />
           ) : mode === "kalloc" ? (
             <KernelAllocView
               os={kaOs}
@@ -1205,7 +1290,9 @@ export default function MemoryLab() {
                       ? "mp.real"
                       : mode === "kalloc"
                         ? `ka.real.${kaOs}`
-                        : `vm.${vmOs}.real`,
+                        : mode === "share"
+                          ? `sh.real.${shOs}`
+                          : `vm.${vmOs}.real`,
               )}
             </div>
             {mode === "translate" && <VmState step={ts} k={k} />}

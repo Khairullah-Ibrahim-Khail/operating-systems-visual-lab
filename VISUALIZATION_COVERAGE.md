@@ -6,11 +6,11 @@ Legend: ✅ completed · 🟡 in progress · ⬜ not started · — not applicab
 
 | Dimension | ✅ | 🟡 | ⬜ |
 |---|---|---|---|
-| content | 124 | 9 | 260 |
-| diagram | 133 | 0 | 260 |
-| animation | 125 | 0 | 260 |
-| simulation | 129 | 4 | 260 |
-| testing | 133 | 0 | 260 |
+| content | 126 | 9 | 258 |
+| diagram | 135 | 0 | 258 |
+| animation | 127 | 0 | 258 |
+| simulation | 131 | 4 | 258 |
+| testing | 135 | 0 | 258 |
 
 Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, `ipc`, `synchronization`, `deadlocks`, `memory`.
 
@@ -259,8 +259,8 @@ Implemented labs: `cpu-scheduling`, `realtime-scheduling`, `process-lifecycle`, 
 | Demand Paging | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Page Faults | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Page Fault Handling | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
-| Copy-on-Write | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
-| Memory-Mapped Files | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |  |
+| Copy-on-Write | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
+| Memory-Mapped Files | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Page Replacement | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | FIFO Replacement | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
 | Optimal Replacement | ✅ (in lab) | ✅ | ✅ | ✅ | ✅ | `memory` |
