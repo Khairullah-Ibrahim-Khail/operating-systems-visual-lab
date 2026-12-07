@@ -25,11 +25,8 @@ import { colorMap } from "@/visualizations/processes/processColors";
 import { GanttChart } from "@/visualizations/charts/GanttChart";
 import { ErrorBoundary } from "@/shared/components/ErrorBoundary";
 import { readStorage, writeStorage } from "@/shared/utilities/storage";
-import {
-  CpuMachine3D,
-  canUseWebGL,
-  type MachineLabels,
-} from "@/visualizations/three/CpuMachine3D";
+import { canUseWebGL } from "@/visualizations/three/CpuMachine3D";
+import { SchedMachine3D } from "@/visualizations/three/SchedMachine3D";
 import {
   CpuDiagram,
   type DiagramLabels,
@@ -294,6 +291,48 @@ export default function CpuSchedulingLab() {
   const term = (key: string, fallback: string) =>
     os === "textbook" ? fallback : t(`${os}.terms.${key}` as MessageKey);
   const [webglOk] = useState(canUseWebGL);
+  const algoNow = effective.config.algorithm;
+  const rqKey =
+    os === "textbook"
+      ? "textbook"
+      : os === "windows"
+        ? "windows"
+        : algoNow === "linux-fifo" || algoNow === "linux-rr"
+          ? "linuxRt"
+          : algoNow === "linux-deadline"
+            ? "linuxDl"
+            : "linuxFair";
+  const schedLabels = useMemo(
+    () => ({
+      die: t("explorer.sched.die"),
+      ram: t("explorer.sched.ram"),
+      core: t("explorer.sched.core"),
+      regs: t("explorer.sched.regs"),
+      l1: "L1",
+      l2: "L2",
+      l3: t("explorer.sched.l3"),
+      apic: t("explorer.sched.apic"),
+      imc: t("explorer.sched.imc"),
+      ssd: "NVMe SSD",
+      runQueue: t(`explorer.sched.runQueue.${rqKey}` as MessageKey),
+      waitQueue: t(`explorer.sched.waitQueue.${os}` as MessageKey),
+      task: t(`explorer.sched.task.${os}` as MessageKey),
+      state: Object.fromEntries(
+        (["running", "ready", "blocked", "exited", "new"] as const).map((s) => [
+          s,
+          t(`explorer.sched.state.${os}.${s}` as MessageKey),
+        ]),
+      ) as Record<"running" | "ready" | "blocked" | "exited" | "new", string>,
+      user: t("explorer.diagram.user"),
+      kernel: t("explorer.diagram.kernel"),
+      idle: t("explorer.diagram.idle"),
+      hint: t("explorer.machine.hint"),
+      zoomIn: t("explorer.machine.zoomIn"),
+      zoomOut: t("explorer.machine.zoomOut"),
+      resetView: t("explorer.machine.resetView"),
+    }),
+    [t, os, rqKey],
+  );
   // 2D / 3D view, remembered between visits. 3D needs WebGL.
   const [mode, setMode] = useState<"2d" | "3d">(() => {
     const v = params.get("view") ?? readStorage("osvl.view");
@@ -304,57 +343,6 @@ export default function CpuSchedulingLab() {
     setMode(next);
     writeStorage("osvl.view", next);
   };
-  const machineLabels = useMemo(
-    () =>
-      Object.fromEntries(
-        (
-          [
-            "disk",
-            "ram",
-            "cpu",
-            "timer",
-            "terminated",
-            "readyQueue",
-            "dispatcher",
-            "scheduler",
-            "handler",
-            "apic",
-            "kernelSpace",
-            "selects",
-            "waitQueue",
-            "head",
-            "user",
-            "kernel",
-            "idle",
-            "loading",
-            "zoomIn",
-            "zoomOut",
-            "resetView",
-            "hint",
-            "hintTop",
-          ] as const
-        ).map((k) => [k, t(`explorer.machine.${k}` as MessageKey)]),
-      ) as unknown as MachineLabels,
-    [t],
-  );
-  const machineLabelsOs = useMemo(
-    () => ({
-      ...machineLabels,
-      ...Object.fromEntries(
-        (
-          [
-            "readyQueue",
-            "scheduler",
-            "dispatcher",
-            "handler",
-            "waitQueue",
-          ] as const
-        ).map((k) => [k, term(k, machineLabels[k])]),
-      ),
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [machineLabels, os, t],
-  );
   const diagramLabels = useMemo(
     () =>
       ({
@@ -448,44 +436,6 @@ export default function CpuSchedulingLab() {
     if (step.state.cpu.pid && step.state.cpu.mode !== "idle")
       return t("explorer.machine.ctxLoaded", { pid: step.state.cpu.pid });
     return t("explorer.machine.ctxNone");
-  })();
-
-  // What each kernel module is doing at this step.
-  const notes = (() => {
-    const d = "data" in step ? step.data : {};
-    const pid = String(d.pid ?? "");
-    const k = (key: string, p: Record<string, string | number> = {}) =>
-      tos(`explorer.machine.${key}`, { pid, ...p });
-    switch (step.kind) {
-      case "select":
-        return {
-          scheduler: k("noteSelect", {
-            rule: t(`explorer.rule.${algo}` as MessageKey).toLowerCase(),
-          }),
-          dispatcher: k("noteReceive"),
-        };
-      case "dispatch":
-        return { dispatcher: k("noteDispatch") };
-      case "switch":
-        return { dispatcher: k("noteSwitch", { from: String(d.from) }) };
-      case "timer":
-        return {
-          handler:
-            d.action === "renew"
-              ? k("noteRenew")
-              : d.action === "demote"
-                ? k("noteDemote", { to: Number(d.to) })
-                : k("noteTimer"),
-        };
-      case "preempt":
-        return { scheduler: k("notePreempt", { by: String(d.by) }) };
-      case "resched":
-        return d.cause === "tick"
-          ? { handler: k("noteResched") }
-          : { scheduler: k("noteResched") };
-      default:
-        return {};
-    }
   })();
 
   // Panels that can be shown or hidden (remembered).
@@ -701,28 +651,25 @@ export default function CpuSchedulingLab() {
               </ErrorBoundary>
             ) : webglOk ? (
               <ErrorBoundary fallback={flat}>
-                <CpuMachine3D
-                  view="3d"
+                <SchedMachine3D
+                  os={os}
                   cores={effective.config.cpus ?? 1}
-                  context={context}
-                  notes={notes}
                   activeKind={KIND_OF_STEP[step.kind]}
                   pids={effective.processes.map((p) => p.id)}
-                  levels={step.state.readyQueues.length}
                   state={step.state}
-                  atDispatcher={
-                    step.kind === "select" ? String(step.data.pid) : null
+                  kind={step.kind}
+                  pid={
+                    "data" in step && step.data.pid !== undefined
+                      ? String(step.data.pid)
+                      : null
                   }
-                  loading={step.kind === "switch"}
-                  quantum={timerQ}
-                  highlight={view.highlight}
-                  selected={inspect}
-                  onPcb={setInspect}
-                  labels={machineLabelsOs}
-                  arrivals={Object.fromEntries(
-                    effective.processes.map((p) => [p.id, p.arrival]),
-                  )}
-                  animMs={Math.min(1300, (1400 / player.speed) * 0.85)}
+                  from={
+                    "data" in step && step.data.from !== undefined
+                      ? String(step.data.from)
+                      : null
+                  }
+                  labels={schedLabels}
+                  caption={context}
                   freeze={
                     params.get("freeze") !== null
                       ? Number(params.get("freeze"))

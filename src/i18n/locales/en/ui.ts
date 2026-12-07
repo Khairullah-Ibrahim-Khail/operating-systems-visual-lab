@@ -1902,7 +1902,24 @@ export const en = {
       summary: 'Windows schedules threads (KTHREAD) with 32 priority levels: 16–31 real-time, 1–15 variable (boosted), 0 for the zero-page thread.',
     },
   },
-  explorer: {
+    explorer: {
+    sched: {
+      die: 'CPU die, enlarged',
+      ram: 'Kernel memory in RAM, enlarged',
+      core: 'Core',
+      regs: 'Registers',
+      l3: 'L3 cache (shared)',
+      apic: 'Local APIC · timer',
+      imc: 'Memory controller',
+      task: { textbook: 'PCB', linux: 'task_struct', windows: 'KTHREAD' },
+      runQueue: { textbook: 'Ready queue', linuxFair: 'rq → cfs_rq (red-black tree)', linuxRt: 'rq → rt_rq (priority arrays)', linuxDl: 'rq → dl_rq (by deadline)', windows: 'KPRCB ready lists' },
+      waitQueue: { textbook: 'Device queue', linux: 'Wait queue (TASK_INTERRUPTIBLE)', windows: 'Waiting threads (wait blocks)' },
+      state: {
+        textbook: { running: 'running', ready: 'ready', blocked: 'waiting', exited: 'terminated', new: 'new' },
+        linux: { running: 'R · on CPU', ready: 'R · runnable', blocked: 'S · sleeping', exited: 'Z · zombie', new: 'not created' },
+        windows: { running: 'Running', ready: 'Ready', blocked: 'Waiting', exited: 'Terminated', new: 'not created' },
+      },
+    },
     cpuSwitch: 'Number of CPU cores',
     multicoreModel: 'Multi-core model: every processor has its own ready queue. A new process goes to the processor with the least work; an idle processor pulls work from a busier one (pull migration) and a periodic check pushes work to a less busy one (push migration). Simplified: all processors are equal, and moving a process costs only a normal context switch (no cache effects).',
     trace: {
