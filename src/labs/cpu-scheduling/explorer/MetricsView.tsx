@@ -12,6 +12,7 @@ export const METRICS = [
   "response",
   "utilization",
   "throughput",
+  "latency",
 ] as const;
 export type Metric = (typeof METRICS)[number];
 
@@ -195,9 +196,15 @@ export function MetricsView({
                           : "var(--hair)"
                   }
                   stroke={
-                    metric === "utilization" && g.kind === "idle"
-                      ? "#dc2626"
+                    (metric === "utilization" && g.kind === "idle") ||
+                    (metric === "latency" && g.kind === "switch")
+                      ? g.kind === "switch"
+                        ? "var(--play)"
+                        : "#dc2626"
                       : "none"
+                  }
+                  strokeWidth={
+                    metric === "latency" && g.kind === "switch" ? 2.5 : 1
                   }
                 />
               );
@@ -435,7 +442,44 @@ export function MetricsView({
           </text>
         </svg>
         <div className="w-56 shrink-0 text-[12px]">
-          {metric === "utilization" || metric === "throughput" ? (
+          {metric === "latency" ? (
+            <div className="space-y-1 border border-hair p-2">
+              <div className="font-bold text-ink">{k("name.latency")}</div>
+              {(() => {
+                const sw = result.gantt.filter(
+                  (g) => g.kind === "switch" && g.start < now,
+                );
+                const lost = sw.reduce(
+                  (n, g) => n + Math.min(g.end, now) - g.start,
+                  0,
+                );
+                const each = sw.length
+                  ? Math.round((sw[0].end - sw[0].start) * 100) / 100
+                  : 0;
+                return (
+                  <>
+                    <div className="font-mono text-ink">
+                      {k("latVal", {
+                        n: sw.length,
+                        each,
+                        lost: Math.round(lost * 100) / 100,
+                      })}
+                    </div>
+                    <div className="font-mono text-ink">
+                      {k("latShare", {
+                        p: spanNow
+                          ? Math.round((lost / spanNow) * 1000) / 10
+                          : 0,
+                      })}
+                    </div>
+                    {sw.length === 0 && (
+                      <div className="text-ink-soft">{k("latNone")}</div>
+                    )}
+                  </>
+                );
+              })()}
+            </div>
+          ) : metric === "utilization" || metric === "throughput" ? (
             <div className="space-y-1 border border-hair p-2">
               <div className="font-bold text-ink">{k(`name.${metric}`)}</div>
               <div className="font-mono text-ink">

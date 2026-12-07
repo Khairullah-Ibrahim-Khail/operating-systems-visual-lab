@@ -96,7 +96,8 @@ const CPU: Record<string, string> = {
   "m04-mlfq": "os=textbook&algo=mlfq&preset=mlfq",
   "m04-hrrn": "os=textbook&algo=hrrn&preset=stallings",
   "m04-dispatcher": "os=textbook&algo=rr&preset=rr-textbook",
-  "m04-dispatch-latency": "os=textbook&algo=rr&preset=switch-cost",
+  "m04-dispatch-latency":
+    "os=textbook&algo=rr&preset=switch-cost&metric=latency&step=99",
   "m04-starvation": "os=textbook&algo=priority-p&preset=starvation",
   "m04-aging": "os=textbook&algo=priority-p&preset=starvation&aging=2",
   "m04-multiprocessor-scheduling":
