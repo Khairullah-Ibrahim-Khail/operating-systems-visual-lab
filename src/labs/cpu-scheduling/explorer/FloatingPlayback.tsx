@@ -1,9 +1,9 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { GripVertical } from 'lucide-react';
-import { useI18n } from '@/i18n/I18nProvider';
-import { readStorage, writeStorage } from '@/shared/utilities/storage';
+import { useRef, useState, type ReactNode } from "react";
+import { GripVertical } from "lucide-react";
+import { useI18n } from "@/i18n/I18nProvider";
+import { readStorage, writeStorage } from "@/shared/utilities/storage";
 
-const KEY = 'osvl.playPos';
+const KEY = "osvl.playPos";
 const DEFAULT = { fx: 0.5, fy: 0.97 };
 
 /**
@@ -16,14 +16,23 @@ export function FloatingPlayback({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ fx: number; fy: number }>(() => {
     try {
-      const v = JSON.parse(readStorage(KEY) ?? 'null');
-      return v && Number.isFinite(v.fx) && Number.isFinite(v.fy) ? { fx: clamp01(v.fx), fy: clamp01(v.fy) } : DEFAULT;
+      const v = JSON.parse(readStorage(KEY) ?? "null");
+      return v && Number.isFinite(v.fx) && Number.isFinite(v.fy)
+        ? { fx: clamp01(v.fx), fy: clamp01(v.fy) }
+        : DEFAULT;
     } catch {
       return DEFAULT;
     }
   });
   // Position = fraction of the free space (parent size − panel size), measured when a drag starts.
-  const drag = useRef<{ x: number; y: number; left: number; top: number; w: number; h: number } | null>(null);
+  const drag = useRef<{
+    x: number;
+    y: number;
+    left: number;
+    top: number;
+    w: number;
+    h: number;
+  } | null>(null);
   const onDown = (e: React.PointerEvent) => {
     const el = ref.current;
     const parent = el?.parentElement;
@@ -32,12 +41,22 @@ export function FloatingPlayback({ children }: { children: ReactNode }) {
     e.currentTarget.setPointerCapture(e.pointerId);
     const w = Math.max(0, parent.clientWidth - el.offsetWidth);
     const h = Math.max(0, parent.clientHeight - el.offsetHeight);
-    drag.current = { x: e.clientX, y: e.clientY, left: pos.fx * w, top: pos.fy * h, w, h };
+    drag.current = {
+      x: e.clientX,
+      y: e.clientY,
+      left: pos.fx * w,
+      top: pos.fy * h,
+      w,
+      h,
+    };
   };
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d) return;
-    setPos({ fx: d.w ? clamp01((d.left + e.clientX - d.x) / d.w) : 0.5, fy: d.h ? clamp01((d.top + e.clientY - d.y) / d.h) : 1 });
+    setPos({
+      fx: d.w ? clamp01((d.left + e.clientX - d.x) / d.w) : 0.5,
+      fy: d.h ? clamp01((d.top + e.clientY - d.y) / d.h) : 1,
+    });
   };
   const onUp = () => {
     if (!drag.current) return;
@@ -53,7 +72,15 @@ export function FloatingPlayback({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div ref={ref} className="absolute z-20 flex items-stretch border border-hair bg-panel shadow-lg" style={{ left: `${pos.fx * 100}%`, top: `${pos.fy * 100}%`, transform: `translate(${-pos.fx * 100}%, ${-pos.fy * 100}%)` }}>
+    <div
+      ref={ref}
+      className="absolute z-20 flex items-stretch border border-hair bg-panel shadow-lg"
+      style={{
+        left: `${pos.fx * 100}%`,
+        top: `${pos.fy * 100}%`,
+        transform: `translate(${-pos.fx * 100}%, ${-pos.fy * 100}%)`,
+      }}
+    >
       <button
         type="button"
         onPointerDown={onDown}
@@ -62,8 +89,8 @@ export function FloatingPlayback({ children }: { children: ReactNode }) {
         onPointerCancel={onUp}
         onDoubleClick={reset}
         className="grid w-6 cursor-grab touch-none place-items-center border-e border-hair text-ink-soft hover:bg-xbg hover:text-ink active:cursor-grabbing"
-        aria-label={t('playback.move')}
-        title={t('playback.move')}
+        aria-label={t("playback.move")}
+        title={t("playback.move")}
       >
         <GripVertical size={15} aria-hidden />
       </button>

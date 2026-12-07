@@ -713,6 +713,9 @@ export default function CpuSchedulingLab() {
           >
             <OverviewPanel
               algo={algo}
+              state={step.state}
+              specs={effective.processes}
+              config={effective.config}
               fair={step.state.fair}
               picked={
                 step.kind === "select"
