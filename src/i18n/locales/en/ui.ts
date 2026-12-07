@@ -1603,7 +1603,17 @@ export const en = {
     priv: { none: '—', firmware: 'firmware (no OS yet)', kernel: 'kernel mode (ring 0)', user: 'user mode (ring 3)' },
     part: { flash: 'SPI flash', battery: 'CMOS battery', pch: 'Chipset (PCH)', cpu: 'CPU', ram: 'RAM', ssd: 'NVMe SSD', monitor: 'Monitor', disk: 'SSD', memory: 'RAM contents', psu: 'Power supply', button: 'Power button', tpm: 'TPM', gpu: 'Graphics card', kbd: 'Keyboard', nic: 'Network card', usb: 'USB stick', server: 'PXE server' },
     hwUsed: 'Hardware used',
-    views: { '3d': '3D machine', '2d': '2D diagram', disk: 'Disk layout', memory: 'Memory map' },
+    views: { '3d': '3D machine', '2d': '2D diagram', disk: 'Disk layout', memory: 'Memory map', config: 'Config files', timeline: 'Timeline' },
+    configView: {
+      about: 'The files and settings this boot path reads, in their real format (UUIDs, versions and sizes are examples). Outlined in blue: used in the current step.',
+      used: 'used now',
+      none: 'No configuration files for this path.',
+    },
+    timeline: {
+      about: 'How long each step takes on a typical desktop PC with an NVMe SSD, as systemd-analyze reports it on Linux. The current step is outlined.',
+      finished: 'Startup finished in',
+      note: 'Typical values only: memory training, a slow firmware, a menu timeout or a network can each add seconds. Measure a real machine with systemd-analyze and systemd-analyze blame (Linux) or the Windows Performance Recorder boot trace.',
+    },
     memView: {
       phys: 'Physical addresses',
       virt: 'Virtual addresses',

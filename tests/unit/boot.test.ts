@@ -6,6 +6,9 @@ import {
   withFailure,
 } from "@/simulations/boot/engine";
 import { en as ui } from "@/i18n/locales/en/ui";
+import { DURATION, configsOf } from "@/simulations/boot/configs";
+import { layoutOf } from "@/simulations/boot/layout";
+import { memMap } from "@/simulations/boot/memmap";
 
 const sc = (id: string) => BOOT_SCENARIOS.find((s) => s.id === id)!;
 
@@ -187,5 +190,50 @@ describe("boot process", () => {
     for (const s of BOOT_SCENARIOS)
       for (const st of s.steps)
         expect(steps[st.key]?.body, `${s.id}/${st.key}`).toBeTruthy();
+  });
+
+  it("every step has a typical duration, and config files point at steps that exist", () => {
+    for (const s of BOOT_SCENARIOS) {
+      for (const st of s.steps)
+        expect(DURATION[st.key], `${s.id}/${st.key}`).toBeGreaterThan(0);
+      const keys = new Set(s.steps.map((x) => x.key));
+      for (const f of configsOf(s))
+        expect(
+          f.usedAt.length === 0 || f.usedAt.some((u) => keys.has(u)),
+          `${s.id}/${f.id}`,
+        ).toBe(true);
+    }
+  });
+
+  it("disk layouts are consistent: GPT keeps 34 sectors at each end, MBR keeps the 1 MiB gap", () => {
+    for (const s of BOOT_SCENARIOS) {
+      const lay = layoutOf(s);
+      if (!lay) continue;
+      const parts = lay.blocks.filter((b) => b.kind === "part");
+      expect(parts[0].first).toBe(2048);
+      for (let i = 1; i < parts.length; i++)
+        expect(parts[i].first).toBe(parts[i - 1].last + 1);
+      if (lay.scheme === "GPT") {
+        expect(parts.at(-1)!.last).toBe(lay.sectors - 34);
+        expect(lay.blocks.at(-1)!.first).toBe(lay.sectors - 1);
+      } else expect(parts.at(-1)!.last).toBe(lay.sectors - 1);
+    }
+  });
+
+  it("the memory map puts the reset vector in the flash and the MBR at 0x7C00", () => {
+    const bios = sc("bios-mbr");
+    const rows = memMap(
+      bios,
+      bios.steps.find((x) => x.key === "mbr")!,
+    );
+    expect(rows.find((r) => r.id === "flash")!.end).toBe(0xffffffff);
+    expect(rows.find((r) => r.id === "mbr")!.start).toBe(0x7c00);
+    const lin = sc("uefi-linux");
+    expect(
+      memMap(
+        lin,
+        lin.steps.find((x) => x.key === "loadLinux")!,
+      ).find((r) => r.id === "kernel")!.start,
+    ).toBe(16 * 1024 * 1024);
   });
 });

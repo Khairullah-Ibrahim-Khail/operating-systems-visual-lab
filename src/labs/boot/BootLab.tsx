@@ -22,6 +22,7 @@ import { FloatingPlayback } from "../cpu-scheduling/explorer/FloatingPlayback";
 import { BootScene } from "@/visualizations/three/BootScene";
 import { DiskView } from "./DiskView";
 import { MemView } from "./MemView";
+import { ConfigView, TimelineView } from "./ConfigTimeline";
 import { MotionBudget, budgetFor } from "@/visualizations/three/motionBudget";
 import { canUseWebGL } from "@/visualizations/three/CpuMachine3D";
 
@@ -48,7 +49,7 @@ export default function BootLab() {
   );
   const sc = BOOT_SCENARIOS.find((s) => s.id === id)!;
   const webgl = useMemo(() => canUseWebGL(), []);
-  const VIEWS = ["3d", "2d", "disk", "memory"] as const;
+  const VIEWS = ["3d", "2d", "disk", "memory", "config", "timeline"] as const;
   type View = (typeof VIEWS)[number];
   const [view, setView] = useState<View>(() =>
     VIEWS.includes(params.get("view") as View)
@@ -288,7 +289,16 @@ export default function BootLab() {
           </div>
           <div className="min-h-0 flex-1">
             <MotionBudget.Provider value={budgetFor(2200, player.speed)}>
-              {view === "memory" ? (
+              {view === "config" ? (
+                <ConfigView sc={sc} step={step} k={k} />
+              ) : view === "timeline" ? (
+                <TimelineView
+                  steps={steps}
+                  index={player.index}
+                  title={(x) => title(x)}
+                  k={k}
+                />
+              ) : view === "memory" ? (
                 <MemView
                   sc={sc}
                   step={step}
