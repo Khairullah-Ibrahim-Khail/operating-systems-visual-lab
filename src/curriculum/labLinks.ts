@@ -264,7 +264,7 @@ const THREADS: Record<string, string> = {
 const BOOT: Record<string, string> = {
   "m01-booting": "scenario=uefi-linux",
   "m01-bios-uefi": "scenario=bios-mbr",
-  "m01-bootloaders": "scenario=uefi-linux&step=7",
+  "m01-bootloaders": "scenario=uefi-linux&step=8&view=config",
   "m01-kernel-init": "scenario=uefi-linux&step=10",
 };
 
