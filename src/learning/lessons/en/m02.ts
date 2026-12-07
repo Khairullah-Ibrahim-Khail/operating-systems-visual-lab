@@ -618,4 +618,467 @@ export const m02 = collect(<Lesson[]>[
       "Machine instructions are the simple commands the CPU runs: move, calculate, compare and jump."
     ]
   },
+  {
+    "topicId": "m02-pipelining",
+    "intro": "Pipelining means the CPU works on several instructions at the same time, each in a different stage. While one instruction is being executed, the next one is being decoded and the one after that is being fetched.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a laundry with a washer, a dryer and a folding table. If you wait until one load is washed, dried and folded before you start the next, each load takes the full time. If you put load 2 in the washer as soon as load 1 moves to the dryer, all three machines work at once, and you finish much sooner.",
+          "A pipelined CPU does the same with instructions: every stage is busy every cycle."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "The classic pipeline has five stages: IF (fetch the instruction), ID (decode it and read registers), EX (use the ALU or resolve a branch), MEM (read or write data memory) and WB (write the result to a register). Each stage takes one clock cycle, and between the stages there are latches (pipeline registers) that pass the instruction along.",
+          "Each instruction still needs five cycles, but a new one can finish every cycle. So n instructions take about n + 4 cycles instead of 5n. The cycles per instruction (CPI) get close to 1."
+        ]
+      },
+      {
+        "kind": "formula",
+        "formulas": [
+          {
+            "expr": "Cycles ≈ number of instructions + (stages − 1)",
+            "meaning": "Example: 3 instructions in a 5-stage pipeline: 3 + 4 = 7 cycles."
+          }
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "Three independent instructions, A, B and C, go through the pipeline.",
+          "**Cycle 1:** A is in IF. **Cycle 2:** A in ID, B in IF. **Cycle 3:** A in EX, B in ID, C in IF.",
+          "**Cycles 4 to 7:** they move on one stage per cycle. A finishes in cycle 5, B in cycle 6 and C in cycle 7.",
+          "Three instructions took 3 + 4 = 7 cycles. Without a pipeline they would take 3 × 5 = 15 cycles."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "Modern x86 cores have pipelines of about 14 to 20 stages, and ARM cores have similar ones. The operating system does not control the pipeline. But a context switch or an interrupt empties it, and that is part of why switches cost time."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Data hazards and forwarding** scenario. Press **Play** and watch the instruction cards move one stage per cycle; the chart below fills in IF, ID, EX, MEM, WB for every instruction."
+        ]
+      }
+    ],
+    "summary": [
+      "Pipelining overlaps the stages of several instructions, so one instruction can finish every cycle."
+    ]
+  },
+  {
+    "topicId": "m02-data-hazards",
+    "intro": "A data hazard happens when an instruction needs a result that an earlier instruction has not finished yet. Without help, the pipeline must wait (stall). Forwarding is the help: the result is passed straight from a pipeline latch to the ALU, before it is written back.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a kitchen line. One cook chops onions, the next one fries them. If the frying cook waits until the chopped onions are put away in a box on the shelf, time is lost. It is faster to hand the chopped onions directly across the counter.",
+          "Forwarding is handing the result across the counter instead of putting it away first."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "An instruction reads its registers in ID. If an earlier instruction that writes one of those registers is still in EX or MEM, the value is not in the register file yet. Without forwarding, the reading instruction waits in ID, and bubbles enter the pipeline. With forwarding, the value is taken from the EX/MEM or MEM/WB latch and fed into the ALU just in time.",
+          "One case forwarding cannot fully fix: a LOAD followed right away by an instruction that uses the loaded value. The value only exists at the end of the LOAD’s MEM stage, so the next instruction must wait one cycle (the load-use hazard)."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "The lab program is LOAD R1, [0] followed by ADD R2, R1, R3, with forwarding on.",
+          "**Cycle 3:** LOAD is in EX, ADD in ID. ADD needs R1, which the LOAD has not read from memory yet.",
+          "**Cycle 4:** LOAD moves to MEM; its value appears only at the end of this cycle. ADD must wait in ID, and a bubble enters EX.",
+          "**Cycle 5:** ADD enters EX, and R1 = 7 is forwarded from the MEM/WB latch. One stall in total. In the other lab program, with four readers of R1, forwarding removes all 4 stalls (13 cycles become 9)."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "Every modern CPU forwards results between its execution units. Compilers help too: they reorder instructions so that a load is not followed directly by its use. The operating system is not involved: this is all inside the core."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Load-use hazard** scenario. Press **Play** and watch the bubble in EX in cycle 4, then the green forwarding path. Turn **Forwarding** off and on in the data-hazard scenario to compare the cycle counts."
+        ]
+      }
+    ],
+    "summary": [
+      "A data hazard is waiting for a result that is not ready. Forwarding removes most stalls; a load followed by its use still costs one cycle."
+    ]
+  },
+  {
+    "topicId": "m02-control-hazards",
+    "intro": "A control hazard happens at a branch. The pipeline must fetch the next instruction before it knows whether the branch jumps. It guesses (branch prediction). If the guess is wrong, the instructions fetched after the branch are thrown away (flushed), and cycles are lost.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of driving to a junction where you are not sure of the way. You do not stop the car; you guess and keep driving. If the guess was right, no time is lost. If it was wrong, you must turn back, and the time spent on the wrong road is lost.",
+          "A good guesser is wrong much less often."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "In the lab’s pipeline the branch is resolved in EX, two stages after fetch. So two instructions are already in IF and ID when the outcome is known. A wrong guess flushes both and costs two cycles.",
+          "The simplest prediction is “never taken”. A 2-bit predictor keeps a small counter for each branch: it goes up when the branch is taken and down when it is not, and predicts “taken” when the counter is 2 or 3. So a loop branch, which is taken many times in a row, is predicted correctly after it is first seen."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "A loop runs 5 times. Its branch jumps back 4 times and falls through once.",
+          "**Predict not taken:** every jump back is a wrong guess, so there are 4 flushes, 8 lost cycles.",
+          "**2-bit predictor:** the first jump back is a miss (the counter starts at 1). After that the counter says “taken”, and the next three jumps are right. The final fall-through is a miss. That is 2 flushes, 4 cycles fewer."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "Real CPUs have predictors that are right far more than 95% of the time, because a wrong guess in a 15-to-20-stage pipeline wastes many cycles. The operating system is not involved. But it matters for security: the Spectre attacks (2018) used branch prediction, and **Linux** and **Windows** added protections in the kernel."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Control hazards and branch prediction** scenario. Watch the ✕ marks in the chart when a branch is mispredicted, then switch to the **2-bit predictor** and compare the number of flushes."
+        ]
+      }
+    ],
+    "summary": [
+      "At a branch the pipeline must guess. A wrong guess flushes instructions; a good predictor makes few wrong guesses."
+    ]
+  },
+  {
+    "topicId": "m02-structural-hazards",
+    "intro": "A structural hazard happens when two pipeline stages need the same piece of hardware in the same cycle. One of them must wait.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a small office with one photocopier. If two people need it at the same moment, one waits. Buying a second photocopier removes the waiting.",
+          "In a CPU, the “photocopier” can be a memory port, an ALU or a register-file port."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "The classic example is memory. IF reads an instruction from memory every cycle. MEM reads or writes data for LOAD and STORE. If there is only one memory port, IF cannot fetch in a cycle when a LOAD or STORE is in MEM, so the fetch is delayed by a cycle.",
+          "Real CPUs avoid this by having separate L1 instruction and data caches, so fetches and data accesses use different hardware."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "The lab program has two LOADs and a STORE.",
+          "**One shared memory port:** each time a LOAD or STORE reaches MEM, IF cannot fetch that cycle. The program gets extra stalls, and the total cycles grow by the same number.",
+          "**Separate instruction and data caches:** no conflict, no stalls. The results in the registers are exactly the same in both cases; only the time is different."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "All modern x86 and ARM cores have separate L1 instruction and data caches for this reason, plus several ALUs and register-file ports. The operating system does not see structural hazards."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Structural hazard** scenario with **One shared memory port** switched on. Watch the cycles in which fetch must wait, then switch it off and compare the cycle count."
+        ]
+      }
+    ],
+    "summary": [
+      "A structural hazard is two stages needing the same hardware at once. More hardware, such as separate instruction and data caches, removes it."
+    ]
+  },
+  {
+    "topicId": "m02-superscalar-ooo",
+    "intro": "A superscalar CPU can start more than one instruction per cycle. An out-of-order CPU can also start instructions in a different order than the program, as long as their inputs are ready. The results are still made visible (committed) in program order.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a restaurant with several cooks. Orders arrive in a list. If dish 1 has to wait for bread to finish baking, a smart kitchen does not stop; the other cooks prepare dishes 2 and 3 meanwhile. But the dishes are still served to each table in the order they were ordered.",
+          "Several cooks is superscalar; not waiting for dish 1 is out-of-order; serving in order is in-order commit."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "A superscalar core has several execution units and can issue, for example, two instructions per cycle if they do not depend on each other. An in-order core still stops at the first instruction whose inputs are not ready.",
+          "An out-of-order core looks at a window of upcoming instructions and starts any whose inputs are ready. The reorder buffer (ROB) keeps every instruction in program order, and a result is committed only when all older instructions have been committed. So the program cannot tell that the work was done in a different order."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "A LOAD misses in the cache and takes 6 cycles. Only the ADD right after it needs the loaded value; the next four instructions do not.",
+          "**In-order (two-wide):** the ADD must wait for the load, and nothing behind it may start, so the core sits idle during the miss.",
+          "**Out-of-order:** while the load is waiting, the four independent instructions run. When the load finishes, only the ADD is left. The program finishes in fewer cycles, and the reorder buffer still commits everything in the original order."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "Modern x86 and ARM cores issue 4 to 8 micro-ops per cycle and keep hundreds of instructions in their reorder buffers. This is invisible to **Linux** and **Windows**: the operating system only sees instructions finish in program order."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Out-of-order execution** scenario. Switch between **In-order** and **Out-of-order** and watch the execution units: in out-of-order mode they keep working during the load miss."
+        ]
+      }
+    ],
+    "summary": [
+      "Superscalar cores start several instructions per cycle; out-of-order cores start ready instructions early, but commit in program order."
+    ]
+  },
+  {
+    "topicId": "m02-speculative-execution",
+    "intro": "Speculative execution means the CPU runs instructions after a branch before it knows if the branch goes that way. If the guess was right, the work is already done. If it was wrong, the results are thrown away (squashed) and never become visible.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a waiter who starts preparing your usual coffee as soon as you walk in, before you order. If you order your usual, it is ready at once. If you order something else, the waiter pours the coffee away. No harm is done, only some work was wasted.",
+          "The important rule is that the wrong coffee is never served."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "The branch predictor guesses the outcome. The core fetches and executes instructions along the guessed path, keeping their results in the reorder buffer, not in the real registers. When the branch is resolved, the core either commits those results (right guess) or squashes them (wrong guess) and fetches the correct path."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "A branch depends on a slow LOAD. The predictor guesses “taken”, so the core starts two instructions of the loop body.",
+          "**Cycles 1 and 2:** the two loop-body ADDs run speculatively and finish, but they wait in the reorder buffer.",
+          "**Cycle 5:** the load has finished, so the branch can run.",
+          "**Cycle 6:** the branch resolves as not taken. The two ADDs are squashed; their results never reach the registers. Only the STORE after the branch commits."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "All high-performance CPUs speculate. In 2018 the Spectre and Meltdown attacks showed that squashed work can still leave traces in the caches. **Linux** and **Windows** responded with kernel page-table isolation (KPTI on Linux, KVA Shadow on Windows) and other mitigations, which add some cost to system calls."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Speculative execution** scenario. Watch the loop-body instructions run early, then turn red and get crossed out when the branch resolves."
+        ]
+      }
+    ],
+    "summary": [
+      "Speculative execution runs past a predicted branch; wrong-path results are squashed and never committed."
+    ]
+  },
+  {
+    "topicId": "m02-smt",
+    "intro": "Simultaneous multithreading (SMT), called Hyper-Threading by Intel, lets one core run two hardware threads at the same time. The two threads share the core’s execution units, so when one thread is waiting, the other can use them.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a single cook with two orders. While order A is in the oven, the cook does not stand still but works on order B. The cook is not faster, but there is less idle time.",
+          "With SMT, one core is that cook, and the two hardware threads are the two orders."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "Each hardware thread has its own registers and program counter, but they share the caches and execution units. Every cycle the core fills its issue slots with ready instructions from both threads. When one thread stalls on a cache miss, the other thread’s instructions fill the gap.",
+          "SMT does not double performance; a typical gain is 15 to 30%, because the threads compete for the same units."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "Thread 0 starts with a LOAD that misses in the cache, and its next two instructions need the loaded value. Thread 1 has four short instructions.",
+          "**With SMT:** while thread 0 waits for its load, thread 1’s instructions use the free issue slots. When the load returns, thread 0 continues.",
+          "**Without SMT (one thread after the other):** the core waits through thread 0’s miss before it can do thread 1’s work. The same work takes more cycles."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "The operating system sees each hardware thread as a separate logical CPU. A 4-core CPU with SMT shows 8 CPUs in **Linux** (nproc) and 8 “logical processors” in **Windows** Task Manager. Both schedulers know which logical CPUs share a core and prefer to spread busy threads across different cores first."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Simultaneous multithreading** scenario. Compare **SMT** with **One thread after the other** and watch thread 1 fill the execution units during thread 0’s cache miss."
+        ]
+      }
+    ],
+    "summary": [
+      "SMT lets two hardware threads share one core, so one can work while the other waits."
+    ]
+  },
+  {
+    "topicId": "m02-simd",
+    "intro": "SIMD (Single Instruction, Multiple Data) means one instruction works on several numbers at once. A vector register holds, for example, 8 numbers, and one vector ADD adds all 8 pairs in a single instruction.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of stamping envelopes. You can stamp them one at a time, or use a stamp with 8 heads that stamps 8 envelopes with one press. The press takes about the same time, but does 8 times the work.",
+          "SIMD is the 8-headed stamp."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "The CPU has wide vector registers, such as 128-bit (SSE), 256-bit (AVX) or 512-bit (AVX-512) registers on x86, and 128-bit NEON registers on ARM. A 256-bit register holds 8 numbers of 32 bits. A vector instruction applies the same operation to every lane.",
+          "SIMD works best on regular data, such as arrays, pixels, sound samples and the maths used in machine learning."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "Add two arrays a and b of 8 numbers each into c.",
+          "**Scalar:** 8 separate ADD instructions, c[0] = a[0] + b[0], then c[1], and so on. 8 instructions to fetch, decode and execute.",
+          "**SIMD:** one VADD instruction adds all 8 lanes at once. 1 instruction instead of 8."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "The operating system must save and restore the large vector registers on every context switch, which makes switches more expensive. **Linux** and **Windows** use the XSAVE instruction for this, and save the vector state only when a thread has actually used it."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **SIMD** scenario. Compare **8 scalar ADDs** with **1 vector ADD**: the instruction count and the cycles both drop."
+        ]
+      }
+    ],
+    "summary": [
+      "SIMD applies one instruction to many numbers at once, using wide vector registers."
+    ]
+  },
+  {
+    "topicId": "m02-risc-cisc",
+    "intro": "RISC (Reduced Instruction Set Computer) CPUs have simple instructions of a fixed size; memory is used only through LOAD and STORE. CISC (Complex Instruction Set Computer) CPUs, such as x86, also have complex instructions that can read memory, calculate and write memory in one instruction.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of two cookbooks. One has short, simple steps: “take flour”, “add water”, “stir”. The other has big combined steps: “make the dough”. The second book is shorter to read, but each step is harder to follow.",
+          "Modern CPUs combine both ideas: they accept complex instructions but split them into simple steps inside."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "On a RISC CPU (ARM, RISC-V), to add a register to a value in memory you write three instructions: load the value, add, store it back. On a CISC CPU (x86) one instruction, ADD [x], R1, does all three.",
+          "Inside a modern x86 core, the decoder splits that one instruction into three simple micro-ops, load, add and store, and the rest of the core schedules them like RISC instructions. So today the difference is mostly in the instruction format and the decoder."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "The instruction ADD [x], R1 means “memory word x = memory word x + R1”.",
+          "**Micro-op 1:** load t ← [x] (2 cycles, from the cache).",
+          "**Micro-op 2:** add t ← t + R1 (waits for micro-op 1).",
+          "**Micro-op 3:** store [x] ← t (waits for micro-op 2).",
+          "A RISC program writes exactly these three steps as three instructions."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "x86-64 (CISC) runs most desktop and server **Linux** and **Windows** systems; ARM64 (RISC) runs phones, Apple’s newer Macs, many servers and Windows on ARM laptops. Both operating systems are compiled separately for each instruction set."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **CISC instruction and micro-ops** scenario. Watch the one CISC instruction run as three micro-ops, each waiting for the one before."
+        ]
+      }
+    ],
+    "summary": [
+      "RISC uses simple instructions; CISC adds complex ones, which modern x86 CPUs split into simple micro-ops."
+    ]
+  },
 ]);
