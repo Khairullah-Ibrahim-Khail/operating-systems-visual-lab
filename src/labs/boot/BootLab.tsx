@@ -113,17 +113,36 @@ export default function BootLab() {
       return p;
     });
   };
-  const gridStyle = {
-    gridTemplateAreas: `"${[panels.left && "left", "center", panels.right && "right"].filter(Boolean).join(" ")}"`,
-    gridTemplateColumns: [
-      panels.left && "15rem",
-      "minmax(0,1fr)",
-      panels.right && "24rem",
-    ]
-      .filter(Boolean)
-      .join(" "),
-    gridTemplateRows: "minmax(0,1fr)",
-  };
+  // Phones and narrow windows: one column, the machine first, then the explanation, then the paths.
+  const [narrow, setNarrow] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      !!window.matchMedia?.("(max-width: 900px)").matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia?.("(max-width: 900px)");
+    if (!mq) return;
+    const on = () => setNarrow(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  const gridStyle = narrow
+    ? {
+        gridTemplateAreas: `"center"${panels.right ? ' "right"' : ""}${panels.left ? ' "left"' : ""}`,
+        gridTemplateColumns: "minmax(0,1fr)",
+        gridTemplateRows: `34rem${panels.right ? " auto" : ""}${panels.left ? " auto" : ""}`,
+      }
+    : {
+        gridTemplateAreas: `"${[panels.left && "left", "center", panels.right && "right"].filter(Boolean).join(" ")}"`,
+        gridTemplateColumns: [
+          panels.left && "15rem",
+          "minmax(0,1fr)",
+          panels.right && "24rem",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        gridTemplateRows: "minmax(0,1fr)",
+      };
   // A virtual machine renames its parts (vCPU, guest RAM, virtio disk …).
   const pn = (part: string) =>
     sc.relabel?.includes(part as Loc)
@@ -182,7 +201,7 @@ export default function BootLab() {
   };
   return (
     <div
-      className="flex h-dvh flex-col gap-3 bg-xbg p-3"
+      className={`flex flex-col gap-3 bg-xbg ${narrow ? "min-h-dvh p-2" : "h-dvh p-3"}`}
       style={{ fontFamily: "var(--font-tech)" }}
     >
       <ExplorerHeader
@@ -193,7 +212,10 @@ export default function BootLab() {
         panels={panels}
         onTogglePanel={(p) => setPanels((x) => ({ ...x, [p]: !x[p] }))}
       />
-      <div className="grid min-h-0 flex-1 gap-3" style={gridStyle}>
+      <div
+        className={`grid gap-3 ${narrow ? "" : "min-h-0 flex-1"}`}
+        style={gridStyle}
+      >
         {panels.left && (
           <section
             className="flex min-h-0 flex-col overflow-y-auto border border-hair bg-panel p-4"
@@ -276,7 +298,7 @@ export default function BootLab() {
           className="relative flex min-h-0 flex-col border border-hair bg-panel p-3"
           style={{ gridArea: "center" }}
         >
-          <div className="mb-2 flex shrink-0">
+          <div className="mb-2 flex shrink-0 flex-wrap">
             {VIEWS.map((v) => (
               <button
                 key={v}
