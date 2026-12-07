@@ -21,6 +21,7 @@ import { PlaybackBar } from "../cpu-scheduling/explorer/PlaybackBar";
 import { FloatingPlayback } from "../cpu-scheduling/explorer/FloatingPlayback";
 import { BootScene } from "@/visualizations/three/BootScene";
 import { DiskView } from "./DiskView";
+import { MemView } from "./MemView";
 import { MotionBudget, budgetFor } from "@/visualizations/three/motionBudget";
 import { canUseWebGL } from "@/visualizations/three/CpuMachine3D";
 
@@ -47,7 +48,7 @@ export default function BootLab() {
   );
   const sc = BOOT_SCENARIOS.find((s) => s.id === id)!;
   const webgl = useMemo(() => canUseWebGL(), []);
-  const VIEWS = ["3d", "2d", "disk"] as const;
+  const VIEWS = ["3d", "2d", "disk", "memory"] as const;
   type View = (typeof VIEWS)[number];
   const [view, setView] = useState<View>(() =>
     VIEWS.includes(params.get("view") as View)
@@ -287,7 +288,14 @@ export default function BootLab() {
           </div>
           <div className="min-h-0 flex-1">
             <MotionBudget.Provider value={budgetFor(2200, player.speed)}>
-              {view === "disk" ? (
+              {view === "memory" ? (
+                <MemView
+                  sc={sc}
+                  step={step}
+                  prev={steps[player.index - 1] ?? null}
+                  k={k}
+                />
+              ) : view === "disk" ? (
                 <DiskView
                   key={`${sc.id}|${failure?.id ?? ""}|${player.index}`}
                   sc={sc}
