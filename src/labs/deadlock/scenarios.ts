@@ -18,6 +18,13 @@ export const DL_SCENARIOS: DlScenario[] = [
   { id: 'deadlock', kind: 'rag', setup: TWO, script: DEADLOCK },
   { id: 'recovery', kind: 'rag', setup: TWO, script: [...DEADLOCK, { op: 'abort', p: 'P2' }, { op: 'finish', p: 'P1' }] },
   {
+    id: 'preemption',
+    kind: 'rag',
+    setup: TWO,
+    // Recovery by preemption: R2 is taken from P2, so P1 can finish; then P2 gets both and finishes.
+    script: [...DEADLOCK, { op: 'preempt', p: 'P2', r: 'R2' }, { op: 'finish', p: 'P1' }, { op: 'finish', p: 'P2' }],
+  },
+  {
     id: 'cycle-no-deadlock',
     kind: 'rag',
     setup: { processes: ['P1', 'P2', 'P3', 'P4'], resources: [{ id: 'R1', instances: 2 }, { id: 'R2', instances: 2 }] },

@@ -9,7 +9,13 @@ export interface RagSetup {
   resources: Array<{ id: string; instances: number }>;
 }
 
-export type RagOp = { op: 'request'; p: string; r: string } | { op: 'release'; p: string; r: string } | { op: 'abort'; p: string } | { op: 'finish'; p: string };
+export type RagOp =
+  | { op: 'request'; p: string; r: string }
+  | { op: 'release'; p: string; r: string }
+  /** Resource preemption: the OS takes one instance of r from p, rolls p back and makes it request r again. */
+  | { op: 'preempt'; p: string; r: string }
+  | { op: 'abort'; p: string }
+  | { op: 'finish'; p: string };
 
 export interface RagState {
   processes: string[];
@@ -21,7 +27,7 @@ export interface RagState {
   finished: string[];
 }
 
-export type RagKind = 'grant' | 'wait' | 'release' | 'abort' | 'finish';
+export type RagKind = 'grant' | 'wait' | 'release' | 'preempt' | 'abort' | 'finish';
 
 export interface RagStep {
   kind: RagKind;
@@ -110,6 +116,13 @@ export function runRag(setup: RagSetup, script: RagOp[]): RagStep[] {
       if (!s.held[o.r][o.p]) delete s.held[o.r][o.p];
       const granted = grantWaiting();
       push('release', o.p, { r: o.r, granted });
+    } else if (o.op === 'preempt') {
+      s.held[o.r][o.p] = Math.max(0, (s.held[o.r][o.p] ?? 0) - 1);
+      if (!s.held[o.r][o.p]) delete s.held[o.r][o.p];
+      const granted = grantWaiting();
+      // The victim is rolled back to before it got r, so it must ask for r again (at the end of the queue).
+      s.waiting.push({ p: o.p, r: o.r });
+      push('preempt', o.p, { r: o.r, granted });
     } else {
       dropAll(o.p);
       s.finished.push(o.p);
