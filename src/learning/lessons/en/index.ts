@@ -1,8 +1,9 @@
 import type { LessonCollection } from '../lesson.types';
 import { m02 } from './m02';
 import { m04 } from './m04';
+import { m05 } from './m05';
 import { m08 } from './m08';
 import { m09 } from './m09';
 
 /** All English lessons, keyed by topic id. Modules are added as they are written. */
-export const lessons: LessonCollection = { ...m02, ...m04, ...m08, ...m09 };
+export const lessons: LessonCollection = { ...m02, ...m04, ...m05, ...m08, ...m09 };

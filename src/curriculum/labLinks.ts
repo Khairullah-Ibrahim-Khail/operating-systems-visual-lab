@@ -150,6 +150,7 @@ const IPC: Record<string, string> = {
 };
 
 const SYNC: Record<string, string> = {
+  "m05-thread-synchronization": "scenario=race",
   "m06-race-conditions": "scenario=race",
   "m06-critical-section": "scenario=race",
   "m06-mutual-exclusion": "scenario=mutex",
@@ -249,6 +250,7 @@ const THREADS: Record<string, string> = {
   "m05-parallelism-vs-concurrency": "scenario=concurrency",
   "m05-multicore-programming": "scenario=parallelism",
   "m05-thread-local-storage": "scenario=parallelism",
+  "m05-thread-libraries": "scenario=join",
 };
 
 const LINKS: Record<string, Record<string, string>> = {
