@@ -12,6 +12,7 @@ import { FloatingPlayback } from '../cpu-scheduling/explorer/FloatingPlayback';
 import { DeadlockScene, instanceTimeline } from './DeadlockScene';
 import { DeadlockMachine3D } from '@/visualizations/three/DeadlockMachine3D';
 import { DeadlockDiagram, type DeadlockDiagramLabels } from '@/visualizations/three/DeadlockDiagram';
+import { BankerScene } from '@/visualizations/three/BankerScene';
 import { MotionBudget } from '@/visualizations/three/motionBudget';
 import { canUseWebGL } from '@/visualizations/three/CpuMachine3D';
 import { budgetFor } from '@/visualizations/three/motionBudget';
@@ -188,14 +189,41 @@ export default function DeadlockLab() {
         )}
 
         <section className="relative flex min-h-0 flex-col border border-hair bg-panel p-3" style={{ gridArea: 'center' }}>
-          {sc.kind === 'banker' && <div className="mb-1 text-[11px] text-ink-soft">{k('legend.banker')}</div>}
-          {sc.kind === 'rag' && (
+          {(
             <div className="mb-2 flex">
               {(['3d', '2d', 'graph'] as const).map((v) => (
                 <button key={v} onClick={() => setTab(v)} className={`border px-3 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${tab === v ? 'border-play bg-play text-white' : 'border-hair text-ink-soft hover:text-ink'}`}>
-                  {k(v === '3d' ? 'scene.view3d' : v === '2d' ? 'scene.view2d' : 'scene.viewGraph')}
+                  {k(v === '3d' ? 'scene.view3d' : v === '2d' ? 'scene.view2d' : sc.kind === 'banker' ? 'scene.viewTables' : 'scene.viewGraph')}
                 </button>
               ))}
+            </div>
+          )}
+          {sc.kind === 'banker' && tab === 'graph' && <div className="mb-1 text-[11px] text-ink-soft">{k('legend.banker')}</div>}
+          {sc.kind === 'banker' && tab !== 'graph' && (
+            <div className="min-h-0 flex-1">
+              <BankerScene
+                step={bStep}
+                base={sc.state}
+                mode={tab === '3d' ? '3d' : '2d'}
+                labels={{
+                  device: { A: k('scene.bank.A'), B: k('scene.bank.B'), C: k('scene.bank.C') },
+                  available: k('col.available'),
+                  work: k('col.work'),
+                  alloc: k('col.allocation'),
+                  need: k('col.need'),
+                  max: k('col.max'),
+                  kernel: k('scene.bank.kernel'),
+                  cpu: k('scene.machine.cpu'),
+                  ram: k('scene.machine.ram'),
+                  usb: k('scene.machine.usb'),
+                  wouldReturn: k('scene.bank.wouldReturn'),
+                  checking: k('scene.bank.checking'),
+                  hint: k('scene.machine.hint'),
+                  zoomIn: k('scene.machine.zoomIn'),
+                  zoomOut: k('scene.machine.zoomOut'),
+                  resetView: k('scene.machine.resetView'),
+                }}
+              />
             </div>
           )}
           {sc.kind === 'rag' && tab === '2d' ? (
@@ -248,7 +276,7 @@ export default function DeadlockLab() {
               />
             </div>
           ) : (
-            <BankerTables step={bStep} base={sc.state} k={k} vec={vec} />
+            tab === 'graph' ? <BankerTables step={bStep} base={sc.state} k={k} vec={vec} /> : null
           )}
           <FloatingPlayback>
             <PlaybackBar player={player} />

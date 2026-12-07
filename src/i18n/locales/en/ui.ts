@@ -1328,6 +1328,8 @@ export const en = {
       view3d: '3D machine',
       view2d: '2D diagram',
       viewGraph: 'Graphs',
+      viewTables: 'Tables',
+      bank: { A: 'Printers', B: 'Scanners', C: 'Disk drives', kernel: 'Kernel memory: Banker’s tables', wouldReturn: 'could finish and return', checking: 'Need ≤ Work?' },
       manager: 'Resource manager (kernel)',
       terminated: 'Terminated',
       running: 'running processes',
