@@ -10,9 +10,9 @@ export const module02: CurriculumModule = {
   summary: 'The hardware an operating system manages: the CPU and its registers, the instruction cycle, the memory hierarchy, buses, interrupts and DMA.',
   color: 'cpu',
   topics: [
-    t('hardware-organization', 'Computer Hardware Organization', 'CPU, memory and I/O devices connected by buses.', 'Draw and label the main hardware components of a computer and their connections.', { visualizations: ['architecture'] }),
+    t('hardware-organization', 'Computer Hardware Organization', 'CPU, memory and I/O devices connected by buses.', 'Draw and label the main hardware components of a computer and their connections.', { labId: 'cpu-architecture', visualizations: ['architecture'] }),
     t('cpu-architecture', 'CPU Architecture', 'Datapath and control: how a processor is organised internally.', 'Identify the CPU’s main functional units and their roles.', { labId: 'cpu-architecture', prerequisites: ['m02-hardware-organization'], visualizations: ['architecture', 'cpu'] }),
-    t('cpu-cores', 'CPU Cores', 'Independent execution units on one chip, and hardware threads (SMT).', 'Distinguish cores, hardware threads and processors.', { prerequisites: ['m02-cpu-architecture'], visualizations: ['architecture'] }),
+    t('cpu-cores', 'CPU Cores', 'Independent execution units on one chip, and hardware threads (SMT).', 'Distinguish cores, hardware threads and processors.', { labId: 'cpu-architecture', prerequisites: ['m02-cpu-architecture'], visualizations: ['architecture'] }),
     t('registers', 'Registers', 'The fastest storage in the system, inside the CPU.', 'Classify registers as user-visible or control/status registers.', { labId: 'cpu-architecture', prerequisites: ['m02-cpu-architecture'], visualizations: ['cpu'] }),
     t('program-counter', 'Program Counter', 'Holds the address of the next instruction to fetch.', 'Explain how the PC changes on sequential execution, jumps, calls and interrupts.', { labId: 'cpu-architecture', prerequisites: ['m02-registers'], visualizations: ['cpu', 'step-algorithm'] }),
     t('instruction-register', 'Instruction Register', 'Holds the instruction currently being decoded and executed.', 'Explain the role of the IR in the instruction cycle.', { labId: 'cpu-architecture', prerequisites: ['m02-registers'], visualizations: ['cpu'] }),
