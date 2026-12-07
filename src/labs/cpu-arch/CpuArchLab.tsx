@@ -178,6 +178,37 @@ function CycleView({ id, setId }: { id: string; setId: (x: string) => void }) {
                 </div>
               ))}
             </div>
+            {st?.pcb && (
+              <div className="mt-3 text-[12px] text-ink">
+                <h4 className="text-[11px] font-bold uppercase tracking-[0.1em]">{k('pcbTitle')}</h4>
+                <table className="mt-1 w-full font-mono text-[11.5px]">
+                  <thead className="text-ink-soft">
+                    <tr><th className="text-start">PCB</th><th className="text-start">state</th><th>PC</th><th>SP</th><th>R1</th><th>R2</th></tr>
+                  </thead>
+                  <tbody>
+                    {(['A', 'B'] as const).map((p) => {
+                      const c = st.pcb![p];
+                      return (
+                        <tr key={p} className={`border-t border-hair/60 ${st.current === p ? 'font-bold text-play' : ''}`}>
+                          <td>{p}</td>
+                          <td>{c.state}</td>
+                          <td className="text-center">{c.PC}</td>
+                          <td className="text-center">{c.SP}</td>
+                          <td className="text-center">{c.regs.R1}</td>
+                          <td className="text-center">{c.regs.R2}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                <p className="mt-1 text-ink-soft">CR3 = {st.cr3}</p>
+                {(() => {
+                  const from = steps.findIndex((x) => x?.key === 'irq');
+                  const upto = Math.min(player.index, steps.findIndex((x) => x?.key === 'restore'));
+                  return from > 0 && player.index >= from ? <p className="text-ink-soft">{k('overhead', { n: Math.max(0, upto - from + 1) })}</p> : null;
+                })()}
+              </div>
+            )}
             <div className="mt-3 border border-hair bg-xbg p-2.5 text-[12px] text-ink">
               <div className="text-[11px] font-bold uppercase tracking-[0.1em]">{k('inspector')}</div>
               {picked ? (

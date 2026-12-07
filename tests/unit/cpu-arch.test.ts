@@ -73,3 +73,29 @@ describe('teaching CPU', () => {
     expect(steps.at(-1)!.state.regs.R2).toBe(7);
   });
 });
+
+describe('context switch', () => {
+  const steps = run(CPU_PROGRAMS.find((p) => p.id === 'switch')!.program);
+  it('saves A’s registers and PC into its PCB, picks B, switches CR3 and restores B', () => {
+    const save = steps.find((s) => s.key === 'save')!;
+    expect(save.state.pcb!.A).toMatchObject({ PC: 3, state: 'ready' });
+    expect(save.state.pcb!.A.regs.R1).toBe(12);
+    const sched = steps.find((s) => s.key === 'sched')!;
+    expect(sched.data).toMatchObject({ from: 'A', to: 'B' });
+    const restore = steps.find((s) => s.key === 'restore')!;
+    expect(restore.state).toMatchObject({ PC: 10, mode: 'user', current: 'B', cr3: 'page tables of B' });
+    expect(restore.state.regs.R1).toBe(0);
+  });
+  it('B runs with its own values; A’s saved context is untouched', () => {
+    const end = steps.at(-1)!.state;
+    expect(end.mem[25]).toBe(507);
+    expect(end.pcb!.A.regs.R1).toBe(12);
+    expect(end.pcb!.A.PC).toBe(3);
+  });
+  it('the switch costs kernel steps in which no user instruction runs', () => {
+    const from = steps.findIndex((s) => s.key === 'irq');
+    const to = steps.findIndex((s) => s.key === 'restore');
+    expect(to - from).toBeGreaterThanOrEqual(8);
+    expect(steps.slice(from + 2, to).every((s) => s.state.mode === 'kernel')).toBe(true);
+  });
+});

@@ -47,6 +47,7 @@ const LAYOUT: Record<string, [number, number]> = {
   MDR: [-1, 2.5],
   ALU: [5, -3],
   FLAGS: [10, -3],
+  CR3: [10, 2.5],
   R0: [-6, -3],
   R1: [-3, -3],
   R2: [0, -3],
@@ -57,7 +58,7 @@ const LAYOUT: Record<string, [number, number]> = {
   RAM: [-19, 2.5],
 };
 const BUS_U = -0.2;
-const REG_PARTS: Part[] = ['PC', 'IR', 'MAR', 'MDR', 'R0', 'R1', 'R2', 'R3', 'SP', 'FLAGS'];
+const REG_PARTS: Part[] = ['PC', 'IR', 'MAR', 'MDR', 'R0', 'R1', 'R2', 'R3', 'SP', 'FLAGS', 'CR3'];
 
 export function CpuArchScene({ step, mode, labels, picked, onPick }: { step: CpuStep | null; mode: '2d' | '3d'; labels: CpuArchLabels; picked: string | null; onPick: (id: string | null) => void }) {
   const host = useRef<HTMLDivElement>(null);
@@ -251,7 +252,7 @@ export function CpuArchScene({ step, mode, labels, picked, onPick }: { step: Cpu
       for (const r of REG_PARTS) {
         const t = tiles.get(r)!;
         if (!t.value) continue;
-        const v = !st ? '0' : r === 'IR' ? st.IR || '—' : r === 'FLAGS' ? `Z${+st.flags.Z} N${+st.flags.N} C${+st.flags.C} V${+st.flags.V}` : r.startsWith('R') ? String(st.regs[r as 'R0']) : String((st as unknown as Record<string, number>)[r]);
+        const v = !st ? '0' : r === 'CR3' ? (st.cr3 ? st.cr3.replace('page tables of ', 'tables ') : '—') : r === 'IR' ? st.IR || '—' : r === 'FLAGS' ? `Z${+st.flags.Z} N${+st.flags.N} C${+st.flags.C} V${+st.flags.V}` : r.startsWith('R') ? String(st.regs[r as 'R0']) : String((st as unknown as Record<string, number>)[r]);
         t.value.textContent = v;
       }
       // Highlight parts used in this step.

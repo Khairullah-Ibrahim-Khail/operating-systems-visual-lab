@@ -65,7 +65,6 @@ const CPU: Record<string, string> = {
   "m03-ready-queue": "os=textbook&algo=fcfs&preset=stallings",
   "m03-device-queues": "os=textbook&algo=rr&preset=io-mix",
   "m03-short-term-scheduler": "os=textbook&algo=rr&preset=rr-textbook",
-  "m03-context-switching": "os=textbook&algo=rr&preset=switch-cost",
   "m04-fundamentals": "os=textbook&algo=fcfs&preset=stallings",
   "m04-criteria":
     "os=textbook&algo=sjf&preset=sjf-textbook&metric=waiting&step=99",
@@ -189,6 +188,7 @@ const DEADLOCK: Record<string, string> = {
 };
 
 const ARCH: Record<string, string> = {
+  "m03-context-switching": "scenario=switch",
   "m02-pipelining": "scenario=raw",
   "m02-data-hazards": "scenario=loaduse",
   "m02-control-hazards": "scenario=branch",

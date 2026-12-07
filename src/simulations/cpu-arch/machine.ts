@@ -17,7 +17,7 @@
  */
 
 export type Reg = 'R0' | 'R1' | 'R2' | 'R3';
-export type Op = 'MOV' | 'LOAD' | 'STORE' | 'ADD' | 'SUB' | 'MUL' | 'DIV' | 'CMP' | 'JMP' | 'JZ' | 'JNZ' | 'JLT' | 'PUSH' | 'POP' | 'SYSCALL' | 'SYSRET' | 'IRET' | 'HLT' | 'NOP' | 'TICK';
+export type Op = 'MOV' | 'LOAD' | 'STORE' | 'ADD' | 'SUB' | 'MUL' | 'DIV' | 'CMP' | 'JMP' | 'JZ' | 'JNZ' | 'JLT' | 'PUSH' | 'POP' | 'SYSCALL' | 'SYSRET' | 'IRET' | 'HLT' | 'NOP' | 'TICK' | 'SAVE' | 'SCHED' | 'RESTORE';
 
 export interface Instr {
   op: Op;
@@ -29,7 +29,7 @@ export interface Instr {
 }
 
 export type Stage = 'fetch' | 'decode' | 'execute' | 'memory' | 'writeback' | 'event';
-export type Part = 'PC' | 'IR' | 'MAR' | 'MDR' | 'SP' | 'FLAGS' | Reg | 'CU' | 'ALU' | 'L1I' | 'L1D' | 'RAM' | 'PIC' | 'TIMER' | 'BUS';
+export type Part = 'PC' | 'IR' | 'MAR' | 'MDR' | 'SP' | 'FLAGS' | Reg | 'CU' | 'ALU' | 'L1I' | 'L1D' | 'RAM' | 'PIC' | 'TIMER' | 'BUS' | 'CR3';
 
 export interface Transfer {
   from: Part;
@@ -59,6 +59,18 @@ export interface CpuState {
   l1d: number[];
   halted: boolean;
   cycle: number;
+  /** Context-switch scenario: the running process, the page-table base and the saved contexts. */
+  current?: 'A' | 'B';
+  cr3?: string;
+  pcb?: Record<'A' | 'B', SavedContext>;
+}
+
+export interface SavedContext {
+  regs: Record<Reg, number>;
+  PC: number;
+  SP: number;
+  flags: Flags;
+  state: 'running' | 'ready';
 }
 
 export interface CpuStep {
@@ -108,12 +120,16 @@ export interface Program {
   data?: Record<number, number>;
   /** Timer interrupt fires after this many completed user instructions. */
   timerAfter?: number;
+  /** Context switch: a second process B starts at this address; the timer ISR switches to it. */
+  switchTo?: number;
 }
 
 /** Kernel handlers at their vectors. */
 const KERNEL: Record<number, string[]> = {
   [VEC.divide]: ['MOV R3, #0', 'HLT'],
   [VEC.timer]: ['TICK', 'IRET'],
+  // Used instead of the plain timer ISR when a program has a second process to switch to.
+  [VEC.timer + 4]: ['SAVE', 'SCHED', 'RESTORE'],
   [VEC.syscall]: ['STORE R1, [27]', 'SYSRET'],
 };
 
@@ -128,6 +144,12 @@ export function run(prog: Program, maxInstr = 60): CpuStep[] {
   text.forEach((ins, i) => ins && (mem[i] = 1)); // non-zero marks an instruction word
   for (const [a, v] of Object.entries(prog.data ?? {})) mem[Number(a)] = v;
   const s: CpuState = { regs: { R0: 0, R1: 0, R2: 0, R3: 0 }, PC: 0, IR: '', MAR: 0, MDR: 0, SP: USER_SP, flags: { Z: false, N: false, C: false, V: false }, mode: 'user', mem, l1i: [], l1d: [], halted: false, cycle: 0 };
+  if (prog.switchTo !== undefined) {
+    s.current = 'A';
+    s.cr3 = 'page tables of A';
+    const fresh = (pc: number): SavedContext => ({ regs: { R0: 0, R1: 0, R2: 0, R3: 0 }, PC: pc, SP: USER_SP - 2, flags: { Z: false, N: false, C: false, V: false }, state: 'ready' });
+    s.pcb = { A: { ...fresh(0), state: 'running' }, B: fresh(prog.switchTo) };
+  }
   const steps: CpuStep[] = [];
   let n = 0;
   let userDone = 0;
@@ -179,8 +201,9 @@ export function run(prog: Program, maxInstr = 60): CpuStep[] {
       push('event', 'irq', {}, [{ from: 'TIMER', to: 'PIC', value: 'IRQ 0' }, { from: 'PIC', to: 'CU', value: 'INTR' }], { event: 'interrupt' });
       const ret = s.PC;
       kernelPushes(ret);
-      s.PC = VEC.timer;
-      push('event', 'enterIsr', { ret, vec: VEC.timer }, [{ from: 'PC', to: 'RAM', value: `ret ${ret}` }, { from: 'FLAGS', to: 'RAM', value: 'FLAGS' }, { from: 'CU', to: 'PC', value: String(VEC.timer) }], { event: 'interrupt' });
+      const vec = prog.switchTo !== undefined ? VEC.timer + 4 : VEC.timer;
+      s.PC = vec;
+      push('event', 'enterIsr', { ret, vec }, [{ from: 'PC', to: 'RAM', value: `ret ${ret}` }, { from: 'FLAGS', to: 'RAM', value: 'FLAGS' }, { from: 'CU', to: 'PC', value: String(vec) }], { event: 'interrupt' });
     }
     const pc = s.PC;
     const ins = text[pc];
@@ -284,6 +307,36 @@ export function run(prog: Program, maxInstr = 60): CpuStep[] {
         kernelPops();
         push('event', ins.op === 'IRET' ? 'iret' : 'sysret', { pc: s.PC }, [{ from: 'RAM', to: 'PC', value: String(s.PC) }, { from: 'RAM', to: 'FLAGS', value: 'FLAGS' }], { event: 'return', instr: ins.text });
         break;
+      case 'SAVE': {
+        // The interrupted process's context: the return PC and FLAGS saved by the CPU on the kernel
+        // stack, and the registers, which the kernel copies itself.
+        const cur = s.current!;
+        const userSp = s.mem[s.SP];
+        const f = s.mem[s.SP + 1];
+        const pcRet = s.mem[s.SP + 2];
+        s.pcb![cur] = { regs: { ...s.regs }, PC: pcRet, SP: userSp, flags: { Z: !!(f & 1), N: !!(f & 2), C: !!(f & 4), V: !!(f & 8) }, state: 'ready' };
+        push('execute', 'save', { p: cur, pc: pcRet, r0: s.regs.R0, r1: s.regs.R1, r2: s.regs.R2, r3: s.regs.R3 }, [...(['R0', 'R1', 'R2', 'R3'] as Reg[]).map((r) => ({ from: r as Part, to: 'RAM' as Part, value: `PCB ${cur}.${r} = ${s.regs[r]}` })), { from: 'CU', to: 'RAM', value: `PCB ${cur}.PC = ${pcRet}` }], { instr: ins.text });
+        break;
+      }
+      case 'SCHED': {
+        const next = s.current === 'A' ? 'B' : 'A';
+        push('execute', 'sched', { from: s.current!, to: next }, [{ from: 'RAM', to: 'CU', value: `pick ${next}` }], { instr: ins.text });
+        s.current = next;
+        break;
+      }
+      case 'RESTORE': {
+        const cur = s.current!;
+        const c = s.pcb![cur];
+        s.cr3 = `page tables of ${cur}`;
+        s.regs = { ...c.regs };
+        s.flags = { ...c.flags };
+        s.SP = c.SP;
+        s.PC = c.PC;
+        s.mode = 'user';
+        s.pcb![cur] = { ...c, state: 'running' };
+        push('event', 'restore', { p: cur, pc: c.PC }, [{ from: 'RAM', to: 'CR3', value: `tables of ${cur}` }, ...(['R0', 'R1', 'R2', 'R3'] as Reg[]).map((r) => ({ from: 'RAM' as Part, to: r as Part, value: String(c.regs[r]) })), { from: 'RAM', to: 'PC', value: String(c.PC) }, { from: 'RAM', to: 'FLAGS', value: 'FLAGS' }], { event: 'return', instr: ins.text });
+        break;
+      }
       case 'TICK':
         s.mem[26] += 1;
         push('execute', 'tick', { ticks: s.mem[26] }, [{ from: 'CU', to: 'PIC', value: 'EOI' }], { instr: ins.text });
@@ -295,7 +348,7 @@ export function run(prog: Program, maxInstr = 60): CpuStep[] {
       case 'NOP':
         break;
     }
-    if (s.mode === 'user' && !['SYSRET', 'IRET'].includes(ins.op)) userDone++;
+    if (s.mode === 'user' && !['SYSRET', 'IRET', 'RESTORE'].includes(ins.op)) userDone++;
     n++;
   }
   return steps;
@@ -325,6 +378,11 @@ export const CPU_PROGRAMS: CpuScenario[] = [
   {
     id: 'timer',
     program: { code: ['MOV R1, #1', 'ADD R1, #1', 'ADD R1, #1', 'ADD R1, #1', 'STORE R1, [23]', 'HLT'], timerAfter: 2 },
+  },
+  {
+    id: 'switch',
+    // Process A counts in R1; the timer interrupts it and the kernel switches to process B.
+    program: { code: ['MOV R1, #10', 'ADD R1, #1', 'ADD R1, #1', 'ADD R1, #1', 'HLT', 'NOP', 'NOP', 'NOP', 'NOP', 'NOP', 'MOV R1, #500', 'MOV R2, #7', 'ADD R1, R2', 'STORE R1, [25]', 'HLT'], timerAfter: 3, switchTo: 10 },
   },
   {
     id: 'syscall',
