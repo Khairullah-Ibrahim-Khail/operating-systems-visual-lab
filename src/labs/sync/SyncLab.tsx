@@ -15,6 +15,8 @@ import { FloatingPlayback } from '../cpu-scheduling/explorer/FloatingPlayback';
 import { SYNC_SCENARIOS, instrText } from './scenarios';
 import { budgetFor } from '@/visualizations/three/motionBudget';
 import { SyncScene } from './SyncScene';
+import { SyncMachine3D } from '@/visualizations/three/SyncMachine3D';
+import { MotionBudget } from '@/visualizations/three/motionBudget';
 
 const toModel = (os: OsModel): ProcModel => (os === 'textbook' ? 'theory' : os);
 const toOs = (m: ProcModel): OsModel => (m === 'theory' ? 'textbook' : m);
@@ -26,6 +28,7 @@ export default function SyncLab() {
   const [params] = useSearchParams();
   const [id, setId] = useState(() => (SYNC_SCENARIOS.find((s) => s.id === params.get('scenario')) ?? SYNC_SCENARIOS[0]).id);
   const [model, setModel] = useState<ProcModel>(() => (params.get('os') === 'linux' ? 'linux' : params.get('os') === 'windows' ? 'windows' : 'theory'));
+  const [view3d, setView3d] = useState(true);
   const [panels, setPanels] = useState<Record<PanelKey, boolean>>({ left: true, right: true, bottom: true });
   const sc = SYNC_SCENARIOS.find((s) => s.id === id)!;
   const run = useMemo(() => runSync(sc.setup, sc.schedule), [sc]);
@@ -121,7 +124,44 @@ export default function SyncLab() {
 
         <section className="relative flex min-h-0 flex-col gap-3 overflow-y-auto border border-hair bg-panel p-3" style={{ gridArea: 'center' }}>
           {/* The machine: threads move between the ready queue, the CPU, the critical section and the kernel wait queues */}
-          <div className="h-[25rem] shrink-0 border border-hair bg-xbg">
+          <div className="flex shrink-0">
+            {[true, false].map((v) => (
+              <button key={String(v)} onClick={() => setView3d(v)} className={`border px-3 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${view3d === v ? 'border-play bg-play text-white' : 'border-hair text-ink-soft hover:text-ink'}`}>
+                {v ? t('sync.scene.view3d') : t('sync.scene.view2d')}
+              </button>
+            ))}
+          </div>
+          <div className="h-[28rem] shrink-0 border border-hair bg-xbg">
+            {view3d ? (
+              <MotionBudget.Provider value={(tr.duration as number) * 1000}>
+                <SyncMachine3D
+                  state={state}
+                  step={step}
+                  ins={step ? sc.setup.threads.find((x) => x.name === step.thread)?.code[step.pc] : undefined}
+                  hasCS={sc.setup.threads.some((x) => x.code.some((i) => i.k === 'enter'))}
+                  labels={{
+                    cpu: t('sync.scene.cpu'),
+                    ram: t('sync.scene.ramChip'),
+                    user: t('sync.scene.user'),
+                    kernel: t('sync.scene.kernelMem'),
+                    ready: t('sync.scene.ready'),
+                    finished: t('sync.scene.finished'),
+                    cs: t('sync.scene.cs'),
+                    violation: t('sync.scene.violation'),
+                    spinning: t('sync.scene.spinning'),
+                    free: t('sync.scene.free'),
+                    sleep: t(`sync.scene.sleep.${model}` as MessageKey),
+                    wake: t(`sync.scene.wake.${model}` as MessageKey),
+                    buffer: t('sync.scene.buffer'),
+                    obj: { mutex: tx('obj.mutex'), semaphore: tx('obj.semaphore'), cond: tx('obj.cond') },
+                    zoomIn: t('sync.scene.zoomIn'),
+                    zoomOut: t('sync.scene.zoomOut'),
+                    resetView: t('sync.scene.resetView'),
+                    hint: t('sync.scene.hint'),
+                  }}
+                />
+              </MotionBudget.Provider>
+            ) : (
             <SyncScene
               state={state}
               step={step}
@@ -148,6 +188,7 @@ export default function SyncLab() {
                 buffer: t('sync.scene.buffer'),
               }}
             />
+            )}
           </div>
           {/* Threads with their code and program counter */}
           <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${state.threads.length}, minmax(0, 1fr))` }}>
