@@ -4,10 +4,9 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { Maximize2, Minus, Plus } from 'lucide-react';
 import type { RagSetup, RagStep } from '@/simulations/deadlock/rag';
-import { PALETTES, addLights, kernelModule, lgaCpu, makeKit, pcbCard, polyline, tray } from './hardware';
+import { PALETTES, addLights, chipset, ddr5Module, kernelModule, lgaCpu, makeKit, polyline } from './hardware';
 import { processHue } from '../processes/processColors';
 import { printer, scanner, type DeadlockMachineLabels } from './DeadlockMachine3D';
-import { smoothK } from './motion';
 import { useMotionBudget } from './motionBudget';
 
 /**
@@ -24,7 +23,7 @@ const UP = new THREE.Vector3(-1, 0, -1).normalize();
 const RED = '#dc2626';
 const color = (i: number) => new THREE.Color().setHSL(processHue(i) / 360, 0.6, 0.55);
 
-export function DeadlockDiagram({ setup, step, steps, idx, owners, labels }: { setup: RagSetup; step: RagStep | null; steps: RagStep[]; idx: number; owners: Record<string, Array<string | null>>; labels: DeadlockMachineLabels & { manager: string; terminated: string; running: string } }) {
+export function DeadlockDiagram({ setup, step, steps, idx, owners, labels }: { setup: RagSetup; step: RagStep | null; steps: RagStep[]; idx: number; owners: Record<string, Array<string | null>>; labels: DeadlockMachineLabels & { pcbs: string; holdsKey: string; waitsKey: string; wireKey: string } }) {
   const host = useRef<HTMLDivElement>(null);
   const budget = useRef(1100);
   budget.current = useMotionBudget();
@@ -68,6 +67,7 @@ export function DeadlockDiagram({ setup, step, steps, idx, owners, labels }: { s
     addLights(scene);
     const linkOff = new THREE.LineDashedMaterial({ color: palette.link, dashSize: 0.22, gapSize: 0.16 });
     const linkOn = new THREE.LineDashedMaterial({ color: palette.accent, dashSize: 0.22, gapSize: 0.16 });
+    void budget;
     const add = (o: THREE.Object3D, at: THREE.Vector3, scale = 1) => {
       o.position.copy(at);
       o.scale.setScalar(scale);
@@ -90,46 +90,70 @@ export function DeadlockDiagram({ setup, step, steps, idx, owners, labels }: { s
       return l;
     };
 
-    // ---- Layout ----
-    const N = { cpu: iso(-12, 0.5), mgr: iso(-4.5, 0.5), tray: iso(-12, -6) };
-    add(lgaCpu(kit), N.cpu, 0.85);
-    label(N.cpu, L.cpu, L.running);
-    add(kernelModule(kit, 2.2, 2.2), N.mgr);
-    label(N.mgr, L.manager);
-    add(tray(kit, 4, 2.4), N.tray);
-    label(N.tray, L.terminated);
-    const mgrLink = link([N.cpu, N.mgr]);
-
-    // One icon per physical unit; printers on the upper row, scanners on the lower.
-    type Unit = { r: string; k: number; at: THREE.Vector3; sub: HTMLDivElement; link: THREE.Line; qAt: (n: number) => THREE.Vector3 };
-    const units: Unit[] = [];
-    const rowU = (j: number) => 4.6 - j * 9.2;
+    // ---- Physical layer: RAM — memory bus — CPU — DMI — USB controller — one cable per device ----
+    const nP = setup.processes.length;
+    const units0: Array<{ r: string; k: number; j: number }> = [];
     setup.resources.forEach((r, j) => {
-      for (let k = 0; k < r.instances; k++) {
-        const at = iso(3 + k * 5, rowU(j));
-        add((j % 2 ? scanner(kit) : printer(kit)).g, at, 0.85);
-        const sub = label(at, `${L.device[r.id] ?? r.id} ${k + 1} · ${r.id}`, L.free);
-        units.push({ r: r.id, k, at, sub, link: link([N.mgr, iso(-1, rowU(j)), at]), qAt: (n) => iso(3 + n * 2, rowU(j) - 3.6, 0.3) });
-      }
-      label(iso(3 - 2.5, rowU(j) - 3.6), `${L.device[r.id] ?? r.id} ${L.queue}`);
+      for (let k = 0; k < r.instances; k++) units0.push({ r: r.id, k, j });
+    });
+    const rows = Math.max(nP, units0.length);
+    const rowU = (i: number, n: number) => ((n - 1) / 2 - i) * Math.min(4.6, 15 / Math.max(1, rows - 1 || 1));
+    const N = { ram: iso(-15, 9), cpu: iso(-1, 9), usb: iso(13, 0) };
+    add(ddr5Module(kit, 4.6), N.ram, 0.8);
+    label(N.ram, L.ram, L.pcbs);
+    add(lgaCpu(kit), N.cpu, 0.85);
+    label(N.cpu, L.cpu);
+    add(chipset(kit), N.usb, 1);
+    label(N.usb, L.usb);
+    link([N.ram, N.cpu]);
+    link([N.cpu, iso(13, 9), N.usb]);
+
+    // Devices: fixed places, each with its own cable to its own USB port (a star, not a chain).
+    type Unit = { r: string; k: number; at: THREE.Vector3; sub: HTMLDivElement; cable: THREE.Line };
+    const units: Unit[] = units0.map(({ r, k, j }, n) => {
+      const at = iso(5, rowU(n, units0.length));
+      add((j % 2 ? scanner(kit) : printer(kit)).g, at, 0.8);
+      const sub = label(at, `${L.device[r] ?? r} ${k + 1} · ${r}`, L.free);
+      const port = N.usb.clone().add(iso(-1.2, rowU(n, units0.length) * 0.18));
+      return { r, k, at, sub, cable: link([at, iso(9, rowU(n, units0.length)), port]) };
     });
 
-    // ---- PCB cards ----
-    const cards = setup.processes.map((p, i) => {
-      const g = pcbCard(kit, color(i));
-      g.position.copy(N.cpu).setY(0.62);
-      scene.add(g);
-      const d = document.createElement('div');
-      d.className = 'font-mono text-[11px] font-bold whitespace-nowrap';
-      d.textContent = p;
-      const o = new CSS2DObject(d);
-      g.add(o);
-      o.position.set(0, 0.5, 0);
-      return { p, g, d, target: g.position.clone() };
+    // Processes: fixed stations (their PCBs live in RAM).
+    const stations = setup.processes.map((p, i) => {
+      const at = iso(-9, rowU(i, nP));
+      const g = add(kernelModule(kit, 2.0, 1.4), at);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.05, 0.3), new THREE.MeshBasicMaterial({ color: color(i) }));
+      strip.position.set(0, 0.24, -0.55);
+      g.add(strip);
+      const sub = label(at, p, '');
+      return { p, at, g, sub };
     });
-    const holds = new THREE.Group();
-    scene.add(holds);
+    const beam = new THREE.LineDashedMaterial({ color: palette.faint, dashSize: 0.14, gapSize: 0.14 });
+    stations.forEach((st) => {
+      const l = polyline([N.ram.clone().setY(0.3), st.at.clone().setY(0.3)], beam);
+      l.computeLineDistances();
+      scene.add(l);
+    });
+    // Key for the two kinds of line.
+    {
+      const d = document.createElement('div');
+      d.className = 'font-mono text-[11px] whitespace-nowrap';
+      d.innerHTML = `<span style="color:var(--ink)">━━ ${L.holdsKey}</span> &nbsp; <span style="color:#dc2626">╍╍▶ ${L.waitsKey}</span> &nbsp; <span style="color:var(--ink-soft)">┄┄ ${L.wireKey}</span>`;
+      const o = new CSS2DObject(d);
+      o.position.copy(iso(0, rowU(rows - 1, rows) - 5));
+      scene.add(o);
+    }
+    const relations = new THREE.Group();
+    scene.add(relations);
     let lastKey = '';
+
+    const arrowHead = (from: THREE.Vector3, to: THREE.Vector3, col: string) => {
+      const dir = to.clone().sub(from).normalize();
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 12), new THREE.MeshBasicMaterial({ color: col }));
+      cone.position.copy(to.clone().sub(dir.clone().multiplyScalar(0.3)));
+      cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      return cone;
+    };
 
     const update = () => {
       const { step: s, steps: all, idx: i0, owners: own, labels: Lb } = latest.current;
@@ -143,42 +167,47 @@ export function DeadlockDiagram({ setup, step, steps, idx, owners, labels }: { s
       const finished = new Set(st?.finished ?? []);
       const aborted = new Set(all.slice(0, i0 + 1).filter((x) => x.kind === 'abort').map((x) => x.p));
 
-      // Where each card goes: a device wait queue, the terminated tray, or the CPU.
-      const run: string[] = [];
-      let done = 0;
-      const qCount: Record<string, number> = {};
-      cards.forEach((c) => {
-        const w = waiting.find((x) => x.p === c.p);
-        if (finished.has(c.p)) {
-          c.target.copy(N.tray).add(new THREE.Vector3((done++ - 0.5) * 1.5, 0.25, 0));
-        } else if (w) {
-          const u = units.find((x) => x.r === w.r)!;
-          const n = (qCount[w.r] = (qCount[w.r] ?? 0) + 1) - 1;
-          c.target.copy(u.qAt(n)).setY(0.62);
-        } else run.push(c.p);
-        c.d.style.color = dead.has(c.p) ? RED : aborted.has(c.p) ? RED : 'var(--ink)';
-        c.d.textContent = aborted.has(c.p) ? `${c.p} ✕` : c.p;
+      stations.forEach((sn, i) => {
+        const wants = waiting.filter((w) => w.p === sn.p).map((w) => Lb.device[w.r] ?? w.r);
+        const state = aborted.has(sn.p) ? 'aborted' : finished.has(sn.p) ? 'finished' : wants.length ? 'waiting' : 'running';
+        const col = dead.has(sn.p) || state === 'aborted' ? RED : state === 'waiting' ? '#d97706' : state === 'finished' ? '#6b7280' : '#' + color(i).getHexString();
+        sn.sub.innerHTML = `<span style="font-weight:700;color:${col}">${Lb.state[state as keyof typeof Lb.state]}</span>`;
+        sn.g.traverse((o) => ((o as THREE.Mesh).material as THREE.Material | undefined) && (((o as THREE.Mesh).material as THREE.Material).transparent = true));
+        sn.g.traverse((o) => {
+          const m = (o as THREE.Mesh).material as THREE.Material & { opacity?: number };
+          if (m && 'opacity' in m) m.opacity = finished.has(sn.p) ? 0.35 : 1;
+        });
       });
-      run.forEach((p, n) => cards.find((c) => c.p === p)!.target.copy(N.cpu).add(new THREE.Vector3(0, 0.62 + n * 0.14, 0)));
 
-      // Units: holder label, link lit when used in this step.
+      relations.clear();
       units.forEach((u) => {
         const o = own[u.r]?.[u.k] ?? null;
         const i = o ? setup.processes.indexOf(o) : -1;
         u.sub.innerHTML = o ? `<span style="font-weight:700;color:${dead.has(o) ? RED : '#' + color(i).getHexString()}">${Lb.uses} ${o}</span>` : Lb.free;
-        u.link.material = s?.r === u.r ? linkOn : linkOff;
+        u.cable.material = s?.r === u.r && (o === s.p || s.kind !== 'grant') ? linkOn : linkOff;
+        if (!o) return;
+        // Holds: a solid line in the holder's colour, from the process to the unit it uses.
+        const hot = dead.has(o) || (cycle.has(o) && waiting.some((w) => w.r === u.r && cycle.has(w.p)));
+        const a = stations[i].at.clone().add(iso(1.6, 0)).setY(0.6);
+        const b = u.at.clone().add(iso(-1.6, 0.25)).setY(0.6);
+        const line = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, 0.07, 6), new THREE.MeshBasicMaterial({ color: hot ? RED : color(i) }));
+        relations.add(line);
       });
-      mgrLink.material = s ? linkOn : linkOff;
-
-      // Holding lines: unit → holder's card (drawn each frame from the card's current position).
-      holds.userData.pairs = units
-        .map((u) => ({ u, o: own[u.r]?.[u.k] ?? null }))
-        .filter((x) => x.o)
-        .map(({ u, o }) => ({ u, card: cards.find((c) => c.p === o)!, hot: dead.has(o!) || (cycle.has(o!) && waiting.some((w) => w.r === u.r && cycle.has(w.p))), col: color(setup.processes.indexOf(o!)) }));
+      // Waits for: a dashed arrow from the process to the unit(s) of the resource it wants.
+      waiting.forEach((w) => {
+        const i = setup.processes.indexOf(w.p);
+        const tgt = units.filter((u) => u.r === w.r);
+        const a = stations[i].at.clone().add(iso(1.6, -0.35)).setY(0.6);
+        const b = tgt[0].at.clone().add(iso(-1.6, -0.35)).setY(0.6);
+        const col = cycle.has(w.p) ? RED : '#d97706';
+        const l = polyline([a, b], new THREE.LineDashedMaterial({ color: col, dashSize: 0.3, gapSize: 0.2 }));
+        l.computeLineDistances();
+        relations.add(l, arrowHead(a, b, col));
+      });
     };
 
     // ---- Camera ----
-    const FIT = [N.cpu, N.tray, iso(3 + 5 * Math.max(...setup.resources.map((r) => r.instances)), rowU(0) + 2), iso(3, rowU(setup.resources.length - 1) - 6)].flatMap((p) => [p.clone().add(UP.clone().multiplyScalar(2)), p.clone().add(UP.clone().multiplyScalar(-3))]);
+    const FIT = [N.ram.clone().add(iso(-4, 0)), N.ram.clone().add(iso(3, 0)), N.cpu, N.usb.clone().add(iso(6, 0)), ...units.map((u) => u.at), ...stations.map((x) => x.at)].flatMap((p) => [p.clone().add(UP.clone().multiplyScalar(2.2)), p.clone().add(UP.clone().multiplyScalar(-3.2))]);
     const fit = () => {
       camera.updateMatrixWorld();
       const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
@@ -215,21 +244,11 @@ export function DeadlockDiagram({ setup, step, steps, idx, owners, labels }: { s
       fit();
     };
     let raf = 0;
-    let last = performance.now();
     const loop = () => {
       raf = requestAnimationFrame(loop);
       if (size !== `${el.clientWidth}x${el.clientHeight}`) resize();
       controls.update();
       update();
-      const now = performance.now();
-      const dt = Math.min(100, now - last);
-      last = now;
-      const k = smoothK(dt, Math.max(60, budget.current / 4));
-      cards.forEach((c) => c.g.position.lerp(c.target, k));
-      holds.clear();
-      for (const h of (holds.userData.pairs ?? []) as Array<{ u: Unit; card: (typeof cards)[number]; hot: boolean; col: THREE.Color }>) {
-        holds.add(polyline([h.u.at.clone().setY(0.9), h.card.g.position.clone().setY(0.75)], new THREE.LineBasicMaterial({ color: h.hot ? RED : h.col })));
-      }
       renderer.render(scene, camera);
       labelRenderer.render(scene, camera);
     };

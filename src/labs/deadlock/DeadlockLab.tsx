@@ -22,7 +22,7 @@ export default function DeadlockLab() {
   const [params] = useSearchParams();
   const [id, setId] = useState(() => (DL_SCENARIOS.find((s) => s.id === params.get('scenario')) ?? DL_SCENARIOS[0]).id);
   const sc = DL_SCENARIOS.find((s) => s.id === id)!;
-  const [tab, setTab] = useState<'3d' | '2d' | 'graph'>('3d');
+  const [tab, setTab] = useState<'3d' | '2d' | 'graph'>(() => (params.get('view') === '2d' ? '2d' : params.get('view') === 'graph' ? 'graph' : '3d'));
   const [panels, setPanels] = useState<Record<PanelKey, boolean>>({ left: true, right: true, bottom: false });
   const rag = useMemo(() => (sc.kind === 'rag' ? ragSteps(sc) : []), [sc]);
   const bank = useMemo(() => (sc.kind === 'banker' ? bankerSteps(sc) : []), [sc]);
@@ -129,7 +129,7 @@ export default function DeadlockLab() {
           {sc.kind === 'rag' && tab === '2d' ? (
             <div className="min-h-0 flex-1">
               <MotionBudget.Provider value={tr.duration * 1000}>
-                <DeadlockDiagram setup={sc.setup} step={ragStep} steps={rag} idx={idx} owners={owners[idx + 1] ?? owners[0]} labels={{ ...machineLabels, manager: k('scene.manager'), terminated: k('scene.terminated'), running: k('scene.running') }} />
+                <DeadlockDiagram setup={sc.setup} step={ragStep} steps={rag} idx={idx} owners={owners[idx + 1] ?? owners[0]} labels={{ ...machineLabels, pcbs: k('scene.pcbs'), holdsKey: k('scene.holdsKey'), waitsKey: k('scene.waitsKey'), wireKey: k('scene.wireKey') }} />
               </MotionBudget.Provider>
             </div>
           ) : sc.kind === 'rag' && tab === '3d' ? (
