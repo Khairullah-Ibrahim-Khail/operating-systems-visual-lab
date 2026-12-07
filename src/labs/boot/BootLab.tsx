@@ -1,0 +1,269 @@
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useI18n } from "@/i18n/I18nProvider";
+import type { MessageKey } from "@/i18n/translate";
+import { BOOT_SCENARIOS } from "@/simulations/boot/engine";
+import { useStepPlayer } from "@/animations/hooks/useStepPlayer";
+import { usePlaybackKeys } from "@/animations/hooks/usePlaybackKeys";
+import {
+  ExplorerHeader,
+  type PanelKey,
+} from "../cpu-scheduling/explorer/ExplorerHeader";
+import { PlaybackBar } from "../cpu-scheduling/explorer/PlaybackBar";
+import { FloatingPlayback } from "../cpu-scheduling/explorer/FloatingPlayback";
+import { BootScene } from "@/visualizations/three/BootScene";
+import { MotionBudget, budgetFor } from "@/visualizations/three/motionBudget";
+import { canUseWebGL } from "@/visualizations/three/CpuMachine3D";
+
+const STAGE_COLOR: Record<string, string> = {
+  power: "#64748b",
+  firmware: "#b45309",
+  loader: "#2563eb",
+  kernel: "#dc2626",
+  user: "#16a34a",
+};
+
+/** Boot process lab: from the power button to the login screen, for UEFI + Linux, UEFI + Windows and BIOS + MBR. */
+export default function BootLab() {
+  const { t } = useI18n();
+  const k = (key: string, p?: Record<string, string | number>) =>
+    t(`boot.${key}` as MessageKey, p);
+  const [params, setParams] = useSearchParams();
+  const [id, setId] = useState(
+    () =>
+      (
+        BOOT_SCENARIOS.find((s) => s.id === params.get("scenario")) ??
+        BOOT_SCENARIOS[0]
+      ).id,
+  );
+  const sc = BOOT_SCENARIOS.find((s) => s.id === id)!;
+  const webgl = useMemo(() => canUseWebGL(), []);
+  const [flat, setFlat] = useState(() => params.get("view") === "2d");
+  const player = useStepPlayer(sc.steps.length, 2200, id);
+  usePlaybackKeys(player);
+  useEffect(() => {
+    const n = Number(params.get("step"));
+    if (n > 0) player.seek(Math.min(n, sc.steps.length) - 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [panels, setPanels] = useState<Record<PanelKey, boolean>>({
+    left: true,
+    right: true,
+    bottom: false,
+  });
+  const step = sc.steps[player.index] ?? null;
+  const choose = (x: typeof id) => {
+    setId(x);
+    setParams((p) => {
+      p.set("scenario", x);
+      p.delete("step");
+      return p;
+    });
+  };
+  const gridStyle = {
+    gridTemplateAreas: `"${[panels.left && "left", "center", panels.right && "right"].filter(Boolean).join(" ")}"`,
+    gridTemplateColumns: [
+      panels.left && "15rem",
+      "minmax(0,1fr)",
+      panels.right && "24rem",
+    ]
+      .filter(Boolean)
+      .join(" "),
+    gridTemplateRows: "minmax(0,1fr)",
+  };
+  const labels = {
+    flash: k("part.flash"),
+    battery: k("part.battery"),
+    pch: k("part.pch"),
+    cpu: k("part.cpu"),
+    ram: k("part.ram"),
+    ssd: k("part.ssd"),
+    monitor: k("part.monitor"),
+    disk: k("part.disk"),
+    memory: k("part.memory"),
+    notReady: k("notReady"),
+    mode: Object.fromEntries(
+      ["off", "real", "protected", "long"].map((m) => [m, k(`mode.${m}`)]),
+    ),
+    priv: Object.fromEntries(
+      ["none", "firmware", "kernel", "user"].map((m) => [m, k(`priv.${m}`)]),
+    ),
+    screen: Object.fromEntries(
+      [
+        "logo",
+        "grub",
+        "text",
+        "login",
+        "spinner",
+        "signin",
+        "post",
+        "console",
+      ].map((m) => [m, k(`screen.${m}`)]),
+    ),
+    hint: k(flat ? "hint2d" : "hint"),
+    zoomIn: k("zoomIn"),
+    zoomOut: k("zoomOut"),
+    resetView: k("resetView"),
+  };
+  return (
+    <div
+      className="flex h-dvh flex-col gap-3 bg-xbg p-3"
+      style={{ fontFamily: "var(--font-tech)" }}
+    >
+      <ExplorerHeader
+        subject={k(`scenario.${id}.title`)}
+        topic={k("topic")}
+        steps={sc.steps.length}
+        index={player.index}
+        panels={panels}
+        onTogglePanel={(p) => setPanels((x) => ({ ...x, [p]: !x[p] }))}
+      />
+      <div className="grid min-h-0 flex-1 gap-3" style={gridStyle}>
+        {panels.left && (
+          <section
+            className="flex min-h-0 flex-col overflow-y-auto border border-hair bg-panel p-4"
+            style={{ gridArea: "left" }}
+          >
+            <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
+              {k("paths")}
+            </h2>
+            <ul className="mt-1.5 space-y-1">
+              {BOOT_SCENARIOS.map((s) => (
+                <li key={s.id}>
+                  <button
+                    onClick={() => choose(s.id)}
+                    className={`w-full border px-2 py-1.5 text-start text-[12.5px] ${s.id === id ? "border-active bg-play/10 font-bold text-ink" : "border-transparent text-ink-soft hover:text-ink"}`}
+                  >
+                    {k(`scenario.${s.id}.title`)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.08em] text-ink">
+              {k("stages")}
+            </h3>
+            <ol className="mt-1 space-y-0.5 text-[12px]">
+              {sc.steps.map((s, i) => (
+                <li key={i}>
+                  <button
+                    onClick={() => player.seek(i)}
+                    className={`flex w-full items-center gap-2 px-2 py-0.5 text-start ${player.index === i ? "bg-play/15 font-bold text-ink" : "text-ink-soft hover:text-ink"}`}
+                  >
+                    <span
+                      className="h-2 w-2 shrink-0"
+                      style={{ background: STAGE_COLOR[s.stage] }}
+                      aria-hidden
+                    />
+                    {i + 1}. {k(`step.${s.key}.title`)}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+        <section
+          className="relative flex min-h-0 flex-col border border-hair bg-panel p-3"
+          style={{ gridArea: "center" }}
+        >
+          <div className="mb-2 flex shrink-0">
+            {[false, true].map((v) => (
+              <button
+                key={String(v)}
+                onClick={() => setFlat(v)}
+                className={`border px-3 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${flat === v ? "border-play bg-play text-white" : "border-hair text-ink-soft hover:text-ink"}`}
+              >
+                {v ? k("view2d") : k("view3d")}
+              </button>
+            ))}
+          </div>
+          <div className="min-h-0 flex-1">
+            <MotionBudget.Provider value={budgetFor(2200, player.speed)}>
+              {webgl ? (
+                <BootScene
+                  scenario={sc}
+                  step={step}
+                  flat={flat}
+                  labels={labels}
+                />
+              ) : (
+                <ul className="p-4 text-[13px] text-ink">
+                  {(step?.ram ?? []).map((r) => (
+                    <li key={r.id}>{r.label}</li>
+                  ))}
+                </ul>
+              )}
+            </MotionBudget.Provider>
+          </div>
+          <FloatingPlayback>
+            <PlaybackBar player={player} />
+          </FloatingPlayback>
+        </section>
+        {panels.right && (
+          <section
+            className="flex min-h-0 flex-col overflow-y-auto border border-hair bg-panel p-4"
+            style={{ gridArea: "right" }}
+            aria-live="polite"
+          >
+            <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-soft">
+              {t("explorer.panelStep")} · {player.index + 1} / {sc.steps.length}
+            </div>
+            {step && (
+              <>
+                <div
+                  className="mt-1 text-[11px] font-bold uppercase tracking-[0.1em]"
+                  style={{ color: STAGE_COLOR[step.stage] }}
+                >
+                  {k(`stage.${step.stage}`)}
+                </div>
+                <h3 className="mt-0.5 text-xl font-bold uppercase tracking-[0.06em] text-ink">
+                  {k(`step.${step.key}.title`)}
+                </h3>
+                <p className="mt-2 text-[13px] leading-relaxed text-ink">
+                  {k(`step.${step.key}.body`)}
+                </p>
+                <table className="mt-4 w-full text-[12px] text-ink">
+                  <tbody>
+                    <tr className="border-t border-hair/60">
+                      <td className="py-1 text-ink-soft">{k("col.runs")}</td>
+                      <td className="py-1 font-bold">{step.run}</td>
+                    </tr>
+                    <tr className="border-t border-hair/60">
+                      <td className="py-1 text-ink-soft">{k("col.mode")}</td>
+                      <td className="py-1">{k(`mode.${step.mode}`)}</td>
+                    </tr>
+                    <tr className="border-t border-hair/60">
+                      <td className="py-1 text-ink-soft">{k("col.priv")}</td>
+                      <td className="py-1">{k(`priv.${step.priv}`)}</td>
+                    </tr>
+                    {step.file && (
+                      <tr className="border-t border-hair/60">
+                        <td className="py-1 text-ink-soft">{k("col.file")}</td>
+                        <td className="py-1 font-mono">{step.file.name}</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+                {step.procs.length > 0 && (
+                  <>
+                    <h4 className="mt-4 text-[11px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                      {k("procs")}
+                    </h4>
+                    <ul className="mt-1 font-mono text-[12px] text-ink">
+                      {step.procs.map((p) => (
+                        <li key={p}>{p}</li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </>
+            )}
+            <div className="mt-4 border-s-2 border-hair bg-xbg p-3 text-[12px] leading-relaxed text-ink-soft">
+              <b className="text-ink">{k("aboutTitle")}</b>{" "}
+              {k(`scenario.${id}.about`)}
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}

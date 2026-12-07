@@ -261,7 +261,15 @@ const THREADS: Record<string, string> = {
   "m05-thread-libraries": "scenario=join",
 };
 
+const BOOT: Record<string, string> = {
+  "m01-booting": "scenario=uefi-linux",
+  "m01-bios-uefi": "scenario=bios-mbr",
+  "m01-bootloaders": "scenario=uefi-linux&step=7",
+  "m01-kernel-init": "scenario=uefi-linux&step=10",
+};
+
 const LINKS: Record<string, Record<string, string>> = {
+  boot: BOOT,
   threads: THREADS,
   "cpu-architecture": ARCH,
   memory: MEMORY,

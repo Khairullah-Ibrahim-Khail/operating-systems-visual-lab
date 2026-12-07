@@ -1,0 +1,714 @@
+import { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import {
+  CSS2DObject,
+  CSS2DRenderer,
+} from "three/examples/jsm/renderers/CSS2DRenderer.js";
+import { Maximize2, Minus, Plus } from "lucide-react";
+import type {
+  BootScenario,
+  BootStep,
+  Loc,
+  RegionKind,
+} from "@/simulations/boot/engine";
+import {
+  PALETTES,
+  addLights,
+  box,
+  chipsetHeatsink,
+  coinCell,
+  ddr5Module,
+  lgaCpu,
+  m2Ssd,
+  makeKit,
+  motherboard,
+  polyline,
+  silk,
+} from "./hardware";
+import { Mover } from "./motion";
+import { useMotionBudget } from "./motionBudget";
+
+/**
+ * The boot process on a real machine. 3D: a motherboard with the SPI flash chip (firmware and its
+ * NVRAM boot variables), the CMOS battery, the chipset, the CPU, two DDR5 modules, an NVMe SSD and a
+ * monitor; above it the SSD's partitions and the RAM's contents are enlarged on two plates. 2D: the
+ * same parts as an isometric diagram in three layers (disk and RAM contents above, hardware below).
+ * Each step moves one packet along the real path — SPI flash → chipset → CPU, SSD → CPU → RAM,
+ * CPU → monitor — the file being read lights up on the disk plate, and RAM fills region by region.
+ */
+export interface BootLabels {
+  flash: string;
+  battery: string;
+  pch: string;
+  cpu: string;
+  ram: string;
+  ssd: string;
+  monitor: string;
+  disk: string;
+  memory: string;
+  notReady: string;
+  mode: Record<string, string>;
+  priv: Record<string, string>;
+  screen: Record<string, string>;
+  hint: string;
+  zoomIn: string;
+  zoomOut: string;
+  resetView: string;
+}
+
+const S2 = Math.SQRT2;
+const S6 = Math.sqrt(6);
+const iso = (r: number, u: number, y = 0) =>
+  new THREE.Vector3(
+    (r * 1.4 * S2 - u * S6) / 2,
+    y,
+    (-r * 1.4 * S2 - u * S6) / 2,
+  );
+const KIND: Record<RegionKind, string> = {
+  fw: "#fde68a",
+  boot: "#bfdbfe",
+  kernel: "#fecaca",
+  initrd: "#e9d5ff",
+  user: "#bbf7d0",
+};
+
+export function BootScene({
+  scenario,
+  step,
+  flat,
+  labels,
+}: {
+  scenario: BootScenario;
+  step: BootStep | null;
+  flat: boolean;
+  labels: BootLabels;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const budget = useRef(1100);
+  budget.current = useMotionBudget();
+  const api = useRef<{ zoom: (f: number) => void; reset: () => void } | null>(
+    null,
+  );
+  const latest = useRef({ step, labels });
+  latest.current = { step, labels };
+  const [dark, setDark] = useState(() =>
+    document.documentElement.classList.contains("dark"),
+  );
+  useEffect(() => {
+    const mo = new MutationObserver(() =>
+      setDark(document.documentElement.classList.contains("dark")),
+    );
+    mo.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    return () => mo.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const el = host.current!;
+    const palette = PALETTES[dark ? "dark" : "light"];
+    const kit = makeKit(palette);
+    const L = latest.current.labels;
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setClearColor(palette.bg);
+    el.appendChild(renderer.domElement);
+    const labelRenderer = new CSS2DRenderer();
+    Object.assign(labelRenderer.domElement.style, {
+      position: "absolute",
+      inset: "0",
+      pointerEvents: "none",
+    });
+    el.appendChild(labelRenderer.domElement);
+    const scene = new THREE.Scene();
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -200, 400);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.09;
+    controls.screenSpacePanning = true;
+    controls.minZoom = 0.6;
+    controls.maxZoom = 4;
+    if (flat) {
+      controls.enableRotate = false;
+      controls.mouseButtons = {
+        LEFT: THREE.MOUSE.PAN,
+        MIDDLE: THREE.MOUSE.DOLLY,
+        RIGHT: THREE.MOUSE.PAN,
+      };
+      controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
+    } else {
+      controls.maxPolarAngle = 1.4;
+      controls.mouseButtons = {
+        LEFT: THREE.MOUSE.ROTATE,
+        MIDDLE: THREE.MOUSE.DOLLY,
+        RIGHT: THREE.MOUSE.PAN,
+      };
+    }
+    const grid = new THREE.GridHelper(160, 160, palette.grid, palette.grid);
+    grid.position.y = -0.02;
+    scene.add(grid);
+    addLights(scene);
+
+    const css = (
+      html: string,
+      at: THREE.Vector3,
+      center: [number, number] = [0.5, 0.5],
+    ) => {
+      const d = document.createElement("div");
+      d.className = "leading-tight whitespace-nowrap text-center";
+      d.innerHTML = html;
+      const o = new CSS2DObject(d);
+      o.center.set(...center);
+      o.position.copy(at);
+      scene.add(o);
+      return { d, o };
+    };
+    const name = (s: string) =>
+      `<span style="font-family:var(--font-tech);font-weight:700;font-size:12px;color:var(--ink)">${s}</span>`;
+    const small = (s: string, c = "var(--ink-soft)") =>
+      `<span style="font-family:var(--font-tech);font-size:11px;color:${c}">${s}</span>`;
+    const put = (o: THREE.Object3D, at: THREE.Vector3, scale = 1) => {
+      o.position.copy(at);
+      o.scale.setScalar(scale);
+      scene.add(o);
+      return o;
+    };
+    const line = (
+      pts: THREE.Vector3[],
+      mat: THREE.LineBasicMaterial | THREE.LineDashedMaterial,
+    ) => {
+      const l = polyline(pts, mat);
+      l.computeLineDistances();
+      scene.add(l);
+      return l;
+    };
+    const wire = new THREE.LineBasicMaterial({ color: palette.link });
+    const beam = new THREE.LineDashedMaterial({
+      color: palette.line,
+      dashSize: 0.18,
+      gapSize: 0.12,
+    });
+
+    // ---- Hardware ----
+    const HW: Record<Loc, THREE.Vector3> = flat
+      ? {
+          flash: iso(-17, -4),
+          nvram: iso(-17, -4),
+          pch: iso(-11, -4),
+          ram: iso(-5, -4),
+          cpu: iso(1.5, -4),
+          ssd: iso(8, -4),
+          screen: iso(15, -4),
+        }
+      : {
+          flash: new THREE.Vector3(-6.8, 0.3, 3.4),
+          nvram: new THREE.Vector3(-6.8, 0.3, 3.4),
+          pch: new THREE.Vector3(-5.2, 0.3, -0.4),
+          ram: new THREE.Vector3(-1.8, 0.3, 0.6),
+          cpu: new THREE.Vector3(3.2, 0.3, 0.6),
+          ssd: new THREE.Vector3(2.6, 0.3, -3.6),
+          screen: new THREE.Vector3(13.2, 2.4, 0.6),
+        };
+    if (!flat) scene.add(motherboard(kit, 18, 11));
+    const lift = (v: THREE.Vector3, y: number) => v.clone().setY(flat ? 0 : y);
+    put(
+      box(kit, 1.1, 0.2, 0.75, { mat: kit.chip }),
+      lift(HW.flash, 0.18),
+      flat ? 1.6 : 1,
+    );
+    put(
+      coinCell(kit),
+      flat ? iso(-13.5, -8) : new THREE.Vector3(-6.8, 0.18, 1.6),
+      flat ? 1.4 : 1,
+    );
+    put(chipsetHeatsink(kit), lift(HW.pch, 0.18), flat ? 1.2 : 1);
+    put(lgaCpu(kit), lift(HW.cpu, 0.18), flat ? 0.9 : 1);
+    for (const dx of flat ? [0] : [-0.35, 0.35])
+      put(
+        ddr5Module(kit, 4.6),
+        lift(HW.ram, 0.18).add(new THREE.Vector3(dx, 0, 0)),
+        flat ? 0.8 : 1,
+      );
+    put(m2Ssd(kit, 4), lift(HW.ssd, 0.18), flat ? 1.1 : 1);
+    if (!flat) {
+      const s = silk(kit, "SPI FLASH", 0.3);
+      s.position.set(-6.8, 0.2, 4.3);
+      scene.add(s);
+    }
+    // Monitor.
+    const monitor = flat
+      ? box(kit, 4.2, 0.25, 2.8, {
+          mat: new THREE.MeshLambertMaterial({ color: "#0f172a" }),
+        })
+      : box(kit, 6, 3.8, 0.25, {
+          mat: new THREE.MeshLambertMaterial({ color: "#0f172a" }),
+        });
+    put(monitor, HW.screen);
+    if (!flat) {
+      put(
+        box(kit, 0.5, 0.5, 0.5, { mat: kit.chip }),
+        new THREE.Vector3(13.2, 0.25, 0.6),
+      );
+      put(
+        box(kit, 2.4, 0.08, 1.6, { mat: kit.chip }),
+        new THREE.Vector3(13.2, 0.04, 0.9),
+      );
+    }
+    const screenTag = css(
+      "",
+      flat
+        ? iso(15, 0.6)
+        : HW.screen.clone().add(new THREE.Vector3(0, 0.3, 0.3)),
+    );
+    // Board wiring: SPI to the chipset, DMI to the CPU, memory channel, PCIe lanes to the SSD, display out.
+    const wy = flat ? 0.05 : 0.2;
+    const W = (a: Loc, b: Loc) =>
+      line([lift(HW[a], wy), lift(HW[b], wy)], wire);
+    const links = {
+      spi: W("flash", "pch"),
+      dmi: W("pch", "cpu"),
+      mem: W("cpu", "ram"),
+      pcie: W("cpu", "ssd"),
+      dp: line(
+        [
+          lift(HW.cpu, wy),
+          flat ? lift(HW.screen, wy) : new THREE.Vector3(9, 0.2, 0.6),
+          flat ? lift(HW.screen, wy) : new THREE.Vector3(13.2, 0.3, 0.6),
+        ],
+        wire,
+      ),
+    };
+    const tagAt = (loc: Loc, dz = 0) =>
+      flat
+        ? HW[loc].clone().add(new THREE.Vector3(2.1, 0, 2.1))
+        : HW[loc].clone().add(new THREE.Vector3(0, 0.4, 2.3 + dz));
+    css(`${name(L.flash)}<br/>${small("UEFI · NVRAM")}`, tagAt("flash", -1.1));
+    css(
+      name(L.battery),
+      flat
+        ? iso(-13.5, -8).add(new THREE.Vector3(1.5, 0, 1.5))
+        : new THREE.Vector3(-8.4, 0.4, 1.6),
+    );
+    css(
+      name(L.pch),
+      flat
+        ? tagAt("pch")
+        : HW.pch.clone().add(new THREE.Vector3(1.9, 0.4, 1.9)),
+    );
+    const cpuTag = css(
+      "",
+      flat
+        ? tagAt("cpu")
+        : HW.cpu.clone().add(new THREE.Vector3(1.2, 0.4, 3.1)),
+    );
+    css(
+      name(L.ram),
+      flat
+        ? tagAt("ram")
+        : HW.ram.clone().add(new THREE.Vector3(-1.6, 0.4, 3.0)),
+    );
+    css(name(L.ssd), tagAt("ssd", -0.8));
+    css(
+      name(L.monitor),
+      flat ? tagAt("screen") : new THREE.Vector3(13.2, 0.3, 2.4),
+    );
+    if (flat)
+      css(
+        `<span style="font-family:var(--font-tech);font-size:10.5px;font-weight:700;letter-spacing:.14em;color:var(--ink-soft)">HARDWARE</span>`,
+        iso(-19, -0.6),
+        [0, 0.5],
+      );
+
+    // ---- Plates: disk partitions and RAM contents ----
+    const parts = scenario.disk.parts;
+    // Positions of a partition row / RAM region row.
+    const PY = 6;
+    const PSTEP = flat ? 3.9 : 2.7;
+    const RSTEP = flat ? 1.3 : 1.05;
+    const partAt = (k: number) =>
+      flat
+        ? iso(9, 14 - k * PSTEP)
+        : new THREE.Vector3(6.5, PY + 0.1, -13.2 + k * PSTEP);
+    const regionAt = (k: number) =>
+      flat
+        ? iso(-9.5, 3.4 + k * RSTEP)
+        : new THREE.Vector3(-5.5, PY + 0.1, -4.9 - k * RSTEP);
+    const RAM_ROWS = 9;
+    if (flat) {
+      const frame = (
+        r0: number,
+        r1: number,
+        u0: number,
+        u1: number,
+        c: string,
+      ) =>
+        line(
+          [
+            iso(r0, u0, 0.02),
+            iso(r1, u0, 0.02),
+            iso(r1, u1, 0.02),
+            iso(r0, u1, 0.02),
+            iso(r0, u0, 0.02),
+          ],
+          new THREE.LineDashedMaterial({
+            color: c,
+            dashSize: 0.4,
+            gapSize: 0.25,
+          }),
+        );
+      frame(1, 17, 14 - (parts.length - 1) * PSTEP - 1.7, 15.7, "#2563eb");
+      frame(-17, -2, 2.4, 3.4 + RAM_ROWS * RSTEP, "#16a34a");
+      css(
+        `<span style="font-family:var(--font-tech);font-size:10.5px;font-weight:700;letter-spacing:.14em;color:var(--ink-soft)">${L.disk.toUpperCase()} · ${scenario.disk.scheme}</span>`,
+        iso(1.4, 16.4),
+        [0, 0.5],
+      );
+      css(
+        `<span style="font-family:var(--font-tech);font-size:10.5px;font-weight:700;letter-spacing:.14em;color:var(--ink-soft)">${L.memory.toUpperCase()}</span>`,
+        iso(-16.6, 4 + RAM_ROWS * RSTEP),
+        [0, 0.5],
+      );
+      line(
+        [
+          lift(HW.ssd, 0.05),
+          iso(8, 14 - (parts.length - 1) * PSTEP - 1.7, 0.05),
+        ],
+        beam,
+      );
+      line([lift(HW.ram, 0.05), iso(-5, 2.4, 0.05)], beam);
+    } else {
+      const plate = (
+        x: number,
+        z: number,
+        w: number,
+        d: number,
+        c: string,
+        title: string,
+        from: THREE.Vector3,
+      ) => {
+        const p = box(kit, w, 0.12, d, {
+          mat: new THREE.MeshLambertMaterial({ color: c }),
+        });
+        p.position.set(x, PY, z);
+        scene.add(p);
+        css(
+          `<span style="font-family:var(--font-tech);font-size:10.5px;font-weight:700;letter-spacing:.1em;color:var(--ink-soft)">${title.toUpperCase()}</span>`,
+          new THREE.Vector3(x - w / 2, PY + 0.2, z - d / 2 - 0.7),
+          [0, 0.5],
+        );
+        for (const [cx, cz] of [
+          [x - w / 2, z + d / 2],
+          [x + w / 2, z + d / 2],
+        ])
+          line([from.clone().setY(1), new THREE.Vector3(cx, PY, cz)], beam);
+      };
+      plate(
+        6.5,
+        -13.2 + ((parts.length - 1) * PSTEP) / 2,
+        11,
+        PSTEP * parts.length + 1.2,
+        "#1e3a8a",
+        `${L.disk} · ${scenario.disk.scheme}`,
+        HW.ssd,
+      );
+      plate(
+        -5.5,
+        -4.9 - ((RAM_ROWS - 1) * RSTEP) / 2,
+        8.6,
+        RAM_ROWS * RSTEP + 1.2,
+        "#166534",
+        L.memory,
+        HW.ram,
+      );
+    }
+    const partTags = parts.map((p, k) => {
+      const at = partAt(k);
+      const slab = box(
+        kit,
+        flat ? 14 : 10,
+        0.18,
+        flat ? PSTEP * 1.732 * 0.82 : 2.3,
+        { mat: new THREE.MeshLambertMaterial({ color: "#eef2ff" }) },
+      );
+      slab.position.copy(at);
+      if (flat) slab.rotation.y = Math.PI / 4;
+      scene.add(slab);
+      const tg = css(
+        "",
+        flat
+          ? iso(4.2, 14 - k * PSTEP + 1.2, 0.3)
+          : at.clone().add(new THREE.Vector3(-4.8, 0.2, -0.95)),
+        [0, 0],
+      );
+      tg.d.style.textAlign = "left";
+      return { p, at, tg, slab };
+    });
+    const regions = Array.from({ length: RAM_ROWS }, (_, k) => {
+      const at = regionAt(k);
+      const mat = new THREE.MeshLambertMaterial({ color: "#ffffff" });
+      const b = box(
+        kit,
+        flat ? 11 : 7.6,
+        0.16,
+        flat ? RSTEP * 1.732 * 0.78 : 0.85,
+        { mat },
+      );
+      b.position.copy(at);
+      if (flat) b.rotation.y = Math.PI / 4;
+      b.visible = false;
+      scene.add(b);
+      const tg = css("", at.clone().setY(at.y + 0.3));
+      return { b, mat, tg };
+    });
+    const ramMsg = css("", regionAt(2).setY(regionAt(2).y + 0.3));
+
+    // ---- Packet ----
+    const packet = new THREE.Mesh(
+      new THREE.BoxGeometry(0.7, 0.26, 0.5),
+      new THREE.MeshBasicMaterial({ color: palette.accent }),
+    );
+    packet.visible = false;
+    scene.add(packet);
+    const ptag = css("", new THREE.Vector3(), [0.5, 1.6]);
+    const mover = new Mover<null>();
+    const hot = new THREE.LineBasicMaterial({ color: palette.accent });
+    const py = flat ? 0.6 : 1.2;
+    const via = (a: Loc, b: Loc): THREE.Vector3[] => {
+      const P = (l: Loc) => lift(HW[l], py);
+      if ((a === "flash" || a === "nvram") && b === "cpu")
+        return [P("flash"), P("pch"), P("cpu")];
+      if (a === "flash" && b === "ram")
+        return [P("flash"), P("pch"), P("cpu"), P("ram")];
+      if (a === "ssd" && b === "ram") return [P("ssd"), P("cpu"), P("ram")];
+      if (a === "cpu" && b === "screen")
+        return flat
+          ? [P("cpu"), lift(HW.screen, py)]
+          : [P("cpu"), new THREE.Vector3(9, 1.2, 0.6), HW.screen.clone()];
+      return [P(a), P(b)];
+    };
+
+    let lastKey = "";
+    const update = () => {
+      const { step: s, labels: Lb } = latest.current;
+      const key = JSON.stringify(s);
+      if (key === lastKey) return;
+      lastKey = key;
+      cpuTag.d.innerHTML = `${name(Lb.cpu)}<br/>${small(s && s.mode !== "off" ? `${s.run}` : Lb.mode.off, s && s.mode !== "off" ? palette.accent : undefined)}<br/>${s && s.mode !== "off" ? small(`${Lb.mode[s.mode]} · ${Lb.priv[s.priv]}`) : ""}`;
+      const scr = s?.screen ?? "";
+      screenTag.d.innerHTML = scr
+        ? `<div style="font-family:var(--font-tech);font-size:${flat ? 11 : 10.5}px;color:${flat ? "var(--ink)" : "#e2e8f0"};text-align:center;white-space:pre-line">${Lb.screen[scr]}</div>`
+        : "";
+      // Disk plate.
+      partTags.forEach(({ p, tg, slab }) => {
+        const active = s?.file?.part === p.id;
+        (slab.userData.edges as THREE.LineSegments).material = active
+          ? hot
+          : kit.line;
+        const files = flat
+          ? p.files
+          : p.files.filter((f) => f === s?.file?.name);
+        tg.d.innerHTML = `<div style="font-family:var(--font-tech);font-size:11.5px;font-weight:700;color:#0f172a">${p.label}</div>${files.map((f) => `<div style="font-family:var(--font-tech);font-size:11px;${s?.file?.name === f ? `color:${palette.accent};font-weight:700` : "color:#475569"}">${s?.file?.name === f ? "▶ " : ""}${f}</div>`).join("")}`;
+      });
+      // RAM plate.
+      const ram = s?.ram ?? null;
+      ramMsg.d.innerHTML = ram
+        ? ""
+        : small(s && s.mode !== "off" ? Lb.notReady : "", "#475569");
+      regions.forEach((rg, k) => {
+        const r = ram?.[k];
+        rg.b.visible = !!r;
+        if (r) rg.mat.color.set(KIND[r.kind]);
+        rg.tg.d.innerHTML = r
+          ? `<span style="font-family:var(--font-tech);font-size:11px;font-weight:700;color:#0f172a">${r.label}</span>`
+          : "";
+      });
+      // Links and packet.
+      Object.values(links).forEach((l) => (l.material = wire));
+      const m = s?.move;
+      if (!m) {
+        mover.go([], 0);
+        packet.visible = false;
+        ptag.d.innerHTML = "";
+        return;
+      }
+      let path = via(m.from, m.to);
+      if (m.from === "ssd" && s?.file) {
+        const k = parts.findIndex((p) => p.id === s.file!.part);
+        if (k >= 0)
+          path = [
+            partAt(k).setY(flat ? py : PY + 0.5),
+            ...(flat ? [] : [HW.ssd.clone().setY(PY - 1)]),
+            ...path,
+          ];
+      }
+      if (m.to === "ram" && ram && ram.length) {
+        const top = regionAt(ram.length - 1);
+        path = [
+          ...path,
+          ...(flat ? [] : [HW.ram.clone().setY(PY - 1)]),
+          top.setY(flat ? py : PY + 0.5),
+        ];
+      }
+      mover.go([{ path, data: null }], budget.current * 1.2);
+      packet.visible = true;
+      ptag.d.innerHTML = `<b style="font-family:var(--font-tech);font-size:11px;color:var(--ink);background:var(--panel);padding:0 3px">${m.label}</b>`;
+      const pair = [m.from, m.to].sort().join("-");
+      if (pair.includes("flash") || pair.includes("nvram")) {
+        links.spi.material = hot;
+        links.dmi.material = hot;
+      }
+      if (pair.includes("ram")) links.mem.material = hot;
+      if (pair.includes("ssd")) links.pcie.material = hot;
+      if (pair.includes("screen")) links.dp.material = hot;
+    };
+
+    // ---- Camera ----
+    const FIT = flat
+      ? [iso(-19, 17), iso(18, 17), iso(18, -9), iso(-19, -9)]
+      : [
+          new THREE.Vector3(-9, 0, 6),
+          new THREE.Vector3(16, 0, 5),
+          new THREE.Vector3(16, 5, -2),
+          new THREE.Vector3(-10, PY, -15.5),
+          new THREE.Vector3(12.5, PY, -15.5),
+          new THREE.Vector3(-10, PY, -3.5),
+        ];
+    const HOME = flat
+      ? new THREE.Vector3(30, 30, 30)
+      : new THREE.Vector3(12, 30, 34);
+    const TARGET = flat
+      ? new THREE.Vector3(0, 0, 0)
+      : new THREE.Vector3(1, 2, -4);
+    const fit = () => {
+      camera.updateMatrixWorld();
+      const right = new THREE.Vector3().setFromMatrixColumn(
+        camera.matrixWorld,
+        0,
+      );
+      const upv = new THREE.Vector3().setFromMatrixColumn(
+        camera.matrixWorld,
+        1,
+      );
+      let [a, b, c, d] = [Infinity, -Infinity, Infinity, -Infinity];
+      for (const p of FIT) {
+        const v = p.clone().sub(camera.position);
+        a = Math.min(a, v.dot(right));
+        b = Math.max(b, v.dot(right));
+        c = Math.min(c, v.dot(upv));
+        d = Math.max(d, v.dot(upv));
+      }
+      let w = b - a + 1;
+      let h = d - c + 1;
+      const aspect = el.clientWidth / Math.max(1, el.clientHeight);
+      if (w / h < aspect) w = h * aspect;
+      else h = w / aspect;
+      Object.assign(camera, {
+        left: (a + b) / 2 - w / 2,
+        right: (a + b) / 2 + w / 2,
+        top: (c + d) / 2 + h / 2,
+        bottom: (c + d) / 2 - h / 2,
+      });
+      camera.updateProjectionMatrix();
+    };
+    const home = () => {
+      camera.position.copy(HOME);
+      camera.zoom = 1;
+      camera.lookAt(TARGET);
+      controls.target.copy(TARGET);
+      controls.update();
+      fit();
+    };
+    let size = "";
+    const resize = () => {
+      size = `${el.clientWidth}x${el.clientHeight}`;
+      renderer.setSize(el.clientWidth, el.clientHeight);
+      labelRenderer.setSize(el.clientWidth, el.clientHeight);
+      fit();
+    };
+    let raf = 0;
+    const loop = () => {
+      raf = requestAnimationFrame(loop);
+      if (size !== `${el.clientWidth}x${el.clientHeight}`) resize();
+      controls.update();
+      update();
+      if (mover.active) {
+        const leg = mover.tick(performance.now());
+        packet.position.copy(mover.pos);
+        ptag.o.position.copy(mover.pos);
+        if (!leg) {
+          packet.visible = false;
+          ptag.d.innerHTML = "";
+        }
+      }
+      renderer.render(scene, camera);
+      labelRenderer.render(scene, camera);
+    };
+    api.current = {
+      zoom: (f) => {
+        camera.zoom = THREE.MathUtils.clamp(
+          camera.zoom * f,
+          controls.minZoom,
+          controls.maxZoom,
+        );
+        camera.updateProjectionMatrix();
+      },
+      reset: home,
+    };
+    resize();
+    home();
+    raf = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(raf);
+      controls.dispose();
+      scene.traverse((o) => (o as THREE.Mesh).geometry?.dispose?.());
+      renderer.dispose();
+      el.removeChild(renderer.domElement);
+      el.removeChild(labelRenderer.domElement);
+      api.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dark, scenario.id, flat]);
+
+  const btn =
+    "grid h-8 w-8 place-items-center border border-border bg-surface text-muted hover:text-text";
+  return (
+    <div
+      className="relative h-full min-h-0 w-full overflow-hidden"
+      role="img"
+      aria-label={labels.hint}
+    >
+      <div
+        ref={host}
+        className="absolute inset-0 cursor-grab active:cursor-grabbing"
+      />
+      <div className="absolute bottom-3 end-3 flex flex-col">
+        <button
+          className={btn}
+          onClick={() => api.current?.zoom(1.25)}
+          aria-label={labels.zoomIn}
+          title={labels.zoomIn}
+        >
+          <Plus size={15} />
+        </button>
+        <button
+          className={`${btn} border-t-0`}
+          onClick={() => api.current?.zoom(0.8)}
+          aria-label={labels.zoomOut}
+          title={labels.zoomOut}
+        >
+          <Minus size={15} />
+        </button>
+        <button
+          className={`${btn} border-t-0`}
+          onClick={() => api.current?.reset()}
+          aria-label={labels.resetView}
+          title={labels.resetView}
+        >
+          <Maximize2 size={14} />
+        </button>
+      </div>
+    </div>
+  );
+}
