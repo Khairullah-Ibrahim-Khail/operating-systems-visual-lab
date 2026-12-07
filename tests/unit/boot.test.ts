@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { BOOT_SCENARIOS, INVOLVED } from "@/simulations/boot/engine";
+import {
+  BOOT_SCENARIOS,
+  FAILURES,
+  INVOLVED,
+  withFailure,
+} from "@/simulations/boot/engine";
+import { en as ui } from "@/i18n/locales/en/ui";
 
 const sc = (id: string) => BOOT_SCENARIOS.find((s) => s.id === id)!;
 
@@ -128,5 +134,58 @@ describe("boot process", () => {
   it("dual boot: GRUB chainloads the Windows Boot Manager after the menu choice", () => {
     const keys = sc("dual-boot").steps.map((s) => s.key);
     expect(keys.indexOf("chainload")).toBe(keys.indexOf("grubMenuDual") + 1);
+  });
+
+  it("every failure breaks a real step of its path, and fatal ones stop the boot", () => {
+    for (const f of FAILURES) {
+      const base = sc(f.scenario);
+      expect(
+        base.steps.some((s) => s.key === f.at),
+        f.id,
+      ).toBe(true);
+      const steps = withFailure(base, f);
+      const i = steps.findIndex((s) => s.key === `fail.${f.id}`);
+      expect(steps[i + 1].key).toBe(`next.${f.id}`);
+      if (f.fatal) expect(steps.length).toBe(i + 2);
+      else expect(steps.at(-1)!.key).toBe(base.steps.at(-1)!.key);
+      if (f.missing)
+        expect(
+          base.disk.parts.find((p) => p.id === f.missing!.part)?.files,
+          f.id,
+        ).toContain(f.missing.name);
+      // A load that failed adds nothing to RAM.
+      if (!f.loaded)
+        expect(steps[i].ram).toEqual(i > 0 ? steps[i - 1].ram : null);
+    }
+  });
+
+  it("every failure has its name, explanations, causes and recovery written", () => {
+    const texts = (
+      ui as unknown as {
+        boot: { failure: Record<string, Record<string, string>> };
+      }
+    ).boot.failure;
+    for (const f of FAILURES)
+      for (const k of [
+        "name",
+        "failTitle",
+        "failBody",
+        "nextTitle",
+        "nextBody",
+        "causes",
+        "recovery",
+      ])
+        expect(texts[f.id]?.[k], `${f.id}.${k}`).toBeTruthy();
+  });
+
+  it("every step of every path has its title and explanation written", () => {
+    const steps = (
+      ui as unknown as {
+        boot: { step: Record<string, { title: string; body: string }> };
+      }
+    ).boot.step;
+    for (const s of BOOT_SCENARIOS)
+      for (const st of s.steps)
+        expect(steps[st.key]?.body, `${s.id}/${st.key}`).toBeTruthy();
   });
 });

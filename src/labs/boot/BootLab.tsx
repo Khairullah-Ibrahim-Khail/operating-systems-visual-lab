@@ -4,9 +4,11 @@ import { useI18n } from "@/i18n/I18nProvider";
 import type { MessageKey } from "@/i18n/translate";
 import {
   BOOT_SCENARIOS,
-  INVOLVED,
+  FAILURES,
   PARTS,
   cpuBits,
+  involvedOf,
+  withFailure,
   type Loc,
 } from "@/simulations/boot/engine";
 import { useStepPlayer } from "@/animations/hooks/useStepPlayer";
@@ -50,11 +52,30 @@ export default function BootLab() {
       ? (params.get("pick") as Loc)
       : null,
   );
-  const player = useStepPlayer(sc.steps.length, 2200, id);
+  // A failure the learner introduced into this path (or none).
+  const [failId, setFailId] = useState<string | null>(() => params.get("fail"));
+  const failure = FAILURES.find((f) => f.id === failId && f.scenario === id);
+  const steps = useMemo(
+    () => (failure ? withFailure(sc, failure) : sc.steps),
+    [sc, failure],
+  );
+  const player = useStepPlayer(
+    steps.length,
+    2200,
+    `${id}|${failure?.id ?? ""}`,
+  );
   usePlaybackKeys(player);
+  // When a failure is chosen, jump to the step just before it fails.
+  useEffect(() => {
+    if (!failure) return;
+    const i = steps.findIndex((s) => s.fail);
+    const tm = setTimeout(() => player.seek(Math.max(0, i - 1)), 0);
+    return () => clearTimeout(tm);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [failure?.id]);
   useEffect(() => {
     const n = Number(params.get("step"));
-    if (n > 0) player.seek(Math.min(n, sc.steps.length) - 1);
+    if (n > 0) setTimeout(() => player.seek(Math.min(n, steps.length) - 1), 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [panels, setPanels] = useState<Record<PanelKey, boolean>>({
@@ -62,9 +83,20 @@ export default function BootLab() {
     right: true,
     bottom: false,
   });
-  const step = sc.steps[player.index] ?? null;
+  const step = steps[player.index] ?? null;
+  const isFail =
+    !!step && (step.key.startsWith("fail.") || step.key.startsWith("next."));
+  const title = (st: typeof step) =>
+    st && failure && st.key.startsWith("fail.")
+      ? k(`failure.${failure.id}.failTitle`)
+      : st && failure && st.key.startsWith("next.")
+        ? k(`failure.${failure.id}.nextTitle`)
+        : st
+          ? k(`step.${st.key}.title`)
+          : "";
   const choose = (x: typeof id) => {
     setId(x);
+    setFailId(null);
     setParams((p) => {
       p.set("scenario", x);
       p.delete("step");
@@ -146,7 +178,7 @@ export default function BootLab() {
       <ExplorerHeader
         subject={k(`scenario.${id}.title`)}
         topic={k("topic")}
-        steps={sc.steps.length}
+        steps={steps.length}
         index={player.index}
         panels={panels}
         onTogglePanel={(p) => setPanels((x) => ({ ...x, [p]: !x[p] }))}
@@ -179,11 +211,38 @@ export default function BootLab() {
                 </ul>
               </div>
             ))}
+            {FAILURES.some((f) => f.scenario === id) && (
+              <>
+                <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.08em] text-ink">
+                  {k("diag.pick")}
+                </h3>
+                <ul className="mt-1 space-y-0.5 text-[12px]">
+                  <li>
+                    <button
+                      onClick={() => setFailId(null)}
+                      className={`w-full px-2 py-0.5 text-start ${!failure ? "font-bold text-ink" : "text-ink-soft hover:text-ink"}`}
+                    >
+                      {k("diag.none")}
+                    </button>
+                  </li>
+                  {FAILURES.filter((f) => f.scenario === id).map((f) => (
+                    <li key={f.id}>
+                      <button
+                        onClick={() => setFailId(f.id)}
+                        className={`w-full border-s-2 px-2 py-0.5 text-start ${failure?.id === f.id ? "border-danger bg-danger/10 font-bold text-danger" : "border-transparent text-ink-soft hover:text-ink"}`}
+                      >
+                        {k(`failure.${f.id}.name`)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.08em] text-ink">
               {k("stages")}
             </h3>
             <ol className="mt-1 space-y-0.5 text-[12px]">
-              {sc.steps.map((s, i) => (
+              {steps.map((s, i) => (
                 <li key={i}>
                   <button
                     onClick={() => player.seek(i)}
@@ -196,7 +255,7 @@ export default function BootLab() {
                       }}
                       aria-hidden
                     />
-                    {i + 1}. {k(`step.${s.key}.title`)}
+                    {i + 1}. {title(s)}
                   </button>
                 </li>
               ))}
@@ -222,7 +281,8 @@ export default function BootLab() {
             <MotionBudget.Provider value={budgetFor(2200, player.speed)}>
               {webgl ? (
                 <BootScene
-                  prev={sc.steps[player.index - 1] ?? null}
+                  prev={steps[player.index - 1] ?? null}
+                  failure={failure}
                   scenario={sc}
                   step={step}
                   flat={flat}
@@ -250,7 +310,7 @@ export default function BootLab() {
             aria-live="polite"
           >
             <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-soft">
-              {t("explorer.panelStep")} · {player.index + 1} / {sc.steps.length}
+              {t("explorer.panelStep")} · {player.index + 1} / {steps.length}
             </div>
             {step && (
               <>
@@ -263,11 +323,66 @@ export default function BootLab() {
                 <h3
                   className={`mt-0.5 text-xl font-bold uppercase tracking-[0.06em] ${step.fail ? "text-danger" : "text-ink"}`}
                 >
-                  {k(`step.${step.key}.title`)}
+                  {title(step)}
                 </h3>
                 <p className="mt-2 text-[13px] leading-relaxed text-ink">
-                  {k(`step.${step.key}.body`)}
+                  {isFail && failure
+                    ? k(
+                        `failure.${failure.id}.${step.key.startsWith("fail.") ? "failBody" : "nextBody"}`,
+                      )
+                    : k(`step.${step.key}.body`)}
                 </p>
+                {isFail && failure && (
+                  <div className="mt-3 border border-danger bg-xbg p-3 text-[12px] text-ink">
+                    <div className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-danger">
+                      {k("diag.title")}
+                    </div>
+                    <dl className="mt-1 grid grid-cols-[7.5rem_1fr] gap-x-2 gap-y-1">
+                      <dt className="text-ink-soft">{k("diag.stage")}</dt>
+                      <dd>{k(`stage.${step.stage}`)}</dd>
+                      <dt className="text-ink-soft">{k("diag.component")}</dt>
+                      <dd>
+                        {pn(failure.part)} ·{" "}
+                        {steps.find((x) => x.key.startsWith("fail."))?.run}
+                      </dd>
+                      <dt className="text-ink-soft">{k("diag.message")}</dt>
+                      <dd className="whitespace-pre-line font-mono text-[11.5px] text-danger">
+                        {failure.message}
+                      </dd>
+                      <dt className="text-ink-soft">{k("diag.next")}</dt>
+                      <dd>
+                        {failure.nextRun}
+                        {failure.fatal ? "" : ` (${k("diag.recovers")})`}
+                      </dd>
+                    </dl>
+                    <div className="mt-2 text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                      {k("diag.causes")}
+                    </div>
+                    <ul className="mt-0.5 list-disc ps-4 leading-snug">
+                      {k(`failure.${failure.id}.causes`)
+                        .split("\n")
+                        .map((x) => (
+                          <li key={x}>{x}</li>
+                        ))}
+                    </ul>
+                    <div className="mt-2 text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                      {k("diag.recovery")}
+                    </div>
+                    <ul className="mt-0.5 list-disc ps-4 font-mono text-[11.5px] leading-snug">
+                      {k(`failure.${failure.id}.recovery`)
+                        .split("\n")
+                        .map((x) => (
+                          <li key={x}>{x}</li>
+                        ))}
+                    </ul>
+                    <button
+                      onClick={() => setFailId(null)}
+                      className="mt-3 border border-play bg-play px-3 py-1.5 text-[11.5px] font-bold uppercase tracking-[0.08em] text-white hover:opacity-90"
+                    >
+                      {k("diag.fix")}
+                    </button>
+                  </div>
+                )}
                 {step.measure && (
                   <div className="mt-3 border-s-2 border-[#7c3aed] bg-xbg p-2">
                     <div className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-[#7c3aed]">
@@ -305,7 +420,7 @@ export default function BootLab() {
                 {picked && (
                   <Inspector
                     part={picked}
-                    used={!!INVOLVED[step.key]?.hw.includes(picked)}
+                    used={involvedOf(step, failure).hw.includes(picked)}
                     data={
                       step.move &&
                       (step.move.from === picked ||
@@ -346,21 +461,23 @@ export default function BootLab() {
                     {k("inspect.hint")}
                   </p>
                 )}
-                {INVOLVED[step.key] && (
+                {involvedOf(step, failure).hw.length > 0 && (
                   <>
                     <h4 className="mt-4 text-[11px] font-bold uppercase tracking-[0.1em] text-ink-soft">
                       {k("hwUsed")}
                     </h4>
                     <p className="mt-1 text-[12px] text-ink">
-                      {INVOLVED[step.key].hw
-                        .map((h) => k(`part.${h === "screen" ? "monitor" : h}`))
+                      {involvedOf(step, failure)
+                        .hw.map((h) =>
+                          k(`part.${h === "screen" ? "monitor" : h}`),
+                        )
                         .join(" · ")}
                     </p>
                     <h4 className="mt-3 text-[11px] font-bold uppercase tracking-[0.1em] text-ink-soft">
                       {k("swUsed")}
                     </h4>
                     <ul className="mt-1 list-disc ps-4 text-[12px] leading-snug text-ink">
-                      {INVOLVED[step.key].sw.map((x) => (
+                      {involvedOf(step, failure).sw.map((x) => (
                         <li key={x}>{x}</li>
                       ))}
                     </ul>

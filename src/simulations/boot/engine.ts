@@ -57,7 +57,7 @@ export interface BootStep {
   /** Data or control moving in this step. */
   move?: { from: Loc; to: Loc; label: string };
   /** File read from the disk in this step. */
-  file?: { part: string; name: string };
+  file?: { part: string; name: string; missing?: boolean };
   /** RAM contents after this step (bottom to top). `null` = RAM not usable yet. */
   ram: Region[] | null;
   screen: string;
@@ -66,6 +66,10 @@ export interface BootStep {
   measure?: string[];
   /** This step is a failure (shown in red). */
   fail?: boolean;
+  /** For a failure step: the normal step it replaces. */
+  baseKey?: string;
+  /** Text on the screen instead of a standard screen (error messages). */
+  screenText?: string;
 }
 
 export type ScenarioId =
@@ -2153,3 +2157,283 @@ Object.assign(INVOLVED, {
     ],
   },
 });
+
+// ---------------------------------------------------------------------------
+// Boot failures: break one step of a path and see what happens next
+// ---------------------------------------------------------------------------
+
+export interface Failure {
+  id: string;
+  scenario: ScenarioId;
+  /** The step that fails. */
+  at: string;
+  /** The hardware part involved. */
+  part: Loc;
+  /** Fatal: the boot stops at the next step. Non-fatal: the boot recovers and continues. */
+  fatal: boolean;
+  /** What appears on the screen when it fails. */
+  message: string;
+  /** What runs next, and what the screen shows then. */
+  nextRun: string;
+  nextPriv?: Priv;
+  nextScreen: string;
+  /** The load in this step still happened (only the follow-up is affected). */
+  loaded?: boolean;
+  /** The file that is missing or damaged. */
+  missing?: { part: string; name: string };
+}
+
+export const FAILURES: Failure[] = [
+  {
+    id: "noBootDevice",
+    scenario: "uefi-linux",
+    at: "loadGrub",
+    part: "ssd",
+    fatal: true,
+    message: "Boot0001 ubuntu: Not Found\nNo bootable device found.",
+    nextRun: "UEFI firmware setup",
+    nextScreen: "No bootable device found.\nPress F2 to enter Setup.",
+  },
+  {
+    id: "missingEfiEntry",
+    scenario: "uefi-linux",
+    at: "bds",
+    part: "flash",
+    fatal: false,
+    message: "BootOrder is empty (the ubuntu entry is gone).",
+    nextRun: "UEFI boot manager → \\EFI\\BOOT\\BOOTX64.EFI",
+    nextScreen: "Booting the fallback path\n\\EFI\\BOOT\\BOOTX64.EFI",
+  },
+  {
+    id: "missingEsp",
+    scenario: "uefi-linux",
+    at: "loadGrub",
+    part: "ssd",
+    fatal: true,
+    message: "No EFI System Partition on the disk.",
+    nextRun: "UEFI firmware setup",
+    nextScreen: "No bootable device found.\nPress F2 to enter Setup.",
+  },
+  {
+    id: "corruptGpt",
+    scenario: "uefi-linux",
+    at: "loadGrub",
+    part: "ssd",
+    fatal: false,
+    loaded: true,
+    message: "Primary GPT header CRC32 mismatch (LBA 1).",
+    nextRun: "UEFI boot manager (backup GPT)",
+    nextScreen: "GPT: using the backup header\nat the last sector of the disk",
+  },
+  {
+    id: "missingBootloader",
+    missing: { part: "esp", name: "\\EFI\\ubuntu\\grubx64.efi" },
+    scenario: "uefi-linux",
+    at: "loadGrub",
+    part: "ssd",
+    fatal: true,
+    message:
+      "Failed to open \\EFI\\ubuntu\\grubx64.efi - Not Found\nFailed to load image \\EFI\\ubuntu\\grubx64.efi: Not Found\nstart_image() returned Not Found",
+    nextRun: "UEFI firmware setup",
+    nextScreen: "No bootable device found.\nPress F2 to enter Setup.",
+  },
+  {
+    id: "corruptGrubCfg",
+    missing: { part: "root", name: "/boot/grub/grub.cfg" },
+    scenario: "uefi-linux",
+    at: "grubMenu",
+    part: "ssd",
+    fatal: true,
+    message: "error: file `/boot/grub/grub.cfg' not found.",
+    nextRun: "GRUB command line",
+    nextPriv: "firmware",
+    nextScreen:
+      "GNU GRUB  version 2.12\nMinimal BASH-like line editing is supported.\ngrub> _",
+  },
+  {
+    id: "missingKernel",
+    missing: { part: "root", name: "/boot/vmlinuz" },
+    scenario: "uefi-linux",
+    at: "loadLinux",
+    part: "ssd",
+    fatal: true,
+    message:
+      "error: file `/boot/vmlinuz' not found.\nerror: you need to load the kernel first.\nPress any key to continue...",
+    nextRun: "GRUB menu",
+    nextPriv: "firmware",
+    nextScreen: "GRUB\n▶ Ubuntu\n  Advanced options (older kernels)",
+  },
+  {
+    id: "missingInitramfs",
+    missing: { part: "root", name: "/boot/initrd.img" },
+    scenario: "uefi-linux",
+    at: "loadLinux",
+    part: "ssd",
+    fatal: true,
+    loaded: true,
+    message: "error: file `/boot/initrd.img' not found.",
+    nextRun: "Linux kernel (no initramfs)",
+    nextPriv: "kernel",
+    nextScreen:
+      "Kernel panic - not syncing: VFS: Unable to mount\nroot fs on unknown-block(0,0)",
+  },
+  {
+    id: "rootNotFound",
+    scenario: "uefi-linux",
+    at: "initramfs",
+    part: "ssd",
+    fatal: true,
+    message:
+      "Gave up waiting for root file system device.\nALERT! UUID=3f9c…e21a does not exist. Dropping to a shell!",
+    nextRun: "BusyBox shell (initramfs)",
+    nextScreen: "BusyBox v1.36 built-in shell (ash)\n(initramfs) _",
+  },
+  {
+    id: "driverFail",
+    scenario: "uefi-linux",
+    at: "initramfs",
+    part: "ssd",
+    fatal: true,
+    message: "ALERT! /dev/nvme0n1p2 does not exist. Dropping to a shell!",
+    nextRun: "BusyBox shell (initramfs)",
+    nextScreen:
+      "(initramfs) ls /dev/nvme*\nls: /dev/nvme*: No such file or directory",
+  },
+  {
+    id: "fsCorruption",
+    scenario: "uefi-linux",
+    at: "initramfs",
+    part: "ssd",
+    fatal: true,
+    message:
+      "/dev/nvme0n1p2 contains a file system with errors, check forced.\nUNEXPECTED INCONSISTENCY; RUN fsck MANUALLY.",
+    nextRun: "BusyBox shell (initramfs)",
+    nextScreen: "fsck exited with status code 4\n(initramfs) _",
+  },
+  {
+    id: "kernelPanic",
+    missing: { part: "root", name: "/sbin/init → systemd" },
+    scenario: "uefi-linux",
+    at: "systemd",
+    part: "cpu",
+    fatal: true,
+    message: "Run /sbin/init as init process … failed (error -2)",
+    nextRun: "Linux kernel (panic)",
+    nextPriv: "kernel",
+    nextScreen:
+      "Kernel panic - not syncing: No working init found.\nTry passing init= option to kernel.",
+  },
+  {
+    id: "serviceFail",
+    scenario: "uefi-linux",
+    at: "units",
+    part: "cpu",
+    fatal: false,
+    loaded: true,
+    message:
+      "[FAILED] Failed to start NetworkManager.service - Network Manager.",
+    nextRun: "systemd (continues with the other units)",
+    nextScreen: "See 'systemctl status NetworkManager.service'\nfor details.",
+  },
+  {
+    id: "corruptMbr",
+    scenario: "bios-mbr",
+    at: "mbr",
+    part: "ssd",
+    fatal: true,
+    message: "Sector 0 does not end with 55AA.",
+    nextRun: "BIOS",
+    nextScreen:
+      "Reboot and Select proper Boot device\nor Insert Boot Media in selected Boot device\nand press a key_",
+  },
+  {
+    id: "invalidSignature",
+    scenario: "secure-boot",
+    at: "sbVerifyGrub",
+    part: "ssd",
+    fatal: true,
+    message: "Verification failed: (0x1A) Security Violation",
+    nextRun: "shim (MOK manager offered)",
+    nextScreen:
+      "Failed to boot both default and fallback entries.\nPress any key to enter MOK management.",
+  },
+  {
+    id: "bcdError",
+    missing: { part: "esp", name: "\\EFI\\Microsoft\\Boot\\BCD" },
+    scenario: "uefi-windows",
+    at: "bootmgr",
+    part: "ssd",
+    fatal: true,
+    message: "File: \\EFI\\Microsoft\\Boot\\BCD\nError code: 0xc000000f",
+    nextRun: "Windows Boot Manager (recovery screen)",
+    nextScreen:
+      "Recovery\nYour PC/Device needs to be repaired.\nPress Enter to try again, F8 for Startup Settings",
+  },
+  {
+    id: "winBootFail",
+    scenario: "uefi-windows",
+    at: "ntInit",
+    part: "ssd",
+    fatal: true,
+    message:
+      "Your PC ran into a problem and needs to restart.\nStop code: INACCESSIBLE BOOT DEVICE",
+    nextRun: "Windows Recovery Environment (WinRE)",
+    nextScreen: "Preparing Automatic Repair\nDiagnosing your PC",
+  },
+  {
+    id: "bootmgrMissing",
+    missing: { part: "sysres", name: "\\bootmgr" },
+    scenario: "bios-windows",
+    at: "bootmgrBios",
+    part: "ssd",
+    fatal: true,
+    message: "BOOTMGR is missing\nPress Ctrl+Alt+Del to restart",
+    nextRun: "volume boot record (halted)",
+    nextScreen: "BOOTMGR is missing\nPress Ctrl+Alt+Del to restart",
+  },
+];
+
+/** The steps of a path with one failure introduced. */
+export function withFailure(sc: BootScenario, f: Failure): BootStep[] {
+  const i = sc.steps.findIndex((s) => s.key === f.at);
+  const base = sc.steps[i];
+  const prevRam = i > 0 ? sc.steps[i - 1].ram : null;
+  const failStep: BootStep = {
+    ...base,
+    key: `fail.${f.id}`,
+    baseKey: base.key,
+    fail: true,
+    ram: f.loaded ? base.ram : prevRam,
+    move: base.move
+      ? { ...base.move, label: `${f.loaded ? "" : "✗ "}${base.move.label}` }
+      : undefined,
+    screenText: f.message,
+    measure: undefined,
+    file: f.missing ? { ...f.missing, missing: true } : base.file,
+  };
+  const next: BootStep = {
+    ...failStep,
+    key: `next.${f.id}`,
+    fail: f.fatal,
+    run: f.nextRun,
+    priv: f.nextPriv ?? (base.priv === "user" ? "user" : base.priv),
+    move: { from: "cpu", to: "screen", label: f.fatal ? "error" : "continue" },
+    file: undefined,
+    screenText: f.nextScreen,
+  };
+  return f.fatal
+    ? [...sc.steps.slice(0, i), failStep, next]
+    : [...sc.steps.slice(0, i), failStep, next, ...sc.steps.slice(i + 1)];
+}
+
+/** Hardware and software used by a step, also for failure steps. */
+export function involvedOf(
+  step: BootStep,
+  failure?: Failure,
+): { hw: Loc[]; sw: string[] } {
+  if (step.key.startsWith("next.") && failure)
+    return { hw: [failure.part, "cpu", "gpu", "screen"], sw: [step.run] };
+  return (
+    INVOLVED[step.key] ?? INVOLVED[step.baseKey ?? ""] ?? { hw: [], sw: [] }
+  );
+}

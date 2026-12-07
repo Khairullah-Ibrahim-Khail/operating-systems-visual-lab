@@ -7,7 +7,8 @@ import {
 } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 import { Maximize2, Minus, Plus } from "lucide-react";
 import {
-  INVOLVED,
+  involvedOf,
+  type Failure,
   type BootScenario,
   type BootStep,
   type Loc,
@@ -93,6 +94,7 @@ export function BootScene({
   step,
   prev = null,
   picked = null,
+  failure,
   onPick,
   flat,
   labels,
@@ -103,6 +105,8 @@ export function BootScene({
   prev?: BootStep | null;
   /** The part shown in the inspector, and the click handler that selects one. */
   picked?: Loc | null;
+  /** The failure introduced, if any (to outline the parts of its follow-up step). */
+  failure?: Failure;
   onPick?: (l: Loc | null) => void;
   flat: boolean;
   labels: BootLabels;
@@ -113,8 +117,8 @@ export function BootScene({
   const api = useRef<{ zoom: (f: number) => void; reset: () => void } | null>(
     null,
   );
-  const latest = useRef({ step, prev, labels, picked, onPick });
-  latest.current = { step, prev, labels, picked, onPick };
+  const latest = useRef({ step, prev, labels, picked, onPick, failure });
+  latest.current = { step, prev, labels, picked, onPick, failure };
   const [dark, setDark] = useState(() =>
     document.documentElement.classList.contains("dark"),
   );
@@ -819,6 +823,7 @@ export function BootScene({
     const ptag = css("", new THREE.Vector3(), [0.5, 1.6]);
     const mover = new Mover<null>();
     const hot = new THREE.LineBasicMaterial({ color: palette.accent });
+    const hotFail = new THREE.LineBasicMaterial({ color: "#dc2626" });
     const py = flat ? 0.6 : 1.2;
     const via = (a: Loc, b: Loc): THREE.Vector3[] => {
       const P = (l: Loc) => lift(HW[l], py);
@@ -864,9 +869,16 @@ export function BootScene({
       if (key === lastKey) return;
       lastKey = key;
       cpuTag.d.innerHTML = `${name(Lb.cpu)}<br/>${small(s && s.mode !== "off" ? `${s.run}` : Lb.mode.off, s && s.mode !== "off" ? palette.accent : undefined)}<br/>${s && s.mode !== "off" ? small(`${Lb.mode[s.mode]} · ${Lb.priv[s.priv]}`) : ""}`;
-      const scr = s?.screen ?? "";
+      const scr = s?.screenText ?? (s?.screen ? Lb.screen[s.screen] : "");
+      const scrColor = s?.fail
+        ? flat
+          ? "#dc2626"
+          : "#fca5a5"
+        : flat
+          ? "var(--ink)"
+          : "#e2e8f0";
       screenTag.d.innerHTML = scr
-        ? `<div style="font-family:var(--font-tech);font-size:${flat ? 11 : 10.5}px;color:${flat ? "var(--ink)" : "#e2e8f0"};text-align:center;white-space:pre-line">${Lb.screen[scr]}</div>`
+        ? `<div style="font-family:var(--font-tech);font-size:${flat ? 11 : 10.5}px;color:${scrColor};text-align:center;white-space:pre-line">${scr.replace(/</g, "&lt;")}</div>`
         : "";
       // Disk plate.
       partTags.forEach(({ p, tg, slab }) => {
@@ -877,7 +889,7 @@ export function BootScene({
         const files = flat
           ? p.files
           : p.files.filter((f) => f === s?.file?.name);
-        tg.d.innerHTML = `<div style="font-family:var(--font-tech);font-size:11.5px;font-weight:700;color:#0f172a">${p.label}</div>${files.map((f) => `<div style="font-family:var(--font-tech);font-size:11px;${s?.file?.name === f ? `color:${palette.accent};font-weight:700` : "color:#475569"}">${s?.file?.name === f ? "▶ " : ""}${f}</div>`).join("")}`;
+        tg.d.innerHTML = `<div style="font-family:var(--font-tech);font-size:11.5px;font-weight:700;color:#0f172a">${p.label}</div>${files.map((f) => `<div style="font-family:var(--font-tech);font-size:11px;${s?.file?.name === f ? (s.file.missing ? "color:#dc2626;font-weight:700;text-decoration:line-through" : `color:${palette.accent};font-weight:700`) : "color:#475569"}">${s?.file?.name === f ? (s.file.missing ? "✗ " : "▶ ") : ""}${f}</div>`).join("")}`;
       });
       // RAM plate.
       const ram = s?.ram ?? null;
@@ -900,7 +912,7 @@ export function BootScene({
           : "";
       });
       // Every part this step uses.
-      const inv = s ? INVOLVED[s.key] : undefined;
+      const inv = s ? involvedOf(s, latest.current.failure) : undefined;
       (Object.keys(rings) as Loc[]).forEach(
         (l) => (rings[l].visible = !!inv?.hw.includes(l)),
       );
@@ -912,7 +924,7 @@ export function BootScene({
           o.traverse((c) => {
             if (!(c instanceof THREE.LineSegments)) return;
             c.userData.base ??= c.material;
-            c.material = on ? hot : c.userData.base;
+            c.material = on ? (s?.fail ? hotFail : hot) : c.userData.base;
           }),
         );
       });
