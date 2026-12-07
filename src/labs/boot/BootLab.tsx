@@ -2,7 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { MessageKey } from "@/i18n/translate";
-import { BOOT_SCENARIOS, INVOLVED } from "@/simulations/boot/engine";
+import {
+  BOOT_SCENARIOS,
+  INVOLVED,
+  PARTS,
+  cpuBits,
+  type Loc,
+} from "@/simulations/boot/engine";
 import { useStepPlayer } from "@/animations/hooks/useStepPlayer";
 import { usePlaybackKeys } from "@/animations/hooks/usePlaybackKeys";
 import {
@@ -28,6 +34,8 @@ export default function BootLab() {
   const { t } = useI18n();
   const k = (key: string, p?: Record<string, string | number>) =>
     t(`boot.${key}` as MessageKey, p);
+  const partName = (l: Loc) =>
+    k(`part.${l === "screen" ? "monitor" : l === "nvram" ? "flash" : l}`);
   const [params, setParams] = useSearchParams();
   const [id, setId] = useState(
     () =>
@@ -39,6 +47,11 @@ export default function BootLab() {
   const sc = BOOT_SCENARIOS.find((s) => s.id === id)!;
   const webgl = useMemo(() => canUseWebGL(), []);
   const [flat, setFlat] = useState(() => params.get("view") === "2d");
+  const [picked, setPicked] = useState<Loc | null>(() =>
+    PARTS.includes(params.get("pick") as Loc)
+      ? (params.get("pick") as Loc)
+      : null,
+  );
   const player = useStepPlayer(sc.steps.length, 2200, id);
   usePlaybackKeys(player);
   useEffect(() => {
@@ -190,6 +203,8 @@ export default function BootLab() {
                   step={step}
                   flat={flat}
                   labels={labels}
+                  picked={picked}
+                  onPick={setPicked}
                 />
               ) : (
                 <ul className="p-4 text-[13px] text-ink">
@@ -249,6 +264,50 @@ export default function BootLab() {
                     )}
                   </tbody>
                 </table>
+                {picked && (
+                  <Inspector
+                    part={picked}
+                    used={!!INVOLVED[step.key]?.hw.includes(picked)}
+                    data={
+                      step.move &&
+                      (step.move.from === picked ||
+                        step.move.to === picked ||
+                        (picked === "flash" && step.move.from === "nvram"))
+                        ? `${step.move.label} (${partName(step.move.from)} → ${partName(step.move.to)})`
+                        : ""
+                    }
+                    k={k}
+                    onClose={() => setPicked(null)}
+                  />
+                )}
+                <h4 className="mt-4 text-[11px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                  {k("regs.title")}
+                </h4>
+                <table className="mt-1 w-full font-mono text-[11.5px] text-ink">
+                  <tbody>
+                    {(["pe", "pg", "lma"] as const).map((r) => (
+                      <tr key={r} className="border-t border-hair/60">
+                        <td className="py-0.5 text-ink-soft">
+                          {k(`regs.${r}`)}
+                        </td>
+                        <td className="py-0.5 text-end font-bold">
+                          {step.mode === "off" ? "—" : cpuBits(step)[r]}
+                        </td>
+                      </tr>
+                    ))}
+                    <tr className="border-t border-hair/60">
+                      <td className="py-0.5 align-top text-ink-soft">
+                        {k("regs.ip")}
+                      </td>
+                      <td className="py-0.5 text-end">{cpuBits(step).ip}</td>
+                    </tr>
+                  </tbody>
+                </table>
+                {!picked && (
+                  <p className="mt-3 text-[11.5px] italic text-ink-soft">
+                    {k("inspect.hint")}
+                  </p>
+                )}
                 {INVOLVED[step.key] && (
                   <>
                     <h4 className="mt-4 text-[11px] font-bold uppercase tracking-[0.1em] text-ink-soft">
@@ -290,6 +349,56 @@ export default function BootLab() {
           </section>
         )}
       </div>
+    </div>
+  );
+}
+
+/** The inspector card for one part: what it is, what it does, how it is connected, and its role in this step. */
+function Inspector({
+  part,
+  used,
+  data,
+  k,
+  onClose,
+}: {
+  part: Loc;
+  used: boolean;
+  data: string;
+  k: (key: string) => string;
+  onClose: () => void;
+}) {
+  const base = `inspect.part.${part}`;
+  const name = k(`part.${part === "screen" ? "monitor" : part}`);
+  const row = (label: string, text: string) => (
+    <div className="mt-1.5">
+      <div className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+        {label}
+      </div>
+      <div className="text-[12px] leading-snug text-ink">{text}</div>
+    </div>
+  );
+  return (
+    <div className="mt-4 border border-[#f59e0b] bg-xbg p-3">
+      <div className="flex items-center justify-between">
+        <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-[#b45309]">
+          {k("inspect.title")}
+        </span>
+        <button
+          onClick={onClose}
+          className="text-[11px] text-ink-soft hover:text-ink"
+        >
+          {k("inspect.close")} ✕
+        </button>
+      </div>
+      <div className="mt-0.5 text-[15px] font-bold text-ink">{name}</div>
+      {row(
+        k("inspect.state"),
+        `${used ? k("inspect.used") : k("inspect.idle")}${data ? ` ${data}` : ""}`,
+      )}
+      {row(k("inspect.type"), k(`${base}.type`))}
+      {row(k("inspect.purpose"), k(`${base}.purpose`))}
+      {row(k("inspect.io"), k(`${base}.io`))}
+      {row(k("inspect.conn"), k(`${base}.conn`))}
     </div>
   );
 }

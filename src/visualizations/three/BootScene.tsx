@@ -87,6 +87,8 @@ export function BootScene({
   scenario,
   step,
   prev = null,
+  picked = null,
+  onPick,
   flat,
   labels,
 }: {
@@ -94,6 +96,9 @@ export function BootScene({
   step: BootStep | null;
   /** The step before, to highlight what this step added to RAM. */
   prev?: BootStep | null;
+  /** The part shown in the inspector, and the click handler that selects one. */
+  picked?: Loc | null;
+  onPick?: (l: Loc | null) => void;
   flat: boolean;
   labels: BootLabels;
 }) {
@@ -103,8 +108,8 @@ export function BootScene({
   const api = useRef<{ zoom: (f: number) => void; reset: () => void } | null>(
     null,
   );
-  const latest = useRef({ step, prev, labels });
-  latest.current = { step, prev, labels };
+  const latest = useRef({ step, prev, labels, picked, onPick });
+  latest.current = { step, prev, labels, picked, onPick };
   const [dark, setDark] = useState(() =>
     document.documentElement.classList.contains("dark"),
   );
@@ -690,8 +695,8 @@ export function BootScene({
 
     let lastKey = "";
     const update = () => {
-      const { step: s, prev: before, labels: Lb } = latest.current;
-      const key = JSON.stringify(s);
+      const { step: s, prev: before, labels: Lb, picked: pk } = latest.current;
+      const key = JSON.stringify([s, pk]);
       if (key === lastKey) return;
       lastKey = key;
       cpuTag.d.innerHTML = `${name(Lb.cpu)}<br/>${small(s && s.mode !== "off" ? `${s.run}` : Lb.mode.off, s && s.mode !== "off" ? palette.accent : undefined)}<br/>${s && s.mode !== "off" ? small(`${Lb.mode[s.mode]} · ${Lb.priv[s.priv]}`) : ""}`;
@@ -861,7 +866,62 @@ export function BootScene({
       fit();
     };
     let raf = 0;
+    // ---- Picking: a click (not a drag) on a part opens it in the inspector ----
+    const selRing = new THREE.Mesh(
+      new THREE.RingGeometry(1, 1.12, 48),
+      new THREE.MeshBasicMaterial({ color: "#f59e0b", side: THREE.DoubleSide }),
+    );
+    selRing.rotation.x = -Math.PI / 2;
+    selRing.visible = false;
+    scene.add(selRing);
+    const ray = new THREE.Raycaster();
+    let down: { x: number; y: number } | null = null;
+    const onDown = (e: PointerEvent) => (down = { x: e.clientX, y: e.clientY });
+    const onUp = (e: PointerEvent) => {
+      if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5)
+        return;
+      const r = renderer.domElement.getBoundingClientRect();
+      ray.setFromCamera(
+        new THREE.Vector2(
+          ((e.clientX - r.left) / r.width) * 2 - 1,
+          -((e.clientY - r.top) / r.height) * 2 + 1,
+        ),
+        camera,
+      );
+      const all = (Object.keys(owned) as Loc[]).flatMap((l) =>
+        owned[l].map((o) => ({ l, o })),
+      );
+      const hit = ray.intersectObjects(
+        all.map((x) => x.o),
+        true,
+      )[0];
+      const inside = (
+        o: THREE.Object3D | null,
+        root: THREE.Object3D,
+      ): boolean => (o ? o === root || inside(o.parent, root) : false);
+      const who = hit ? all.find((x) => inside(hit.object, x.o)) : undefined;
+      latest.current.onPick?.(who ? who.l : null);
+    };
+    renderer.domElement.addEventListener("pointerdown", onDown);
+    renderer.domElement.addEventListener("pointerup", onUp);
+    const showPick = () => {
+      const pk = latest.current.picked;
+      selRing.visible = !!pk && !!owned[pk];
+      if (pk && owned[pk]) {
+        const b = new THREE.Box3();
+        owned[pk].forEach((o) => b.expandByObject(o));
+        const c = b.getCenter(new THREE.Vector3());
+        const sz = b.getSize(new THREE.Vector3());
+        selRing.position.set(
+          c.x,
+          flat ? 0.04 : Math.max(0.21, b.min.y + 0.02),
+          c.z,
+        );
+        selRing.scale.setScalar(Math.max(0.9, Math.max(sz.x, sz.z) * 0.62));
+      }
+    };
     const loop = () => {
+      showPick();
       raf = requestAnimationFrame(loop);
       if (size !== `${el.clientWidth}x${el.clientHeight}`) resize();
       controls.update();
@@ -894,6 +954,8 @@ export function BootScene({
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
+      renderer.domElement.removeEventListener("pointerdown", onDown);
+      renderer.domElement.removeEventListener("pointerup", onUp);
       controls.dispose();
       scene.traverse((o) => (o as THREE.Mesh).geometry?.dispose?.());
       renderer.dispose();

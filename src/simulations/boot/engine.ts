@@ -796,4 +796,16 @@ export function cpuBits(step: BootStep) {
 }
 
 /** The parts a learner can click, in the order the inspector lists them. */
-export const PARTS: Loc[] = ["psu", "button", "flash", "tpm", "pch", "cpu", "ram", "ssd", "gpu", "kbd", "screen"];
+export const PARTS: Loc[] = [
+  "psu",
+  "button",
+  "flash",
+  "tpm",
+  "pch",
+  "cpu",
+  "ram",
+  "ssd",
+  "gpu",
+  "kbd",
+  "screen",
+];
