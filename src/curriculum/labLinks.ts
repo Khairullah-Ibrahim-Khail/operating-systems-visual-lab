@@ -188,7 +188,30 @@ const DEADLOCK: Record<string, string> = {
   "m07-safe-sequence": "scenario=banker-safety",
 };
 
+const ARCH: Record<string, string> = {
+  "m02-cpu-architecture": "scenario=arith",
+  "m02-registers": "scenario=arith",
+  "m02-program-counter": "scenario=loop",
+  "m02-instruction-register": "scenario=arith&step=2",
+  "m02-stack-pointer": "scenario=timer",
+  "m02-gp-registers": "scenario=arith",
+  "m02-alu": "scenario=arith&step=12",
+  "m02-control-unit": "scenario=arith&step=3",
+  "m02-fetch-decode-execute": "scenario=arith",
+  "m02-machine-instructions": "scenario=loop",
+  "m02-interrupt-controller": "scenario=timer",
+  "m02-timer": "scenario=timer",
+  "m02-cache": "scenario=arith",
+  "m02-memory-bus": "scenario=arith&step=4",
+  "m02-data-bus": "scenario=arith&step=4",
+  "m02-address-bus": "scenario=arith&step=4",
+  "m02-control-bus": "scenario=arith&step=4",
+  "m02-privileged-instructions": "scenario=syscall",
+  "m02-hardware-protection": "scenario=divzero",
+};
+
 const LINKS: Record<string, Record<string, string>> = {
+  "cpu-architecture": ARCH,
   memory: MEMORY,
   "cpu-scheduling": CPU,
   "realtime-scheduling": REALTIME,

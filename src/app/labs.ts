@@ -13,6 +13,11 @@ export interface LabDefinition {
  */
 export const LABS: readonly LabDefinition[] = [
   {
+    id: 'cpu-architecture',
+    messages: 'lab.arch',
+    component: lazy(() => import('@/labs/cpu-arch/CpuArchLab')),
+  },
+  {
     id: 'cpu-scheduling',
     messages: 'lab.cpu',
     component: lazy(() => import('@/labs/cpu-scheduling/CpuSchedulingLab')),
