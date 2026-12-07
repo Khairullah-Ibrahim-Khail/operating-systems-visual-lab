@@ -34,8 +34,6 @@ export default function BootLab() {
   const { t } = useI18n();
   const k = (key: string, p?: Record<string, string | number>) =>
     t(`boot.${key}` as MessageKey, p);
-  const partName = (l: Loc) =>
-    k(`part.${l === "screen" ? "monitor" : l === "nvram" ? "flash" : l}`);
   const [params, setParams] = useSearchParams();
   const [id, setId] = useState(
     () =>
@@ -84,20 +82,29 @@ export default function BootLab() {
       .join(" "),
     gridTemplateRows: "minmax(0,1fr)",
   };
+  // A virtual machine renames its parts (vCPU, guest RAM, virtio disk …).
+  const pn = (part: string) =>
+    sc.relabel?.includes(part as Loc)
+      ? k(`over.${sc.id}.${part === "monitor" ? "screen" : part}`)
+      : k(`part.${part}`);
   const labels = {
-    flash: k("part.flash"),
+    flash: pn("flash"),
     battery: k("part.battery"),
-    pch: k("part.pch"),
-    cpu: k("part.cpu"),
-    ram: k("part.ram"),
-    ssd: k("part.ssd"),
-    monitor: k("part.monitor"),
+    pch: pn("pch"),
+    cpu: pn("cpu"),
+    ram: pn("ram"),
+    ssd: pn("ssd"),
+    monitor: pn("monitor"),
     psu: k("part.psu"),
     button: k("part.button"),
     tpm: k("part.tpm"),
-    gpu: k("part.gpu"),
-    kbd: k("part.kbd"),
-    disk: k("part.disk"),
+    gpu: pn("gpu"),
+    kbd: pn("kbd"),
+    nic: k("part.nic"),
+    usb: k("part.usb"),
+    server: k("part.server"),
+    machine: sc.id === "vm" ? k("over.vm.machine") : undefined,
+    disk: k(`disk.${sc.disk.device ?? (sc.id === "vm" ? "vm" : "ssd")}`),
     memory: k("part.memory"),
     notReady: k("notReady"),
     mode: Object.fromEntries(
@@ -116,6 +123,14 @@ export default function BootLab() {
         "signin",
         "post",
         "console",
+        "sdboot",
+        "sbviolation",
+        "bootmenu",
+        "grubLive",
+        "live",
+        "pxe",
+        "grubDual",
+        "tiano",
       ].map((m) => [m, k(`screen.${m}`)]),
     ),
     hint: k(flat ? "hint2d" : "hint"),
@@ -145,18 +160,25 @@ export default function BootLab() {
             <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
               {k("paths")}
             </h2>
-            <ul className="mt-1.5 space-y-1">
-              {BOOT_SCENARIOS.map((s) => (
-                <li key={s.id}>
-                  <button
-                    onClick={() => choose(s.id)}
-                    className={`w-full border px-2 py-1.5 text-start text-[12.5px] ${s.id === id ? "border-active bg-play/10 font-bold text-ink" : "border-transparent text-ink-soft hover:text-ink"}`}
-                  >
-                    {k(`scenario.${s.id}.title`)}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            {(["standard", "security", "sources"] as const).map((g) => (
+              <div key={g} className="mt-2">
+                <div className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                  {k(`group.${g}`)}
+                </div>
+                <ul className="mt-1 space-y-1">
+                  {BOOT_SCENARIOS.filter((s) => s.group === g).map((s) => (
+                    <li key={s.id}>
+                      <button
+                        onClick={() => choose(s.id)}
+                        className={`w-full border px-2 py-1.5 text-start text-[12.5px] ${s.id === id ? "border-active bg-play/10 font-bold text-ink" : "border-transparent text-ink-soft hover:text-ink"}`}
+                      >
+                        {k(`scenario.${s.id}.title`)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
             <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.08em] text-ink">
               {k("stages")}
             </h3>
@@ -169,7 +191,9 @@ export default function BootLab() {
                   >
                     <span
                       className="h-2 w-2 shrink-0"
-                      style={{ background: STAGE_COLOR[s.stage] }}
+                      style={{
+                        background: s.fail ? "#dc2626" : STAGE_COLOR[s.stage],
+                      }}
                       aria-hidden
                     />
                     {i + 1}. {k(`step.${s.key}.title`)}
@@ -236,12 +260,26 @@ export default function BootLab() {
                 >
                   {k(`stage.${step.stage}`)}
                 </div>
-                <h3 className="mt-0.5 text-xl font-bold uppercase tracking-[0.06em] text-ink">
+                <h3
+                  className={`mt-0.5 text-xl font-bold uppercase tracking-[0.06em] ${step.fail ? "text-danger" : "text-ink"}`}
+                >
                   {k(`step.${step.key}.title`)}
                 </h3>
                 <p className="mt-2 text-[13px] leading-relaxed text-ink">
                   {k(`step.${step.key}.body`)}
                 </p>
+                {step.measure && (
+                  <div className="mt-3 border-s-2 border-[#7c3aed] bg-xbg p-2">
+                    <div className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-[#7c3aed]">
+                      {k("measured")}
+                    </div>
+                    <ul className="mt-1 font-mono text-[11.5px] leading-snug text-ink">
+                      {step.measure.map((m) => (
+                        <li key={m}>{m}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 <table className="mt-4 w-full text-[12px] text-ink">
                   <tbody>
                     <tr className="border-t border-hair/60">
@@ -273,7 +311,7 @@ export default function BootLab() {
                       (step.move.from === picked ||
                         step.move.to === picked ||
                         (picked === "flash" && step.move.from === "nvram"))
-                        ? `${step.move.label} (${partName(step.move.from)} → ${partName(step.move.to)})`
+                        ? `${step.move.label} (${pn(step.move.from === "screen" ? "monitor" : step.move.from === "nvram" ? "flash" : step.move.from)} → ${pn(step.move.to === "screen" ? "monitor" : step.move.to === "nvram" ? "flash" : step.move.to)})`
                         : ""
                     }
                     k={k}

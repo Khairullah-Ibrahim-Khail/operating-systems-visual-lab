@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOOT_SCENARIOS } from "@/simulations/boot/engine";
+import { BOOT_SCENARIOS, INVOLVED } from "@/simulations/boot/engine";
 
 const sc = (id: string) => BOOT_SCENARIOS.find((s) => s.id === id)!;
 
@@ -57,5 +57,76 @@ describe("boot process", () => {
     const win = sc("uefi-windows").steps;
     const firstUser = win.find((s) => s.priv === "user")!;
     expect(firstUser.key).toBe("smss");
+  });
+
+  it("every step of every path lists the hardware and software it uses", () => {
+    for (const s of BOOT_SCENARIOS)
+      for (const st of s.steps)
+        expect(INVOLVED[st.key], `${s.id}/${st.key}`).toBeDefined();
+  });
+
+  it("data only comes from devices that exist on that machine", () => {
+    for (const s of BOOT_SCENARIOS)
+      for (const st of s.steps) {
+        const from = st.move?.from;
+        if (from === "usb" || from === "server")
+          expect(s.extra).toContain(from);
+        if (st.file)
+          expect([s.disk.device ?? "ssd"]).toContain(
+            st.move?.from === "kbd"
+              ? (s.disk.device ?? "ssd")
+              : (st.move?.from ?? "ssd"),
+          );
+      }
+  });
+
+  it("Windows in BIOS mode: MBR, then the active partition boot sector, then bootmgr, then BCD, then winload.exe", () => {
+    const keys = sc("bios-windows").steps.map((s) => s.key);
+    const order = [
+      "mbrWin",
+      "vbr",
+      "bootmgrBios",
+      "bcdBios",
+      "winloadBios",
+      "kernelWinBios",
+    ].map((k) => keys.indexOf(k));
+    expect(order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1]))).toBe(
+      true,
+    );
+  });
+
+  it("Secure Boot measures every stage, and a rejected loader makes the firmware try the next entry", () => {
+    const sb = sc("secure-boot").steps;
+    expect(
+      sb
+        .find((s) => s.key === "sbVerifyShim")!
+        .measure!.some((m) => m.startsWith("PCR 7")),
+    ).toBe(true);
+    const fail = sc("secure-boot-fail").steps;
+    const i = fail.findIndex((s) => s.fail);
+    expect(fail[i].key).toBe("sbReject");
+    expect(fail[i].ram!.some((r) => r.label.includes("loader.efi"))).toBe(
+      false,
+    );
+    expect(fail[i + 1].key).toBe("sbNext");
+  });
+
+  it("systemd-boot loads the kernel from the EFI System Partition (it cannot read ext4)", () => {
+    const k = sc("uefi-sdboot").steps.find((s) => s.key === "loadLinuxSd")!;
+    expect(k.file!.part).toBe("esp");
+  });
+
+  it("network boot never touches the local SSD; the VM has no power supply or TPM", () => {
+    expect(
+      sc("pxe").steps.some(
+        (s) => s.move?.from === "ssd" || s.move?.to === "ssd",
+      ),
+    ).toBe(false);
+    expect(sc("vm").hide).toEqual(expect.arrayContaining(["psu", "tpm"]));
+  });
+
+  it("dual boot: GRUB chainloads the Windows Boot Manager after the menu choice", () => {
+    const keys = sc("dual-boot").steps.map((s) => s.key);
+    expect(keys.indexOf("chainload")).toBe(keys.indexOf("grubMenuDual") + 1);
   });
 });

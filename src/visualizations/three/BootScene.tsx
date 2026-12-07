@@ -55,6 +55,11 @@ export interface BootLabels {
   tpm: string;
   gpu: string;
   kbd: string;
+  nic: string;
+  usb: string;
+  server: string;
+  /** Banner for a virtual machine. */
+  machine?: string;
   disk: string;
   memory: string;
   notReady: string;
@@ -224,6 +229,9 @@ export function BootScene({
           tpm: iso(-7, -10),
           gpu: iso(8, -10),
           kbd: iso(14, -10),
+          nic: iso(-2, -10),
+          usb: iso(3, -10),
+          server: iso(-2, -15.5),
         }
       : {
           psu: new THREE.Vector3(-12.6, 1.1, -1.5),
@@ -238,6 +246,9 @@ export function BootScene({
           gpu: new THREE.Vector3(2.8, 0.6, 3.9),
           screen: new THREE.Vector3(13.4, 2.4, -0.6),
           kbd: new THREE.Vector3(13.4, 0.2, 4.6),
+          nic: new THREE.Vector3(-5.6, 0.3, -4.3),
+          usb: new THREE.Vector3(-9.7, 0.45, -3.0),
+          server: new THREE.Vector3(-13.4, 2.1, -8.4),
         };
     if (!flat) scene.add(motherboard(kit, 18, 11));
     const lift = (v: THREE.Vector3, y: number) => v.clone().setY(flat ? 0 : y);
@@ -245,6 +256,7 @@ export function BootScene({
     // The objects that make up each part, so a step can outline the parts it uses.
     const owned = {} as Record<Loc, THREE.Object3D[]>;
     const own = (l: Loc, o: THREE.Object3D) => ((owned[l] ??= []).push(o), o);
+    const addOwn = (l: Loc, o: THREE.Object3D) => (scene.add(o), own(l, o));
     // Power supply (outside the board) with its 24-pin cable.
     own(
       "psu",
@@ -255,8 +267,12 @@ export function BootScene({
       ),
     );
     if (!flat) {
-      put(powerConnector(kit, 12), new THREE.Vector3(-8.3, 0.18, -1.5));
-      scene.add(
+      own(
+        "psu",
+        put(powerConnector(kit, 12), new THREE.Vector3(-8.3, 0.18, -1.5)),
+      );
+      addOwn(
+        "psu",
         cable(
           kit,
           [
@@ -278,8 +294,9 @@ export function BootScene({
       ),
     );
     if (!flat) {
-      put(pinHeader(kit, 5), new THREE.Vector3(-8.2, 0.18, 5));
-      scene.add(
+      own("button", put(pinHeader(kit, 5), new THREE.Vector3(-8.2, 0.18, 5)));
+      addOwn(
+        "button",
         cable(
           kit,
           [
@@ -299,7 +316,7 @@ export function BootScene({
         flat ? 1.6 : 1,
       ),
     );
-    put(
+    const battery = put(
       coinCell(kit),
       flat ? iso(-12, -10) : new THREE.Vector3(-6.8, 0.18, 1.6),
       flat ? 1.4 : 1,
@@ -334,6 +351,65 @@ export function BootScene({
         flat ? 0.55 : 1,
       ),
     );
+    // Onboard network controller and its RJ45 jack on the rear I/O panel.
+    own(
+      "nic",
+      put(
+        box(kit, 0.8, 0.15, 0.8, { mat: kit.chip }),
+        lift(HW.nic, 0.18),
+        flat ? 1.6 : 1,
+      ),
+    );
+    if (!flat)
+      own(
+        "nic",
+        put(
+          box(kit, 0.9, 0.7, 0.8, { mat: kit.chip }),
+          new THREE.Vector3(-8.3, 0.53, -4.3),
+        ),
+      );
+    // USB stick in a rear USB port (only for the USB boot path).
+    const hasUsb = !!scenario.extra?.includes("usb");
+    const hasServer = !!scenario.extra?.includes("server");
+    if (hasUsb) {
+      if (!flat)
+        put(
+          box(kit, 0.7, 0.4, 0.5, { mat: kit.chip }),
+          new THREE.Vector3(-8.4, 0.38, -3.0),
+        );
+      own(
+        "usb",
+        put(
+          box(kit, 1.6, 0.25, 0.6, { mat: kit.plastic }),
+          lift(HW.usb, 0.45),
+          flat ? 1.5 : 1,
+        ),
+      );
+    }
+    // The PXE server on the network (DHCP + TFTP + NFS), cabled to the RJ45 jack.
+    if (hasServer) {
+      own(
+        "server",
+        put(
+          box(kit, 2.4, 4.2, 3.2, { mat: kit.plastic }),
+          HW.server,
+          flat ? 0.6 : 1,
+        ),
+      );
+      if (!flat)
+        addOwn(
+          "server",
+          cable(
+            kit,
+            [
+              new THREE.Vector3(-8.8, 0.55, -4.3),
+              new THREE.Vector3(-10.5, 0.4, -6),
+              new THREE.Vector3(-12.2, 0.8, -7.2),
+            ],
+            0.06,
+          ),
+        );
+    }
     // Keyboard (USB, into the chipset's USB controller).
     own(
       "kbd",
@@ -371,7 +447,7 @@ export function BootScene({
     const screenTag = css(
       "",
       flat
-        ? iso(14, 0.6)
+        ? iso(14, -1.3)
         : HW.screen.clone().add(new THREE.Vector3(0, 0.3, 0.3)),
     );
     // Wiring: power, SPI, DMI, memory channel, PCIe to the SSD and the GPU, TPM, USB keyboard, display cable.
@@ -417,6 +493,33 @@ export function BootScene({
               HW.pch,
             ],
       ),
+      nicLink: W(
+        flat
+          ? [HW.nic, HW.pch]
+          : [HW.nic, new THREE.Vector3(-5.6, 0, -1.6), HW.pch],
+      ),
+      usbStick: W(
+        flat
+          ? [HW.usb, iso(3, -7.5), iso(-7, -7.5), HW.pch]
+          : [
+              new THREE.Vector3(-8.4, 0, -3.0),
+              new THREE.Vector3(-6.4, 0, -3.0),
+              HW.pch,
+            ],
+      ),
+      net: line(
+        flat
+          ? [lift(HW.nic, 0.05), lift(HW.server, 0.05)]
+          : [
+              new THREE.Vector3(-8.3, 0.25, -4.3),
+              new THREE.Vector3(-8.3, 0.25, -4.3),
+            ],
+        new THREE.LineDashedMaterial({
+          color: palette.link,
+          dashSize: 0.3,
+          gapSize: 0.2,
+        }),
+      ),
       dp: W(
         flat
           ? [HW.gpu, HW.screen]
@@ -427,6 +530,8 @@ export function BootScene({
             ],
       ),
     };
+    links.net.visible = hasServer;
+    links.usbStick.visible = hasUsb;
     // A ring under each part lights up when the step uses that part.
     const rings = {} as Record<Loc, THREE.Mesh>;
     const ringR: Partial<Record<Loc, number>> = {
@@ -436,7 +541,7 @@ export function BootScene({
       screen: 2.3,
     };
     for (const l of Object.keys(HW) as Loc[]) {
-      if (l === "nvram" || !flat) continue;
+      if (l === "nvram" || !flat || !owned[l]) continue;
       const r = ringR[l] ?? 1.6;
       const m = new THREE.Mesh(
         new THREE.RingGeometry(r, r + (flat ? 0.18 : 0.12), 48),
@@ -498,6 +603,23 @@ export function BootScene({
     css(name(L.ssd), tagAt("ssd", -0.8));
     css(name(L.gpu), flat ? tagAt("gpu") : new THREE.Vector3(2.8, 0.9, 5.2));
     css(name(L.kbd), flat ? tagAt("kbd") : new THREE.Vector3(13.4, 0.4, 6.1));
+    css(name(L.nic), flat ? tagAt("nic") : new THREE.Vector3(-5.6, 0.4, -3.2));
+    if (hasUsb)
+      css(
+        name(L.usb),
+        flat ? tagAt("usb") : new THREE.Vector3(-10.4, 0.6, -2.2),
+      );
+    if (hasServer)
+      css(
+        `${name(L.server)}<br/>${small("DHCP · TFTP · NFS")}`,
+        flat ? tagAt("server") : new THREE.Vector3(-13.4, 4.7, -8.4),
+      );
+    if (L.machine)
+      css(
+        `<span style="font-family:var(--font-tech);font-size:11px;font-weight:700;color:#7c3aed">${L.machine}</span>`,
+        flat ? iso(-19, -2.2) : new THREE.Vector3(-9, 0.4, -6.4),
+        [0, 0.5],
+      );
     css(
       name(L.monitor),
       flat ? tagAt("screen") : new THREE.Vector3(13.4, 0.3, 1.2),
@@ -509,15 +631,44 @@ export function BootScene({
         [0, 0.5],
       );
 
+    // Parts this machine does not have (a virtual machine has no power supply, button, TPM chip or
+    // CMOS battery): hide their models, labels and wires.
+    const hidden = new Set<Loc>(scenario.hide ?? []);
+    if (hidden.size) {
+      const gone = (l: Loc) => hidden.has(l);
+      (Object.keys(owned) as Loc[]).forEach(
+        (l) => gone(l) && owned[l].forEach((o) => (o.visible = false)),
+      );
+      if (gone("psu")) battery.visible = false;
+      const texts = new Set([
+        ...[...hidden].map((l) => (L as unknown as Record<string, string>)[l]),
+        ...(gone("psu") ? [L.battery] : []),
+      ]);
+      scene.traverse((o) => {
+        if (o instanceof CSS2DObject && texts.has(o.element.textContent ?? ""))
+          o.visible = false;
+      });
+      if (gone("psu")) links.power.visible = false;
+      if (gone("button")) links.button.visible = false;
+      if (gone("tpm")) links.tpm.visible = false;
+    }
+
     // ---- Plates: disk partitions and RAM contents ----
     const parts = scenario.disk.parts;
+    const device: Loc = scenario.disk.device ?? "ssd";
     // Positions of a partition row / RAM region row.
     const PY = 6;
-    const PSTEP = flat ? 4.3 : 2.7;
+    const PSTEP = flat
+      ? Math.max(...parts.map((p) => p.files.length)) >= 4
+        ? 5.2
+        : 4.3
+      : 2.7;
+    // Top row of the 2D storage plate: high enough that the last partition stays above the hardware.
+    const PTOP = Math.max(14, 3.4 + (parts.length - 1) * PSTEP);
     const RSTEP = flat ? 1.3 : 1.05;
     const partAt = (k: number) =>
       flat
-        ? iso(9, 14 - k * PSTEP)
+        ? iso(9, PTOP - k * PSTEP)
         : new THREE.Vector3(6.5, PY + 0.1, -13.2 + k * PSTEP);
     const regionAt = (k: number) =>
       flat
@@ -546,11 +697,17 @@ export function BootScene({
             gapSize: 0.25,
           }),
         );
-      frame(1, 17, 14 - (parts.length - 1) * PSTEP - 1.7, 15.7, "#2563eb");
+      frame(
+        1,
+        17,
+        PTOP - (parts.length - 1) * PSTEP - 1.7,
+        PTOP + 1.7,
+        "#2563eb",
+      );
       frame(-17, -2, 2.4, 3.4 + RAM_ROWS * RSTEP, "#16a34a");
       css(
         `<span style="font-family:var(--font-tech);font-size:10.5px;font-weight:700;letter-spacing:.14em;color:var(--ink-soft)">${L.disk.toUpperCase()} · ${scenario.disk.scheme}</span>`,
-        iso(1.4, 16.4),
+        iso(1.4, PTOP + 2.4),
         [0, 0.5],
       );
       css(
@@ -560,8 +717,8 @@ export function BootScene({
       );
       line(
         [
-          lift(HW.ssd, 0.05),
-          iso(8, 14 - (parts.length - 1) * PSTEP - 1.7, 0.05),
+          lift(HW[device], 0.05),
+          iso(8, PTOP - (parts.length - 1) * PSTEP - 1.7, 0.05),
         ],
         beam,
       );
@@ -599,7 +756,7 @@ export function BootScene({
         PSTEP * parts.length + 1.2,
         "#1e3a8a",
         `${L.disk} · ${scenario.disk.scheme}`,
-        HW.ssd,
+        HW[device],
       );
       plate(
         -5.5,
@@ -626,7 +783,7 @@ export function BootScene({
       const tg = css(
         "",
         flat
-          ? iso(4.2, 14 - k * PSTEP + 1.2, 0.3)
+          ? iso(4.2, PTOP - k * PSTEP + (PSTEP * 0.82) / 2 - 0.25, 0.3)
           : at.clone().add(new THREE.Vector3(-4.8, 0.2, -0.95)),
         [0, 0],
       );
@@ -670,6 +827,13 @@ export function BootScene({
       if (a === "flash" && b === "ram")
         return [P("flash"), P("pch"), P("cpu"), P("ram")];
       if (a === "ssd" && b === "ram") return [P("ssd"), P("cpu"), P("ram")];
+      if (a === "usb" && b === "ram")
+        return [P("usb"), P("pch"), P("cpu"), P("ram")];
+      if (a === "cpu" && b === "usb") return [P("cpu"), P("pch"), P("usb")];
+      if (a === "server" && b === "ram")
+        return [P("server"), P("nic"), P("pch"), P("cpu"), P("ram")];
+      if (a === "cpu" && b === "nic") return [P("cpu"), P("pch"), P("nic")];
+      if (a === "kbd" && b === "cpu") return [P("kbd"), P("pch"), P("cpu")];
       if (a === "cpu" && b === "screen")
         return flat
           ? [P("cpu"), P("gpu"), lift(HW.screen, py)]
@@ -762,12 +926,12 @@ export function BootScene({
         return;
       }
       let path = via(m.from, m.to);
-      if (m.from === "ssd" && s?.file) {
+      if (m.from === device && s?.file) {
         const k = parts.findIndex((p) => p.id === s.file!.part);
         if (k >= 0)
           path = [
             partAt(k).setY(flat ? py : PY + 0.5),
-            ...(flat ? [] : [HW.ssd.clone().setY(PY - 1)]),
+            ...(flat ? [] : [HW[device].clone().setY(PY - 1)]),
             ...path,
           ];
       }
@@ -799,11 +963,21 @@ export function BootScene({
       }
       if (inv?.hw.includes("tpm")) links.tpm.material = hot;
       if (inv?.hw.includes("kbd")) links.usb.material = hot;
+      if (pair.includes("usb")) links.usbStick.material = hot;
+      if (pair.includes("server") || pair.includes("nic")) {
+        links.nicLink.material = hot;
+        links.net.material = hot;
+      }
     };
 
     // ---- Camera ----
     const FIT = flat
-      ? [iso(-19, 17), iso(18, 17), iso(18, -14.5), iso(-19, -14.5)]
+      ? [
+          iso(-19, PTOP + 3),
+          iso(18, PTOP + 3),
+          iso(18, hasServer ? -18 : -14.5),
+          iso(-19, hasServer ? -18 : -14.5),
+        ]
       : [
           new THREE.Vector3(-14.5, 0, 6),
           new THREE.Vector3(-14.5, 3, -4),
@@ -812,6 +986,12 @@ export function BootScene({
           new THREE.Vector3(-10, PY, -15.5),
           new THREE.Vector3(12.5, PY, -15.5),
           new THREE.Vector3(-10, PY, -3.5),
+          ...(hasServer
+            ? [
+                new THREE.Vector3(-15, 4.8, -10.5),
+                new THREE.Vector3(-15, 0, -7),
+              ]
+            : []),
         ];
     const HOME = flat
       ? new THREE.Vector3(30, 30, 30)
@@ -889,7 +1069,7 @@ export function BootScene({
         camera,
       );
       const all = (Object.keys(owned) as Loc[]).flatMap((l) =>
-        owned[l].map((o) => ({ l, o })),
+        owned[l].filter((o) => o.visible).map((o) => ({ l, o })),
       );
       const hit = ray.intersectObjects(
         all.map((x) => x.o),
