@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useI18n } from '@/i18n/I18nProvider';
 import type { MessageKey } from '@/i18n/translate';
@@ -37,10 +37,20 @@ export default function DeadlockLab() {
   const player = useStepPlayer(total, 1500, sc.id);
   usePlaybackKeys(player);
   // A newly added detection or recovery step plays from where the learner is.
+  // The player restarts when the number of steps changes, so jump to the first new step afterwards.
+  const pending = useRef<number | null>(null);
   const grow = (ops: RagOp[]) => {
+    // Player index i shows rag[i - 1]; the first new step is rag[rag.length].
+    pending.current = rag.length + 1;
     setExtra(ops);
-    setTimeout(() => player.play(), 0);
   };
+  useEffect(() => {
+    if (pending.current !== null) {
+      player.seek(pending.current);
+      pending.current = null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [total]);
   const startStep = Number(params.get('step'));
   useEffect(() => {
     if (startStep > 0) player.seek(startStep - 1);
@@ -49,9 +59,9 @@ export default function DeadlockLab() {
   const k = (key: string, p?: Record<string, string | number>) => t(`dl.${key}` as MessageKey, p);
   const vec = (v: number[]) => `(${v.join(', ')})`;
   const idx = player.index - 1;
-  const ragStep: RagStep | null = sc.kind === 'rag' && idx >= 0 ? rag[idx] : null;
+  const ragStep: RagStep | null = sc.kind === 'rag' && idx >= 0 ? (rag[Math.min(idx, rag.length - 1)] ?? null) : null;
   const tr = { duration: (budgetFor(1500, player.speed) / 1000) * 0.7, ease: [0.65, 0, 0.35, 1] as [number, number, number, number] };
-  const bStep: BankerStep | null = sc.kind === 'banker' && idx >= 0 ? bank[idx] : null;
+  const bStep: BankerStep | null = sc.kind === 'banker' && idx >= 0 ? (bank[Math.min(idx, bank.length - 1)] ?? null) : null;
 
   const view = (() => {
     if (idx < 0) return { title: k(`scenario.${sc.id}.title`), body: [k(`scenario.${sc.id}.about`)] };
@@ -65,7 +75,8 @@ export default function DeadlockLab() {
       const os = k(`os.${ragStep.kind}`);
       return { title: k(`rag.title.${ragStep.kind === 'wait' && ragStep.deadlocked.length && sc.id !== 'deadlock' ? 'deadlock' : ragStep.kind}`), body, os };
     }
-    const b = bStep!;
+    if (!bStep) return { title: k(`scenario.${sc.id}.title`), body: [k(`scenario.${sc.id}.about`)] };
+    const b = bStep;
     const s = b.state;
     const nd = need(s);
     if (b.kind === 'request') {
@@ -282,7 +293,7 @@ export default function DeadlockLab() {
                   </>
                 )}
                 {extra.length > 1 && (
-                  <button onClick={() => { setExtra([{ op: 'detect' }]); }} className="border border-hair px-3 py-1.5 text-[12px] font-bold text-ink-soft hover:text-ink">
+                  <button onClick={() => { pending.current = rag.length - extra.length + 2; setExtra([{ op: 'detect' }]); }} className="border border-hair px-3 py-1.5 text-[12px] font-bold text-ink-soft hover:text-ink">
                     {k('ui.again')}
                   </button>
                 )}
