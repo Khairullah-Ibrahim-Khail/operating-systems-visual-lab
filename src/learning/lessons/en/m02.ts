@@ -1081,4 +1081,864 @@ export const m02 = collect(<Lesson[]>[
       "RISC uses simple instructions; CISC adds complex ones, which modern x86 CPUs split into simple micro-ops."
     ]
   },
+  {
+    "topicId": "m02-interrupt-controller",
+    "intro": "The interrupt controller collects interrupt requests from devices, such as the timer, the disk and the network card, decides which one is most urgent, and signals the CPU. The CPU takes the interrupt between two instructions.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a receptionist in front of a busy manager. Many people want the manager’s attention. The receptionist collects the requests, lets the most urgent one through first, and holds the others until the manager is free.",
+          "Without the receptionist, every device would have to interrupt the CPU directly, all at once."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "Each device has an interrupt line (IRQ). When it raises the line, the controller records the request. If interrupts are enabled (the IF flag), the controller sends the most urgent request to the CPU. The CPU finishes its current instruction, saves where it was, switches to kernel mode and runs that interrupt’s service routine (ISR). The ISR ends by sending End-Of-Interrupt (EOI) to the controller.",
+          "If an ISR re-enables interrupts, a more urgent request can interrupt the ISR itself (a nested interrupt). A less urgent request waits."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "The disk raises IRQ 14 while the program runs.",
+          "**The disk ISR starts.** The CPU saves the program’s return address on the kernel stack and runs the disk ISR. The ISR re-enables interrupts.",
+          "**The timer raises IRQ 0.** It is more urgent than the disk, so the CPU interrupts the disk ISR. It saves the ISR’s return address on the same kernel stack and runs the timer ISR.",
+          "**Returns.** The timer ISR ends with IRET and returns to the disk ISR. The disk ISR ends with IRET and returns to the program, which continues as if nothing happened."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "x86 PCs use the APIC: a local APIC in every core and an I/O APIC for the devices; modern devices often send MSI messages instead of using lines. On **Linux**, /proc/interrupts lists every interrupt line and how often it has fired on each CPU. On **Windows**, interrupts are handled at raised IRQL levels; the tool xperf or Windows Performance Analyzer shows interrupt time."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Nested interrupts and priorities** scenario. Watch the disk ISR start, the timer interrupt it, and both return in order. The Interrupts panel shows IF, the pending requests and the running ISRs."
+        ]
+      }
+    ],
+    "summary": [
+      "The interrupt controller collects device requests, picks the most urgent one, and signals the CPU, which takes it between instructions."
+    ]
+  },
+  {
+    "topicId": "m02-timer",
+    "intro": "The hardware timer is a small clock device that raises an interrupt at regular intervals, for example every millisecond. Each timer interrupt gives control back to the kernel, even if a program never gives up the CPU by itself.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a kitchen timer that rings every 10 minutes. Even if the cook is busy, the ring makes them stop and check the oven. Without it, the cook might forget the oven completely.",
+          "The timer is how the operating system makes sure no program can keep the CPU forever."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "The kernel programs the timer when it starts. Each time the timer fires, the CPU interrupts the running program between two instructions and runs the timer ISR in kernel mode. The ISR updates the time and lets the scheduler check whether the running thread has used up its time slice. If it has, the scheduler switches to another thread."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "The lab’s timer program counts in R1: 1, then +1, +1, +1.",
+          "**After two instructions** the timer raises IRQ 0. The CPU finishes the current instruction first.",
+          "**Interrupt entry.** The CPU saves the return address (2) and the flags on the kernel stack and jumps to the timer ISR.",
+          "**ISR.** It counts the tick and sends EOI. **IRET** returns to instruction 2, and the program finishes with R1 = 4, exactly as if it had never been interrupted."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "**Linux** used to tick at a fixed rate (HZ, often 250 or 1000 times per second); today it can stop the tick when a CPU is idle (tickless, NO_HZ). **Windows** uses a clock interrupt of about 15.6 ms by default, which programs can ask to shorten. Both use the local APIC timer of each core."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Timer interrupt** scenario. Watch the timer signal the interrupt controller, the CPU enter kernel mode, and IRET bring it back."
+        ]
+      }
+    ],
+    "summary": [
+      "The timer interrupts the CPU regularly, so the kernel regains control and can switch threads."
+    ]
+  },
+  {
+    "topicId": "m02-memory-hierarchy",
+    "intro": "The memory hierarchy is the set of storage levels in a computer, from small and fast to big and slow: registers, the L1, L2 and L3 caches, RAM, and storage (SSD or hard disk).",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of where you keep things at home. Your keys are in your pocket (instant), today’s papers are on your desk, this month’s files are in a drawer, and old boxes are in the attic. You keep what you use most where it is fastest to reach.",
+          "The CPU does the same: data that is used often stays in the fast levels."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "Each level is larger, slower and cheaper per byte than the one above it. When the CPU needs data, it looks in the fastest level first. If the data is not there (a miss), it looks in the next level, and a copy is brought up for next time. Because programs use the same data again and again (locality), most accesses are served by the fast levels."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "Typical times on a 2024 desktop: a register about 0.25 ns, L1 1 ns, L2 3.5 ns, L3 12 ns, RAM 80 ns, and an SSD about 60,000 ns.",
+          "**Data in L1:** 0.25 + 1 = 1.25 ns.",
+          "**Data only in RAM:** the CPU checks every cache level first: 0.25 + 1 + 3.5 + 12 + 80 ≈ 97 ns.",
+          "**Data only on the SSD:** about 60,000 ns more. If a register read took 1 second, the SSD read would take almost 3 days."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "On **Linux**, lscpu shows the cache sizes and free -h shows RAM. On **Windows**, Task Manager under Performance shows the L1, L2 and L3 sizes. Both operating systems keep recently used file data in RAM (the page cache) so that disk reads are rare."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Memory** lab’s memory hierarchy view. Four loads look for their data level by level, and the chart shows how long each one takes."
+        ]
+      }
+    ],
+    "summary": [
+      "Storage is arranged from small and fast to big and slow. The fast levels hold copies of the data used most."
+    ]
+  },
+  {
+    "topicId": "m02-cache",
+    "intro": "A cache is a small, very fast memory that keeps copies of recently used data from a slower memory. When the data is found in the cache (a hit), the CPU gets it quickly; when it is not (a miss), it must come from the slower memory.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of the small fridge next to a café’s counter. The milk used for every coffee is kept there, so the barista does not walk to the big cold room each time. Only when the small fridge runs out does someone fetch more from the cold room.",
+          "The cache is the small fridge; RAM is the cold room."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "Memory is copied into the cache in blocks called lines (64 bytes on most CPUs; 4 words in the lab). On a miss, the whole line is brought in, so the next accesses to nearby data are hits. When the cache is full, an old line is replaced.",
+          "Separate L1 caches hold instructions and data, so fetching code and reading data do not get in each other’s way."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "In the lab, the first instruction is fetched at address 0.",
+          "**First fetch:** the L1 instruction cache is empty, a miss. Line 0 (addresses 0 to 3) is copied from RAM.",
+          "**Next three fetches:** addresses 1, 2 and 3 are in the same line, so they are hits.",
+          "**Data:** LOAD R1, [20] misses in the L1 data cache and brings in line 5 (addresses 20 to 23). LOAD R2, [21] is then a hit."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "Caches are managed entirely by hardware; **Linux** and **Windows** do not decide what is cached. But they care about cache behaviour: the scheduler tries to keep a thread on the same core so its data stays in that core’s cache, and the kernel aligns hot data to cache lines."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Arithmetic with memory** program. The first access to each line shows “RAM → cache” (a miss); later accesses to the same line go straight from the cache."
+        ]
+      }
+    ],
+    "summary": [
+      "A cache keeps copies of recently used memory. Hits are fast; a miss brings a whole line from slower memory."
+    ]
+  },
+  {
+    "topicId": "m02-cache-levels",
+    "intro": "Modern CPUs have three levels of cache. L1 is the smallest and fastest, inside each core. L2 is larger and a little slower, usually also per core. L3 is the largest, shared by all cores. Then comes RAM.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a library system. Your desk holds a few books (L1). A shelf next to you holds more (L2). The library’s main hall holds many more, shared by everyone (L3). Books not in the hall must be ordered from the store in another building (RAM).",
+          "Each step out is bigger, but slower to reach."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "A load first looks in L1. On a miss it tries L2, then L3, then RAM. When the data is found, copies are kept in the closer levels for next time. Because L3 is shared, it also helps cores exchange data.",
+          "Typical sizes: L1 about 32 to 48 KiB per core, L2 about 1 to 2 MiB per core, L3 tens of MiB shared."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "A load needs data that is only in RAM.",
+          "**L1** (about 1 ns): miss. **L2** (about 3.5 ns): miss. **L3** (about 12 ns): miss.",
+          "**RAM** (about 80 ns): found. The line is copied into L3, L2 and L1.",
+          "**Next time** the same data is needed, it is an L1 hit: about 1 ns instead of about 97 ns."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "On **Linux**, lscpu or the files in /sys/devices/system/cpu/cpu0/cache show each level’s size and which cores share it. On **Windows**, Task Manager shows the L1, L2 and L3 sizes. Both schedulers know which cores share an L3 when they move threads."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Memory** lab’s memory hierarchy view. Four loads look for their data level by level, and the chart shows how long each one takes."
+        ]
+      }
+    ],
+    "summary": [
+      "L1, L2 and L3 caches sit between the core and RAM, each bigger and slower than the one before."
+    ]
+  },
+  {
+    "topicId": "m02-ram-rom",
+    "intro": "RAM (random-access memory) is the main working memory: fast, readable and writable, but it loses its contents when the power goes off. ROM (read-only memory), today usually flash memory, keeps its contents without power and holds the firmware that starts the computer.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a whiteboard and a printed poster. You write and erase on the whiteboard all day (RAM), but it is wiped clean every evening. The poster (ROM) stays on the wall, and it tells you how to start the day.",
+          "A computer needs both: a place to work and permanent instructions to start up."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "When the computer is switched on, RAM is empty. The CPU starts running the firmware (UEFI or BIOS) stored in flash memory on the motherboard. The firmware tests the hardware, finds the boot loader on the disk, and loads it into RAM. The boot loader then loads the operating system kernel into RAM, and from then on programs run from RAM."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "You press the power button.",
+          "**Firmware:** the CPU runs UEFI from the flash chip; RAM is still empty.",
+          "**Boot loader:** UEFI loads the boot loader (for example GRUB or the Windows Boot Manager) from the SSD into RAM.",
+          "**Kernel:** the boot loader loads the kernel into RAM and starts it. Everything you then run is copied from the SSD into RAM before it runs. When you switch off, everything in RAM is lost; the firmware in flash stays."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "Modern PCs use DDR4 or DDR5 RAM and UEFI firmware in SPI flash. On **Linux**, free -h shows RAM use and dmidecode shows the memory modules; on **Windows**, Task Manager shows the RAM speed and slots used. Both are started by UEFI."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Memory** lab’s memory hierarchy view. Four loads look for their data level by level, and the chart shows how long each one takes."
+        ]
+      }
+    ],
+    "summary": [
+      "RAM is fast working memory that forgets without power; ROM/flash keeps the firmware that starts the computer."
+    ]
+  },
+  {
+    "topicId": "m02-secondary-storage",
+    "intro": "Secondary storage, such as SSDs and hard disks, keeps files and programs permanently, even without power. It is much larger and cheaper than RAM, but much slower, so programs are copied into RAM to run.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a warehouse and a shop. The shop shelves (RAM) are small but customers can reach them instantly. The warehouse (storage) holds everything, but fetching from it takes a truck trip.",
+          "The operating system decides what is brought from the warehouse to the shelves, and when."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "Storage is read and written in blocks (often 4 KiB). An NVMe SSD connects over PCIe and answers in tens of microseconds; a hard disk must move its head and wait for the platter, taking milliseconds. The storage controller copies data to RAM by DMA and raises an interrupt when it is done.",
+          "Storage also backs virtual memory: pages that do not fit in RAM can be written to a swap area and read back on a page fault."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "A program reads a 4 KiB block of a file.",
+          "**Request:** the kernel asks the SSD controller to read the block into a page of RAM.",
+          "**Transfer:** the SSD copies the block into RAM by DMA, without the CPU copying each byte. Meanwhile the CPU runs other threads.",
+          "**Done:** the SSD raises an interrupt; the kernel marks the read as finished and wakes the program. About 60 microseconds passed, 750 times longer than a RAM access."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "On **Linux**, lsblk lists the disks and iostat shows how busy they are; swap space is a partition or a swap file. On **Windows**, Disk Management lists the disks, Resource Monitor shows disk activity, and pagefile.sys is the swap file."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Memory** lab’s memory hierarchy view. Four loads look for their data level by level, and the chart shows how long each one takes."
+        ]
+      }
+    ],
+    "summary": [
+      "Storage keeps data permanently. It is large but slow, so the OS copies what is needed into RAM."
+    ]
+  },
+  {
+    "topicId": "m02-memory-bus",
+    "intro": "The memory bus is the set of wires between the CPU’s memory controller and the RAM modules. It carries addresses, data and control signals.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a road between a factory and its warehouse. Trucks carry requests one way and goods back. The wider the road, the more goods move at once.",
+          "The memory bus is that road; its speed limits how fast the CPU can get data from RAM."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "The memory bus is made of three groups of wires: the address bus says which memory location, the data bus carries the value, and the control bus says whether it is a read or a write and when. On a cache miss, the memory controller puts the address on the bus, the RAM returns the data, and the line is copied into the caches."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "The lab’s LOAD R1, [20] misses in the cache.",
+          "**Address:** the address of line 5 travels from the memory controller to RAM.",
+          "**Control:** the controller signals a read.",
+          "**Data:** RAM sends back the 4 words of the line, including the value 7, which goes up through the caches to the MDR."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "DDR5 memory moves data on a 64-bit-wide channel (two 32-bit subchannels) at several billion transfers per second; desktops have two channels. On **Linux**, dmidecode -t memory shows the speed; on **Windows**, Task Manager shows the memory speed and slots."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Arithmetic with memory** program at its first memory access. Watch the address go to the MAR and the value come back through the caches into the MDR."
+        ]
+      }
+    ],
+    "summary": [
+      "The memory bus is one part of the connection between the CPU and memory."
+    ]
+  },
+  {
+    "topicId": "m02-data-bus",
+    "intro": "The data bus carries the actual values between the CPU and memory or devices. Its width, the number of bits moved at once, sets how much data travels per transfer.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a conveyor belt that carries boxes from a store room. A wider belt carries more boxes in each trip.",
+          "The data bus is the belt for the values themselves."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "When the CPU reads memory, the value comes back over the data bus; when it writes, the value goes out over it. The address bus says where, the control bus says read or write, and the data bus carries what."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "The lab’s LOAD R1, [20] reads memory.",
+          "**Where:** the address 20 is sent on the address bus.",
+          "**What:** the value 7 comes back on the data bus into the MDR.",
+          "**Later:** STORE R1, [23] sends the value 36 out on the data bus, to address 23."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "A DDR5 channel has a 64-bit data path; inside the CPU, caches move whole 64-byte lines. The width of the data bus is hardware; **Linux** and **Windows** only see faster or slower memory."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Arithmetic with memory** program at its first memory access. Watch the address go to the MAR and the value come back through the caches into the MDR."
+        ]
+      }
+    ],
+    "summary": [
+      "The data bus is one part of the connection between the CPU and memory."
+    ]
+  },
+  {
+    "topicId": "m02-address-bus",
+    "intro": "The address bus carries the memory address the CPU wants to read or write. The number of address lines limits how much memory can be addressed.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a house number on an envelope. The postman uses it to find the right house. With 3-digit numbers you can address at most 1,000 houses.",
+          "The address bus carries the house number of the memory location."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "The MAR holds the address; on a memory access its value goes out on the address bus. With n address lines, 2ⁿ different addresses can be selected: 32 lines give 4 GiB, which is why old 32-bit systems could not use more than 4 GiB of RAM easily."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "The lab’s LOAD R1, [20] reads memory word 20.",
+          "**MAR:** the address 20 is put into the MAR.",
+          "**Address bus:** the address goes out to memory, which selects word 20.",
+          "**Data bus:** the value 7 comes back."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "x86-64 CPUs use 48-bit (or 57-bit) virtual addresses and up to 52-bit physical addresses. **Linux** and **Windows** on 64-bit hardware can therefore use terabytes of RAM; on Linux, /proc/cpuinfo shows the “address sizes” line."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Arithmetic with memory** program at its first memory access. Watch the address go to the MAR and the value come back through the caches into the MDR."
+        ]
+      }
+    ],
+    "summary": [
+      "The address bus is one part of the connection between the CPU and memory."
+    ]
+  },
+  {
+    "topicId": "m02-control-bus",
+    "intro": "The control bus carries the signals that coordinate the other buses: read or write, the clock, acknowledgements, and interrupt requests.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of the traffic lights and signals at a junction. They carry no cars, but without them the cars on the roads would crash.",
+          "The control bus carries the signals that say when and how data moves."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "When the CPU accesses memory, the control signals say “read” or “write” and when the address and data are valid. Devices use control lines to request interrupts and to say a transfer is finished."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "The lab’s STORE R1, [23] writes memory.",
+          "**Address bus:** 23. **Data bus:** 36.",
+          "**Control bus:** the “write” signal tells memory to store the value, not to read.",
+          "For a LOAD the same buses are used, but the control bus signals “read”."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "Modern systems replace one shared control bus with many point-to-point links and packet protocols (PCIe, DDR command lines), but the job is the same. **Linux** and **Windows** never drive these signals directly; device drivers program the controllers that do."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Arithmetic with memory** program at its first memory access. Watch the address go to the MAR and the value come back through the caches into the MDR."
+        ]
+      }
+    ],
+    "summary": [
+      "The control bus is one part of the connection between the CPU and memory."
+    ]
+  },
+  {
+    "topicId": "m02-io-controllers",
+    "intro": "An I/O controller (or device controller) is the electronics that run one device, such as an SSD, a network card or a USB port. The CPU does not move the device’s motors or signals itself; it gives commands to the controller, and the controller does the work.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a restaurant manager and the chef. The manager does not cook; they hand an order to the chef and go back to other work. When the dish is ready, the chef rings a bell.",
+          "The device driver is the manager’s instructions for one kind of chef; the controller is the chef; the bell is the interrupt."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "Each controller has registers that the CPU reads and writes, usually mapped into the physical address space (memory-mapped I/O). The device driver writes a command, for example “read block 1000 into this RAM address”, and the controller carries it out, often copying data to RAM by DMA. When it is done, it raises an interrupt.",
+          "So the CPU only spends a little time giving the command and handling the interrupt, and can run other threads in between."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "A program reads a file block from the SSD.",
+          "**Command:** the kernel’s NVMe driver writes a read command into the SSD controller’s queue.",
+          "**Work:** the controller reads the flash chips and copies the block into RAM by DMA.",
+          "**Done:** the controller raises an interrupt; the disk ISR runs and the waiting program is woken up."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "On **Linux**, lspci -v lists the controllers and which driver each one uses. On **Windows**, Device Manager shows each controller and its driver. NVMe SSDs, network cards and GPUs all sit on PCIe; USB devices sit behind the USB host controller."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Nested interrupts** scenario: the disk controller finishes a transfer and raises an interrupt, and its ISR runs. Click the Disk, DMA and PCIe parts to read their roles."
+        ]
+      }
+    ],
+    "summary": [
+      "An I/O controller runs a device. The CPU gives it commands and gets an interrupt when the work is done."
+    ]
+  },
+  {
+    "topicId": "m02-dma",
+    "intro": "DMA (Direct Memory Access) lets a device copy data to or from RAM by itself, without the CPU moving each word. The CPU only starts the transfer and is told by an interrupt when it is finished.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of moving house. You could carry every box yourself, or hire a moving company: you tell them what to move and where, and you get on with other work until they call to say they are done.",
+          "DMA is the moving company for data."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "The driver tells the device or DMA engine three things: where the data is, where it should go in RAM, and how many bytes. The device then uses the memory bus to copy the data directly. When the transfer is complete, it raises an interrupt.",
+          "Without DMA, the CPU would have to read every word from the device and write it to RAM, which would waste most of its time on large transfers."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "A program reads 1 MiB from an SSD.",
+          "**Without DMA:** the CPU would copy all the data word by word, unable to do anything else meanwhile.",
+          "**With DMA:** the CPU writes one command and goes back to running other threads.",
+          "**Done:** about a millisecond later, the SSD raises one interrupt; the ISR wakes the program, whose data is already in RAM."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "NVMe SSDs, network cards and GPUs all do DMA over PCIe. The IOMMU (Intel VT-d, AMD-Vi) restricts which RAM each device may access by DMA. **Linux** and **Windows** both use the IOMMU to protect the kernel from faulty or malicious devices."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Nested interrupts** scenario: the disk ISR records a block read that arrived by DMA. Click the DMA and Disk parts to read how they are connected."
+        ]
+      }
+    ],
+    "summary": [
+      "DMA lets devices copy data to RAM by themselves; the CPU only starts the transfer and handles the final interrupt."
+    ]
+  },
+  {
+    "topicId": "m02-privileged-instructions",
+    "intro": "Privileged instructions are instructions that only the kernel may run, because they control the whole machine: disabling interrupts, changing the page-table register (CR3), talking to devices directly, or halting the CPU. If a user program tries one, the CPU refuses and raises an exception.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a building where only the caretaker has the key to the power room and the master switches. Tenants can use the lights in their own flat, but if one tries to open the power room, the alarm goes off.",
+          "The CPU’s privilege level is the key; the exception is the alarm."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "The CPU always knows its current mode: user mode or kernel mode. In user mode it checks every privileged instruction before running it. If the mode is wrong, it does not run the instruction; it raises a general-protection fault and enters the kernel, which usually ends the program.",
+          "A program that needs a privileged action, such as reading a file, asks the kernel with a system call; the kernel does it for the program, safely."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "A user program tries to run CLI (disable interrupts).",
+          "**Check:** the CPU is in user mode, so CLI is not allowed.",
+          "**Fault:** the CPU raises a general-protection fault (#GP), saves the PC of the CLI, switches to kernel mode and runs the handler.",
+          "**Result:** the handler terminates the program. Interrupts were never disabled, so the rest of the system keeps running."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "x86 CPUs have four rings; **Linux** and **Windows** use ring 0 for the kernel and ring 3 for programs. A privileged instruction in ring 3 raises #GP; Linux turns it into SIGSEGV, and Windows reports STATUS_PRIVILEGED_INSTRUCTION. ARM uses exception levels (EL0 for programs, EL1 for the kernel)."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Exception: privileged instruction** scenario. Watch CLI in user mode cause a #GP fault and the kernel handler take over."
+        ]
+      }
+    ],
+    "summary": [
+      "Privileged instructions run only in kernel mode; in user mode the CPU raises a protection fault."
+    ]
+  },
+  {
+    "topicId": "m02-hardware-protection",
+    "intro": "Hardware protection is the set of CPU features that stop a program from harming other programs or the kernel: user and kernel modes, memory protection by the MMU, the timer, and the checks on privileged instructions.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a block of flats. Each tenant has a key only to their own flat (memory protection), only the caretaker can enter the power room (kernel mode), and a rule says nobody may use the shared laundry for more than an hour (the timer).",
+          "These rules are enforced by the building itself, not by asking tenants to be polite."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "Four mechanisms work together. Dual mode: the CPU runs programs in user mode and the kernel in kernel mode. Privileged instructions: dangerous instructions only work in kernel mode. Memory protection: the MMU checks every access against the page tables and raises a fault on a forbidden one. The timer: it interrupts any program regularly, so the kernel always gets control back.",
+          "When a check fails, the CPU raises an exception and the kernel decides what happens."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "Three programs try to misbehave.",
+          "**One runs CLI to stop interrupts:** a general-protection fault; the kernel ends it.",
+          "**One writes into the kernel’s memory:** the page is marked kernel-only, so the MMU raises a page fault; the kernel ends it.",
+          "**One loops forever:** the timer still interrupts it, the scheduler gives other programs their turn, and the system stays responsive."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "**Linux** and **Windows** both rely on these mechanisms. Modern x86 CPUs add more: SMEP and SMAP stop the kernel from accidentally running or reading user memory, and the NX bit stops data pages from being run as code."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Exception: privileged instruction** scenario. The Memory lab’s protection view shows the memory checks, and the timer scenario here shows how the kernel regains control."
+        ]
+      }
+    ],
+    "summary": [
+      "Dual mode, privileged instructions, memory protection and the timer together keep programs from harming each other or the kernel."
+    ]
+  },
+  {
+    "topicId": "m02-multiprocessor-architecture",
+    "intro": "A multiprocessor system has several CPUs (or cores) that share the same memory and run at the same time. In symmetric multiprocessing (SMP), every CPU is equal and can run any thread, including the kernel.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a kitchen with several cooks sharing one fridge and one set of shelves. They can cook many dishes at once, but if two cooks grab the same bowl at the same moment, there is trouble unless they agree on rules.",
+          "Sharing memory is what makes multiprocessors powerful, and what makes them tricky."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "Every CPU runs its own instructions and has its own caches, while all CPUs share RAM. The hardware keeps the caches coherent. But coherence does not make a sequence of instructions atomic: if two CPUs each read, change and write the same variable, one update can be lost. Programs and the kernel need atomic instructions and locks for shared data."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "Two cores both run counter++ as LOAD, ADD, STORE, starting from 0.",
+          "**Both LOAD:** each core reads 0 into its own register.",
+          "**Both ADD:** each register becomes 1.",
+          "**Both STORE:** the second store overwrites the first. counter = 1, not 2: one update is lost.",
+          "With an atomic increment (LOCK XADD), each core gets the cache line exclusively and does read, add and write as one step, so counter = 2."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "**Linux** and **Windows** are SMP kernels: any CPU can run kernel code, so the kernel protects its own data with spinlocks and atomic operations. Asymmetric multiprocessing (AMP), where CPUs have fixed different roles, is mainly used in embedded systems."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Race between cores** scenario. Watch both cores load 0 and end with counter = 1; then open **Atomic increment** to see the correct result."
+        ]
+      }
+    ],
+    "summary": [
+      "Multiprocessors run several CPUs over shared memory. Coherent caches are not enough; shared updates need atomic operations or locks."
+    ]
+  },
+  {
+    "topicId": "m02-multicore-architecture",
+    "intro": "A multicore CPU puts several cores on one chip. Each core has private L1 and L2 caches, while the cores share the L3 cache and the memory controller. A cache-coherence protocol such as MESI keeps all copies of the same data consistent.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a team in one office where each person keeps photocopies of documents on their own desk. If someone changes a document, everyone else’s photocopies become wrong. A rule is needed: whenever you change a document, the others must throw away their copies.",
+          "MESI is that rule, enforced by the hardware."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "In MESI, every cache line in a core’s cache is Modified (the only copy, changed), Exclusive (the only copy, unchanged), Shared (unchanged, others may have copies) or Invalid. Every cache listens (snoops) to the shared bus. A write to a Shared line sends an invalidation, so the other copies become Invalid; a read of a line that another core has Modified makes that core write it back and share it."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "Three cores share x = 10.",
+          "**Core 0 reads x:** no other copy, so it gets the line Exclusive.",
+          "**Core 1 reads x:** both copies become Shared.",
+          "**Core 1 writes x = 15:** it sends BusUpgr; core 0’s copy becomes Invalid and core 1’s becomes Modified. RAM still holds 10.",
+          "**Core 0 reads x:** core 1 flushes the new value 15 to memory and to core 0. Both copies are Shared again, and every core sees 15."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "Intel uses MESIF and AMD uses MOESI, extensions of MESI, and large chips use directories or snoop filters instead of broadcasting. **Linux** and **Windows** never see these messages, but they care: the schedulers keep threads near their data, and kernel code avoids two cores writing the same cache line (false sharing)."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the **Cache coherence (MESI)** scenario. Watch each core’s L1 state change letter and colour, and the bus messages travel between the caches."
+        ]
+      }
+    ],
+    "summary": [
+      "Multicore chips share L3 and memory; the MESI protocol keeps every core’s cached copies consistent."
+    ]
+  },
 ]);

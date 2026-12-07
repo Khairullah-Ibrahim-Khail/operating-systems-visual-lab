@@ -3,6 +3,10 @@
  * subtopic, algorithm or OS. A topic without an entry opens its lab at the start.
  */
 const MEMORY: Record<string, string> = {
+  "m02-memory-hierarchy": "mode=basics&sub=hierarchy",
+  "m02-cache-levels": "mode=basics&sub=hierarchy",
+  "m02-ram-rom": "mode=basics&sub=hierarchy",
+  "m02-secondary-storage": "mode=basics&sub=hierarchy",
   // Module 8 — memory management
   "m08-fundamentals": "mode=basics&sub=hierarchy",
   "m08-logical-addresses": "mode=basics&sub=vmbasics",
@@ -188,6 +192,8 @@ const DEADLOCK: Record<string, string> = {
 };
 
 const ARCH: Record<string, string> = {
+  "m02-io-controllers": "scenario=nested",
+  "m02-dma": "scenario=nested",
   "m02-hardware-organization": "scenario=arith&view=3d",
   "m02-cpu-cores": "scenario=mesi",
   "m02-superscalar-ooo": "scenario=ooo",
