@@ -6,16 +6,19 @@ import {
   CSS2DRenderer,
 } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 import { Maximize2, Minus, Plus } from "lucide-react";
-import type {
-  BootScenario,
-  BootStep,
-  Loc,
-  RegionKind,
+import {
+  INVOLVED,
+  type BootScenario,
+  type BootStep,
+  type Loc,
+  type RegionKind,
 } from "@/simulations/boot/engine";
 import {
   PALETTES,
   addLights,
   box,
+  armoredPcie,
+  cable,
   chipsetHeatsink,
   coinCell,
   ddr5Module,
@@ -23,7 +26,9 @@ import {
   m2Ssd,
   makeKit,
   motherboard,
+  pinHeader,
   polyline,
+  powerConnector,
   silk,
 } from "./hardware";
 import { Mover } from "./motion";
@@ -45,6 +50,11 @@ export interface BootLabels {
   ram: string;
   ssd: string;
   monitor: string;
+  psu: string;
+  button: string;
+  tpm: string;
+  gpu: string;
+  kbd: string;
   disk: string;
   memory: string;
   notReady: string;
@@ -191,106 +201,272 @@ export function BootScene({
       gapSize: 0.12,
     });
 
-    // ---- Hardware ----
+    // ---- Hardware: every part that takes part in booting ----
     const HW: Record<Loc, THREE.Vector3> = flat
       ? {
-          flash: iso(-17, -4),
-          nvram: iso(-17, -4),
-          pch: iso(-11, -4),
-          ram: iso(-5, -4),
-          cpu: iso(1.5, -4),
+          psu: iso(-17, -4),
+          flash: iso(-12, -4),
+          nvram: iso(-12, -4),
+          pch: iso(-7, -4),
+          ram: iso(-2, -4),
+          cpu: iso(3, -4),
           ssd: iso(8, -4),
-          screen: iso(15, -4),
+          screen: iso(14, -4),
+          button: iso(-17, -10),
+          tpm: iso(-7, -10),
+          gpu: iso(8, -10),
+          kbd: iso(14, -10),
         }
       : {
+          psu: new THREE.Vector3(-12.6, 1.1, -1.5),
+          button: new THREE.Vector3(-12.6, 0.3, 4.2),
           flash: new THREE.Vector3(-6.8, 0.3, 3.4),
           nvram: new THREE.Vector3(-6.8, 0.3, 3.4),
+          tpm: new THREE.Vector3(-3.8, 0.3, 4.3),
           pch: new THREE.Vector3(-5.2, 0.3, -0.4),
           ram: new THREE.Vector3(-1.8, 0.3, 0.6),
           cpu: new THREE.Vector3(3.2, 0.3, 0.6),
           ssd: new THREE.Vector3(2.6, 0.3, -3.6),
-          screen: new THREE.Vector3(13.2, 2.4, 0.6),
+          gpu: new THREE.Vector3(2.8, 0.6, 3.9),
+          screen: new THREE.Vector3(13.4, 2.4, -0.6),
+          kbd: new THREE.Vector3(13.4, 0.2, 4.6),
         };
     if (!flat) scene.add(motherboard(kit, 18, 11));
     const lift = (v: THREE.Vector3, y: number) => v.clone().setY(flat ? 0 : y);
-    put(
-      box(kit, 1.1, 0.2, 0.75, { mat: kit.chip }),
-      lift(HW.flash, 0.18),
-      flat ? 1.6 : 1,
+    const darkMat = new THREE.MeshLambertMaterial({ color: "#0f172a" });
+    // The objects that make up each part, so a step can outline the parts it uses.
+    const owned = {} as Record<Loc, THREE.Object3D[]>;
+    const own = (l: Loc, o: THREE.Object3D) => ((owned[l] ??= []).push(o), o);
+    // Power supply (outside the board) with its 24-pin cable.
+    own(
+      "psu",
+      put(
+        box(kit, 3, 2.2, 4, { mat: kit.plastic }),
+        flat ? HW.psu : HW.psu,
+        flat ? 0.55 : 1,
+      ),
+    );
+    if (!flat) {
+      put(powerConnector(kit, 12), new THREE.Vector3(-8.3, 0.18, -1.5));
+      scene.add(
+        cable(
+          kit,
+          [
+            new THREE.Vector3(-11.1, 0.9, -1.5),
+            new THREE.Vector3(-9.8, 0.6, -1.5),
+            new THREE.Vector3(-8.3, 0.4, -1.5),
+          ],
+          0.12,
+        ),
+      );
+    }
+    // Power button on the case front panel, wired to the board's front-panel header.
+    own(
+      "button",
+      put(
+        box(kit, 0.9, 0.3, 0.9, { mat: kit.chip }),
+        lift(HW.button, 0.15),
+        flat ? 1.4 : 1,
+      ),
+    );
+    if (!flat) {
+      put(pinHeader(kit, 5), new THREE.Vector3(-8.2, 0.18, 5));
+      scene.add(
+        cable(
+          kit,
+          [
+            new THREE.Vector3(-12.1, 0.3, 4.2),
+            new THREE.Vector3(-10, 0.3, 4.9),
+            new THREE.Vector3(-8.2, 0.3, 5),
+          ],
+          0.05,
+        ),
+      );
+    }
+    own(
+      "flash",
+      put(
+        box(kit, 1.1, 0.2, 0.75, { mat: kit.chip }),
+        lift(HW.flash, 0.18),
+        flat ? 1.6 : 1,
+      ),
     );
     put(
       coinCell(kit),
-      flat ? iso(-13.5, -8) : new THREE.Vector3(-6.8, 0.18, 1.6),
+      flat ? iso(-12, -10) : new THREE.Vector3(-6.8, 0.18, 1.6),
       flat ? 1.4 : 1,
     );
-    put(chipsetHeatsink(kit), lift(HW.pch, 0.18), flat ? 1.2 : 1);
-    put(lgaCpu(kit), lift(HW.cpu, 0.18), flat ? 0.9 : 1);
-    for (const dx of flat ? [0] : [-0.35, 0.35])
+    own(
+      "tpm",
       put(
-        ddr5Module(kit, 4.6),
-        lift(HW.ram, 0.18).add(new THREE.Vector3(dx, 0, 0)),
-        flat ? 0.8 : 1,
+        box(kit, 0.75, 0.16, 0.75, { mat: kit.chip }),
+        lift(HW.tpm, 0.18),
+        flat ? 1.6 : 1,
+      ),
+    );
+    own("pch", put(chipsetHeatsink(kit), lift(HW.pch, 0.18), flat ? 1.2 : 1));
+    own("cpu", put(lgaCpu(kit), lift(HW.cpu, 0.18), flat ? 0.9 : 1));
+    for (const dx of flat ? [0] : [-0.35, 0.35])
+      own(
+        "ram",
+        put(
+          ddr5Module(kit, 4.6),
+          lift(HW.ram, 0.18).add(new THREE.Vector3(dx, 0, 0)),
+          flat ? 0.8 : 1,
+        ),
       );
-    put(m2Ssd(kit, 4), lift(HW.ssd, 0.18), flat ? 1.1 : 1);
+    own("ssd", put(m2Ssd(kit, 4), lift(HW.ssd, 0.18), flat ? 1.1 : 1));
+    // Graphics card in the PCIe x16 slot.
+    if (!flat) put(armoredPcie(kit, 7), new THREE.Vector3(2.8, 0.18, 3.9));
+    own(
+      "gpu",
+      put(
+        box(kit, 7, 0.5, 1.3, { mat: kit.chip }),
+        flat ? HW.gpu : HW.gpu.clone().setY(0.55),
+        flat ? 0.55 : 1,
+      ),
+    );
+    // Keyboard (USB, into the chipset's USB controller).
+    own(
+      "kbd",
+      put(
+        box(kit, 5, 0.25, 1.8, { mat: kit.plastic }),
+        lift(HW.kbd, 0.12),
+        flat ? 0.7 : 1,
+      ),
+    );
     if (!flat) {
-      const s = silk(kit, "SPI FLASH", 0.3);
-      s.position.set(-6.8, 0.2, 4.3);
-      scene.add(s);
+      for (const [t, x, z] of [
+        ["SPI FLASH", -6.8, 4.3],
+        ["TPM", -3.8, 5.0],
+      ] as const) {
+        const sk = silk(kit, t, 0.3);
+        sk.position.set(x, 0.2, z);
+        scene.add(sk);
+      }
     }
     // Monitor.
     const monitor = flat
-      ? box(kit, 4.2, 0.25, 2.8, {
-          mat: new THREE.MeshLambertMaterial({ color: "#0f172a" }),
-        })
-      : box(kit, 6, 3.8, 0.25, {
-          mat: new THREE.MeshLambertMaterial({ color: "#0f172a" }),
-        });
-    put(monitor, HW.screen);
+      ? box(kit, 4.2, 0.25, 2.8, { mat: darkMat })
+      : box(kit, 6, 3.8, 0.25, { mat: darkMat });
+    own("screen", put(monitor, HW.screen));
     if (!flat) {
       put(
         box(kit, 0.5, 0.5, 0.5, { mat: kit.chip }),
-        new THREE.Vector3(13.2, 0.25, 0.6),
+        new THREE.Vector3(13.4, 0.25, -0.6),
       );
       put(
         box(kit, 2.4, 0.08, 1.6, { mat: kit.chip }),
-        new THREE.Vector3(13.2, 0.04, 0.9),
+        new THREE.Vector3(13.4, 0.04, -0.3),
       );
     }
     const screenTag = css(
       "",
       flat
-        ? iso(15, 0.6)
+        ? iso(14, 0.6)
         : HW.screen.clone().add(new THREE.Vector3(0, 0.3, 0.3)),
     );
-    // Board wiring: SPI to the chipset, DMI to the CPU, memory channel, PCIe lanes to the SSD, display out.
+    // Wiring: power, SPI, DMI, memory channel, PCIe to the SSD and the GPU, TPM, USB keyboard, display cable.
     const wy = flat ? 0.05 : 0.2;
-    const W = (a: Loc, b: Loc) =>
-      line([lift(HW[a], wy), lift(HW[b], wy)], wire);
-    const links = {
-      spi: W("flash", "pch"),
-      dmi: W("pch", "cpu"),
-      mem: W("cpu", "ram"),
-      pcie: W("cpu", "ssd"),
-      dp: line(
-        [
-          lift(HW.cpu, wy),
-          flat ? lift(HW.screen, wy) : new THREE.Vector3(9, 0.2, 0.6),
-          flat ? lift(HW.screen, wy) : new THREE.Vector3(13.2, 0.3, 0.6),
-        ],
+    const W = (pts: THREE.Vector3[]) =>
+      line(
+        pts.map((v) => lift(v, wy)),
         wire,
+      );
+    const links = {
+      power: W(
+        flat ? [HW.psu, HW.pch] : [new THREE.Vector3(-8.3, 0, -1.5), HW.pch],
+      ),
+      button: W(
+        flat
+          ? [HW.button, HW.pch]
+          : [
+              new THREE.Vector3(-8.2, 0, 5),
+              new THREE.Vector3(-5.2, 0, 2),
+              HW.pch,
+            ],
+      ),
+      spi: W([HW.flash, HW.pch]),
+      tpm: W(
+        flat
+          ? [HW.tpm, HW.pch]
+          : [HW.tpm, new THREE.Vector3(-3.8, 0, 1.2), HW.pch],
+      ),
+      dmi: W([HW.pch, HW.cpu]),
+      mem: W([HW.cpu, HW.ram]),
+      pcie: W([HW.cpu, HW.ssd]),
+      gpu: W(
+        flat ? [HW.cpu, HW.gpu] : [HW.cpu, new THREE.Vector3(3.2, 0, 3.2)],
+      ),
+      usb: W(
+        flat
+          ? [HW.kbd, iso(14, -12.5), iso(-7, -12.5), HW.pch]
+          : [
+              HW.kbd,
+              new THREE.Vector3(9, 0, 4.6),
+              new THREE.Vector3(9, 0, -5),
+              new THREE.Vector3(-5.2, 0, -5),
+              HW.pch,
+            ],
+      ),
+      dp: W(
+        flat
+          ? [HW.gpu, HW.screen]
+          : [
+              new THREE.Vector3(6.3, 0, 3.9),
+              new THREE.Vector3(9.5, 0, 2.5),
+              new THREE.Vector3(13.4, 0, -0.6),
+            ],
       ),
     };
+    // A ring under each part lights up when the step uses that part.
+    const rings = {} as Record<Loc, THREE.Mesh>;
+    const ringR: Partial<Record<Loc, number>> = {
+      gpu: 2.3,
+      kbd: 2.1,
+      psu: 1.9,
+      screen: 2.3,
+    };
+    for (const l of Object.keys(HW) as Loc[]) {
+      if (l === "nvram" || !flat) continue;
+      const r = ringR[l] ?? 1.6;
+      const m = new THREE.Mesh(
+        new THREE.RingGeometry(r, r + (flat ? 0.18 : 0.12), 48),
+        new THREE.MeshBasicMaterial({
+          color: palette.accent,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.9,
+        }),
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.position.copy(HW[l]).setY(flat ? 0.03 : 0.2);
+      if (
+        !flat &&
+        (l === "psu" || l === "button" || l === "kbd" || l === "screen")
+      )
+        m.position.y = 0.03;
+      m.visible = false;
+      scene.add(m);
+      rings[l] = m;
+    }
     const tagAt = (loc: Loc, dz = 0) =>
       flat
-        ? HW[loc].clone().add(new THREE.Vector3(2.1, 0, 2.1))
+        ? HW[loc].clone().add(new THREE.Vector3(2.2, 0, 2.2))
         : HW[loc].clone().add(new THREE.Vector3(0, 0.4, 2.3 + dz));
+    css(name(L.psu), flat ? tagAt("psu") : new THREE.Vector3(-12.6, 2.6, -1.5));
+    css(
+      name(L.button),
+      flat ? tagAt("button") : new THREE.Vector3(-12.6, 0.4, 5.3),
+    );
     css(`${name(L.flash)}<br/>${small("UEFI · NVRAM")}`, tagAt("flash", -1.1));
     css(
       name(L.battery),
       flat
-        ? iso(-13.5, -8).add(new THREE.Vector3(1.5, 0, 1.5))
+        ? iso(-12, -10).add(new THREE.Vector3(1.6, 0, 1.6))
         : new THREE.Vector3(-8.4, 0.4, 1.6),
     );
+    css(name(L.tpm), flat ? tagAt("tpm") : new THREE.Vector3(-3.8, 0.4, 5.6));
     css(
       name(L.pch),
       flat
@@ -301,8 +477,10 @@ export function BootScene({
       "",
       flat
         ? tagAt("cpu")
-        : HW.cpu.clone().add(new THREE.Vector3(1.2, 0.4, 3.1)),
+        : HW.cpu.clone().add(new THREE.Vector3(3.4, 0.4, 0.6)),
     );
+    cpuTag.o.center.set(flat ? 0.5 : 0, 0.5);
+    cpuTag.d.style.textAlign = flat ? "center" : "left";
     css(
       name(L.ram),
       flat
@@ -310,14 +488,16 @@ export function BootScene({
         : HW.ram.clone().add(new THREE.Vector3(-1.6, 0.4, 3.0)),
     );
     css(name(L.ssd), tagAt("ssd", -0.8));
+    css(name(L.gpu), flat ? tagAt("gpu") : new THREE.Vector3(2.8, 0.9, 5.2));
+    css(name(L.kbd), flat ? tagAt("kbd") : new THREE.Vector3(13.4, 0.4, 6.1));
     css(
       name(L.monitor),
-      flat ? tagAt("screen") : new THREE.Vector3(13.2, 0.3, 2.4),
+      flat ? tagAt("screen") : new THREE.Vector3(13.4, 0.3, 1.2),
     );
     if (flat)
       css(
         `<span style="font-family:var(--font-tech);font-size:10.5px;font-weight:700;letter-spacing:.14em;color:var(--ink-soft)">HARDWARE</span>`,
-        iso(-19, -0.6),
+        iso(-19, -0.8),
         [0, 0.5],
       );
 
@@ -325,7 +505,7 @@ export function BootScene({
     const parts = scenario.disk.parts;
     // Positions of a partition row / RAM region row.
     const PY = 6;
-    const PSTEP = flat ? 3.9 : 2.7;
+    const PSTEP = flat ? 4.3 : 2.7;
     const RSTEP = flat ? 1.3 : 1.05;
     const partAt = (k: number) =>
       flat
@@ -484,8 +664,24 @@ export function BootScene({
       if (a === "ssd" && b === "ram") return [P("ssd"), P("cpu"), P("ram")];
       if (a === "cpu" && b === "screen")
         return flat
-          ? [P("cpu"), lift(HW.screen, py)]
-          : [P("cpu"), new THREE.Vector3(9, 1.2, 0.6), HW.screen.clone()];
+          ? [P("cpu"), P("gpu"), lift(HW.screen, py)]
+          : [
+              P("cpu"),
+              new THREE.Vector3(3.2, 1.2, 3.9),
+              new THREE.Vector3(6.3, 1.2, 3.9),
+              new THREE.Vector3(9.5, 1.2, 2.5),
+              HW.screen.clone(),
+            ];
+      if (a === "psu" && b === "pch")
+        return flat
+          ? [P("button"), P("psu"), P("pch")]
+          : [
+              lift(HW.button, 1),
+              new THREE.Vector3(-8.2, 1, 5),
+              lift(HW.psu, 2.4),
+              new THREE.Vector3(-8.3, 1, -1.5),
+              P("pch"),
+            ];
       return [P(a), P(b)];
     };
 
@@ -524,6 +720,23 @@ export function BootScene({
           ? `<span style="font-family:var(--font-tech);font-size:11px;font-weight:700;color:#0f172a">${r.label}</span>`
           : "";
       });
+      // Every part this step uses.
+      const inv = s ? INVOLVED[s.key] : undefined;
+      (Object.keys(rings) as Loc[]).forEach(
+        (l) => (rings[l].visible = !!inv?.hw.includes(l)),
+      );
+      (Object.keys(owned) as Loc[]).forEach((l) => {
+        const on =
+          !!inv?.hw.includes(l) ||
+          (l === "flash" && !!inv?.hw.includes("nvram"));
+        owned[l].forEach((o) =>
+          o.traverse((c) => {
+            if (!(c instanceof THREE.LineSegments)) return;
+            c.userData.base ??= c.material;
+            c.material = on ? hot : c.userData.base;
+          }),
+        );
+      });
       // Links and packet.
       Object.values(links).forEach((l) => (l.material = wire));
       const m = s?.move;
@@ -561,15 +774,25 @@ export function BootScene({
       }
       if (pair.includes("ram")) links.mem.material = hot;
       if (pair.includes("ssd")) links.pcie.material = hot;
-      if (pair.includes("screen")) links.dp.material = hot;
+      if (pair.includes("screen")) {
+        links.gpu.material = hot;
+        links.dp.material = hot;
+      }
+      if (pair.includes("psu")) {
+        links.power.material = hot;
+        links.button.material = hot;
+      }
+      if (inv?.hw.includes("tpm")) links.tpm.material = hot;
+      if (inv?.hw.includes("kbd")) links.usb.material = hot;
     };
 
     // ---- Camera ----
     const FIT = flat
-      ? [iso(-19, 17), iso(18, 17), iso(18, -9), iso(-19, -9)]
+      ? [iso(-19, 17), iso(18, 17), iso(18, -14.5), iso(-19, -14.5)]
       : [
-          new THREE.Vector3(-9, 0, 6),
-          new THREE.Vector3(16, 0, 5),
+          new THREE.Vector3(-14.5, 0, 6),
+          new THREE.Vector3(-14.5, 3, -4),
+          new THREE.Vector3(16.5, 0, 7),
           new THREE.Vector3(16, 5, -2),
           new THREE.Vector3(-10, PY, -15.5),
           new THREE.Vector3(12.5, PY, -15.5),

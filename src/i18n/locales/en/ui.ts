@@ -1601,7 +1601,9 @@ export const en = {
     stage: { power: 'Power on', firmware: 'Firmware', loader: 'Boot loader', kernel: 'Kernel', user: 'User space' },
     mode: { off: 'off', real: '16-bit real mode', protected: '32-bit protected mode', long: '64-bit long mode' },
     priv: { none: '—', firmware: 'firmware (no OS yet)', kernel: 'kernel mode (ring 0)', user: 'user mode (ring 3)' },
-    part: { flash: 'SPI flash', battery: 'CMOS battery', pch: 'Chipset (PCH)', cpu: 'CPU', ram: 'RAM', ssd: 'NVMe SSD', monitor: 'Monitor', disk: 'SSD', memory: 'RAM contents' },
+    part: { flash: 'SPI flash', battery: 'CMOS battery', pch: 'Chipset (PCH)', cpu: 'CPU', ram: 'RAM', ssd: 'NVMe SSD', monitor: 'Monitor', disk: 'SSD', memory: 'RAM contents', psu: 'Power supply', button: 'Power button', tpm: 'TPM', gpu: 'Graphics card', kbd: 'Keyboard' },
+    hwUsed: 'Hardware used',
+    swUsed: 'Software running',
     screen: {
       logo: 'Manufacturer logo',
       grub: 'GRUB\n▶ Ubuntu\n  Advanced options\n  UEFI Firmware Settings',

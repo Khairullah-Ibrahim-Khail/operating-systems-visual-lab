@@ -14,7 +14,19 @@
  * RAM's contents enlarged above it.
  */
 
-export type Loc = "flash" | "nvram" | "cpu" | "ram" | "ssd" | "pch" | "screen";
+export type Loc =
+  | "flash"
+  | "nvram"
+  | "cpu"
+  | "ram"
+  | "ssd"
+  | "pch"
+  | "screen"
+  | "psu"
+  | "button"
+  | "tpm"
+  | "gpu"
+  | "kbd";
 export type CpuMode = "off" | "real" | "protected" | "long";
 export type Priv = "none" | "firmware" | "kernel" | "user";
 export type RegionKind = "fw" | "boot" | "kernel" | "initrd" | "user";
@@ -92,6 +104,7 @@ const firmwareStart = (bootEntry: string) => [
     run: "—",
     mode: "off" as const,
     priv: "none" as const,
+    move: { from: "psu" as Loc, to: "pch" as Loc, label: "power good" },
     screen: "",
     procs: [],
   },
@@ -466,6 +479,7 @@ export const BOOT_SCENARIOS: BootScenario[] = [
         run: "—",
         mode: "off",
         priv: "none",
+        move: { from: "psu", to: "pch", label: "power good" },
         screen: "",
         procs: [],
       },
@@ -590,3 +604,174 @@ export const BOOT_SCENARIOS: BootScenario[] = [
     ]),
   },
 ];
+
+/**
+ * Every hardware part and every piece of software that takes part in each step, so nothing involved
+ * is left out of the picture.
+ */
+export const INVOLVED: Record<string, { hw: Loc[]; sw: string[] }> = {
+  power: {
+    hw: ["button", "psu", "pch", "cpu"],
+    sw: [
+      "Intel CSME (in the chipset) or AMD PSP (in the CPU): the security processor starts first and checks the firmware (Boot Guard)",
+    ],
+  },
+  reset: { hw: ["flash", "pch", "cpu"], sw: ["UEFI SEC phase"] },
+  memInit: {
+    hw: ["cpu", "ram", "flash"],
+    sw: [
+      "UEFI PEI phase",
+      "memory reference code (reads each DIMM’s SPD chip over SMBus)",
+    ],
+  },
+  dxe: {
+    hw: ["cpu", "pch", "ssd", "gpu", "kbd", "flash"],
+    sw: ["UEFI DXE drivers: PCIe, NVMe, USB keyboard, GOP graphics"],
+  },
+  bds: {
+    hw: ["flash", "cpu", "tpm"],
+    sw: [
+      "UEFI boot manager",
+      "NVRAM variables: BootOrder, Boot####",
+      "Secure Boot keys: PK, KEK, db, dbx",
+    ],
+  },
+  loadGrub: {
+    hw: ["ssd", "cpu", "ram", "tpm"],
+    sw: [
+      "GPT and FAT32 readers in the firmware",
+      "shimx64.efi",
+      "grubx64.efi",
+      "Secure Boot signature checks",
+      "TPM measurements into PCRs",
+    ],
+  },
+  grubMenu: {
+    hw: ["ssd", "ram", "cpu", "gpu", "screen", "kbd"],
+    sw: ["GRUB", "grub.cfg", "GRUB’s ext4 driver"],
+  },
+  loadLinux: {
+    hw: ["ssd", "cpu", "ram"],
+    sw: ["GRUB", "vmlinuz", "initrd.img", "kernel command line"],
+  },
+  exitBootLinux: {
+    hw: ["cpu", "ram"],
+    sw: ["Linux EFI stub", "ExitBootServices()", "UEFI runtime services"],
+  },
+  startKernel: {
+    hw: ["cpu", "ram", "pch"],
+    sw: [
+      "start_kernel()",
+      "memory manager",
+      "IDT and APIC timer",
+      "scheduler",
+      "start of the other CPU cores (SMP)",
+    ],
+  },
+  initramfs: {
+    hw: ["cpu", "ram", "ssd"],
+    sw: [
+      "/init in the initramfs",
+      "nvme and ext4 kernel modules",
+      "switch_root",
+    ],
+  },
+  systemd: { hw: ["cpu", "ram", "ssd"], sw: ["systemd (PID 1)"] },
+  units: {
+    hw: ["cpu", "ram", "ssd", "gpu", "kbd"],
+    sw: [
+      "systemd-udevd",
+      "systemd-journald",
+      "NetworkManager",
+      "GPU driver (i915, amdgpu or nouveau)",
+      "USB input driver",
+    ],
+  },
+  loginLinux: {
+    hw: ["cpu", "ram", "gpu", "screen", "kbd"],
+    sw: ["GDM", "gnome-shell (Wayland compositor)"],
+  },
+  bootmgr: {
+    hw: ["ssd", "cpu", "ram", "tpm"],
+    sw: [
+      "bootmgfw.efi",
+      "BCD store",
+      "Secure Boot signature check",
+      "TPM measurements (used by BitLocker)",
+    ],
+  },
+  winload: {
+    hw: ["ssd", "cpu", "ram", "tpm"],
+    sw: [
+      "winload.efi",
+      "ntoskrnl.exe",
+      "hal.dll",
+      "SYSTEM registry hive",
+      "boot-start drivers (stornvme, NTFS)",
+      "BitLocker key released by the TPM",
+    ],
+  },
+  exitBootWin: {
+    hw: ["cpu", "ram"],
+    sw: ["ExitBootServices()", "UEFI runtime services"],
+  },
+  ntInit: {
+    hw: ["cpu", "ram", "pch", "ssd"],
+    sw: [
+      "ntoskrnl phase 0 and 1",
+      "HAL",
+      "memory manager",
+      "I/O and Plug and Play managers",
+      "boot and system drivers",
+    ],
+  },
+  smss: {
+    hw: ["cpu", "ram", "ssd"],
+    sw: ["smss.exe", "page file", "registry"],
+  },
+  wininit: {
+    hw: ["cpu", "ram", "ssd"],
+    sw: [
+      "csrss.exe",
+      "wininit.exe",
+      "services.exe",
+      "lsass.exe",
+      "winlogon.exe",
+    ],
+  },
+  logonWin: {
+    hw: ["cpu", "ram", "gpu", "screen", "kbd"],
+    sw: [
+      "LogonUI.exe",
+      "dwm.exe (desktop window manager)",
+      "userinit.exe",
+      "explorer.exe",
+    ],
+  },
+  biosReset: { hw: ["flash", "pch", "cpu"], sw: ["BIOS"] },
+  post: {
+    hw: ["cpu", "ram", "flash", "gpu", "kbd", "ssd", "pch"],
+    sw: [
+      "BIOS POST",
+      "video BIOS (option ROM on the graphics card)",
+      "BIOS services: INT 10h (screen), INT 13h (disk), INT 16h (keyboard)",
+    ],
+  },
+  mbr: {
+    hw: ["ssd", "cpu", "ram"],
+    sw: ["BIOS INT 13h", "MBR boot code (GRUB boot.img)"],
+  },
+  core: { hw: ["ssd", "cpu", "ram"], sw: ["GRUB core.img"] },
+  grubMenuBios: {
+    hw: ["ssd", "ram", "cpu", "gpu", "screen", "kbd"],
+    sw: ["GRUB", "grub.cfg"],
+  },
+  startKernelBios: {
+    hw: ["cpu", "ram", "pch"],
+    sw: ["kernel setup code (protected mode → long mode)", "start_kernel()"],
+  },
+  loginText: {
+    hw: ["cpu", "ram", "gpu", "screen", "kbd"],
+    sw: ["systemd", "agetty", "virtual console (fbcon)"],
+  },
+};

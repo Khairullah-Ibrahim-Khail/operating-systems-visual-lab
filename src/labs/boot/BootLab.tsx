@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { MessageKey } from "@/i18n/translate";
-import { BOOT_SCENARIOS } from "@/simulations/boot/engine";
+import { BOOT_SCENARIOS, INVOLVED } from "@/simulations/boot/engine";
 import { useStepPlayer } from "@/animations/hooks/useStepPlayer";
 import { usePlaybackKeys } from "@/animations/hooks/usePlaybackKeys";
 import {
@@ -79,6 +79,11 @@ export default function BootLab() {
     ram: k("part.ram"),
     ssd: k("part.ssd"),
     monitor: k("part.monitor"),
+    psu: k("part.psu"),
+    button: k("part.button"),
+    tpm: k("part.tpm"),
+    gpu: k("part.gpu"),
+    kbd: k("part.kbd"),
     disk: k("part.disk"),
     memory: k("part.memory"),
     notReady: k("notReady"),
@@ -243,6 +248,26 @@ export default function BootLab() {
                     )}
                   </tbody>
                 </table>
+                {INVOLVED[step.key] && (
+                  <>
+                    <h4 className="mt-4 text-[11px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                      {k("hwUsed")}
+                    </h4>
+                    <p className="mt-1 text-[12px] text-ink">
+                      {INVOLVED[step.key].hw
+                        .map((h) => k(`part.${h === "screen" ? "monitor" : h}`))
+                        .join(" · ")}
+                    </p>
+                    <h4 className="mt-3 text-[11px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                      {k("swUsed")}
+                    </h4>
+                    <ul className="mt-1 list-disc ps-4 text-[12px] leading-snug text-ink">
+                      {INVOLVED[step.key].sw.map((x) => (
+                        <li key={x}>{x}</li>
+                      ))}
+                    </ul>
+                  </>
+                )}
                 {step.procs.length > 0 && (
                   <>
                     <h4 className="mt-4 text-[11px] font-bold uppercase tracking-[0.1em] text-ink-soft">
