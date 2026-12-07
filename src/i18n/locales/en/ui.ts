@@ -1299,7 +1299,31 @@ export const en = {
     irqState: 'IF = {ie} · pending: {pending} · running ISRs: {isr}',
     overhead: 'Switch overhead so far: {n} kernel steps without any user instruction.',
     col: { n: 'No.', stage: 'Stage', instr: 'Instruction', moves: 'Transfers' },
-    groups: { cycle: 'Instruction cycle', pipe: 'Pipeline' },
+    groups: { cycle: 'Instruction cycle', pipe: 'Pipeline', multi: 'Multicore' },
+    coh: {
+      scenario: {
+        mesi: { title: 'Cache coherence (MESI)', about: 'Three cores share the variable x through their private L1 caches. Watch the MESI state of each copy change as cores read and write, and see which bus messages keep all copies consistent.' },
+        race: { title: 'Race between cores', about: 'Two cores both run counter++ as three instructions (LOAD, ADD, STORE) at the same time. Coherence keeps the caches consistent, but each core works on its own register copy, so one increment is lost: counter ends at 1, not 2.' },
+        atomic: { title: 'Atomic increment (LOCK XADD)', about: 'The same increment with an atomic instruction. The core gets the line in Modified state and reads, adds and writes it in one bus operation, so the other core must wait. counter ends at 2.' },
+      },
+      step: {
+        readExclusive: 'Core {c} reads {a}: a miss. It sends BusRd; no other cache has the line, so it is loaded from memory in state E (Exclusive) with value {v}.',
+        readShared: 'Core {c} reads {a}: a miss. It sends BusRd; another cache has a clean copy, so every copy becomes S (Shared). Value {v}.',
+        readFlush: 'Core {c} reads {a}: a miss. It sends BusRd. Another core holds the line Modified, so that cache flushes it: the new value {v} is written back to memory and supplied. Both copies are now S.',
+        readHit: 'Core {c} reads {a}: a hit in its own L1 (state {s}). No bus traffic. Value {v}.',
+        addReg: 'Core {c} adds in its own register: R = {r}. Caches and memory do not change.',
+        writeHitM: 'Core {c} writes {a} = {v}: the line is already M (Modified), so it writes in its L1 with no bus traffic.',
+        writeHitE: 'Core {c} writes {a} = {v}: the line is E (only copy, clean), so it silently becomes M. No bus traffic.',
+        writeUpgrade: 'Core {c} writes {a} = {v}: the line is S, so other copies may exist. It sends BusUpgr; the other caches invalidate their copies (I). Its line becomes M. Memory is not updated yet (write-back cache).',
+        writeMiss: 'Core {c} writes {a} = {v}: a miss. It sends BusRdX (read for ownership); a Modified copy elsewhere is flushed and every other copy is invalidated. Its line becomes M.',
+        atomic: 'Core {c} runs LOCK XADD on {a}: it gets the line in state M (other copies are flushed and invalidated) and reads, adds and writes it as one indivisible operation. {a} = {v}.',
+      },
+      legend: 'M = Modified (only copy, dirty) · E = Exclusive (only copy, clean) · S = Shared (clean, other copies may exist) · I = Invalid',
+      value: 'Value a program would read now: {a} = {v}',
+      labels: { core: 'Core', l1: 'L1', bus: 'shared bus (snooped by every L1)', l3: 'Shared L3 + memory controller', ram: 'RAM', reg: 'R' },
+      real: 'Intel CPUs use MESIF and AMD CPUs MOESI, both refinements of MESI; modern chips track sharing with directories or snoop filters instead of broadcasting every request. Coherence is hardware: the OS never sees these messages. It only matters to the OS through performance (false sharing, cache-line bouncing between cores) and through atomic instructions used by locks.',
+    },
+
     pipe: {
       scenario: {
         raw: { title: 'Data hazards and forwarding', about: 'Four instructions read R1 right after the first one computes it. Without forwarding, each reader must wait in ID until R1 is far enough down the pipeline; with forwarding, the value goes straight from a pipeline latch to the ALU. Switch forwarding on and off and compare the cycles.' },

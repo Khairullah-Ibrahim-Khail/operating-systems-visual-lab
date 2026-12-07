@@ -5,6 +5,8 @@ import type { MessageKey } from '@/i18n/translate';
 import { CPU_PROGRAMS, DATA, run, type CpuStep } from '@/simulations/cpu-arch/machine';
 import { PIPE_PROGRAMS, STAGES, chart, runPipeline, type PipeCycle, type PipeOptions } from '@/simulations/cpu-arch/pipeline';
 import { PipelineScene } from '@/visualizations/three/PipelineScene';
+import { COHERENCE_SCENARIOS, coherentValue, runCoherence } from '@/simulations/cpu-arch/coherence';
+import { CoherenceScene } from '@/visualizations/three/CoherenceScene';
 import { useStepPlayer } from '@/animations/hooks/useStepPlayer';
 import { usePlaybackKeys } from '@/animations/hooks/usePlaybackKeys';
 import { ExplorerHeader, type PanelKey } from '../cpu-scheduling/explorer/ExplorerHeader';
@@ -19,8 +21,9 @@ const STAGE_COLOR: Record<string, string> = { fetch: '#2563eb', decode: '#7c3aed
 /** CPU architecture lab: the instruction cycle on a real datapath, with exceptions, interrupts and system calls. */
 export default function CpuArchLab() {
   const [params] = useSearchParams();
-  const all = [...CPU_PROGRAMS.map((p) => p.id), ...PIPE_PROGRAMS.map((p) => p.id)];
+  const all = [...CPU_PROGRAMS.map((p) => p.id), ...PIPE_PROGRAMS.map((p) => p.id), ...COHERENCE_SCENARIOS.map((p) => p.id)];
   const [id, setId] = useState(() => (all.includes(params.get('scenario') ?? '') ? params.get('scenario')! : CPU_PROGRAMS[0].id));
+  if (COHERENCE_SCENARIOS.some((p) => p.id === id)) return <CoherenceView key={id} id={id} setId={setId} />;
   return PIPE_PROGRAMS.some((p) => p.id === id) ? <PipelineView key={id} id={id} setId={setId} /> : <CycleView key={id} id={id} setId={setId} />;
 }
 
@@ -40,6 +43,8 @@ function ScenarioList({ id, setId }: { id: string; setId: (x: string) => void })
       <ul className="mt-1.5 space-y-1">{CPU_PROGRAMS.map((p) => item(p.id, t(`arch.scenario.${p.id}.title` as MessageKey)))}</ul>
       <h2 className="mt-4 text-[13px] font-bold uppercase tracking-[0.08em] text-ink">{t('arch.groups.pipe' as MessageKey)}</h2>
       <ul className="mt-1.5 space-y-1">{PIPE_PROGRAMS.map((p) => item(p.id, t(`arch.pipe.scenario.${p.id}.title` as MessageKey)))}</ul>
+      <h2 className="mt-4 text-[13px] font-bold uppercase tracking-[0.08em] text-ink">{t('arch.groups.multi' as MessageKey)}</h2>
+      <ul className="mt-1.5 space-y-1">{COHERENCE_SCENARIOS.map((p) => item(p.id, t(`arch.coh.scenario.${p.id}.title` as MessageKey)))}</ul>
     </>
   );
 }
@@ -446,6 +451,111 @@ function PipelineView({ id, setId }: { id: string; setId: (x: string) => void })
                   ))}
                 </tbody>
               </table>
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Multicore mode: MESI cache coherence and races between cores. */
+function CoherenceView({ id, setId }: { id: string; setId: (x: string) => void }) {
+  const { t } = useI18n();
+  const sc = COHERENCE_SCENARIOS.find((p) => p.id === id)!;
+  const steps = useMemo(() => runCoherence(sc.cores, sc.ops, sc.memory), [sc]);
+  const player = useStepPlayer(steps.length + 1, 1800, id);
+  usePlaybackKeys(player);
+  const [params] = useSearchParams();
+  useEffect(() => {
+    const n = Number(params.get('step'));
+    if (n > 0) player.seek(n - 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [panels, setPanels] = useState<Record<PanelKey, boolean>>({ left: true, right: true, bottom: false });
+  const k = (key: string, p?: Record<string, string | number>) => t(`arch.coh.${key}` as MessageKey, p);
+  const step = player.index > 0 ? steps[player.index - 1] : null;
+  const addr = sc.ops[0].addr;
+  const gridStyle = {
+    gridTemplateAreas: `"${[panels.left && 'left', 'center', panels.right && 'right'].filter(Boolean).join(' ')}"`,
+    gridTemplateColumns: [panels.left && '15rem', 'minmax(0,1fr)', panels.right && '23rem'].filter(Boolean).join(' '),
+    gridTemplateRows: 'minmax(0,1fr)',
+  };
+  const line = step?.state.caches[step.op.core][addr];
+  return (
+    <div className="flex h-dvh flex-col gap-3 bg-xbg p-3" style={{ fontFamily: 'var(--font-tech)' }}>
+      <ExplorerHeader subject={k(`scenario.${id}.title`)} topic={t('arch.topic' as MessageKey)} steps={steps.length + 1} index={player.index} panels={panels} onTogglePanel={(p) => setPanels((x) => ({ ...x, [p]: !x[p] }))} />
+      <div className="grid min-h-0 flex-1 gap-3" style={gridStyle}>
+        {panels.left && (
+          <section className="flex min-h-0 flex-col overflow-y-auto border border-hair bg-panel p-4" style={{ gridArea: 'left' }}>
+            <ScenarioList id={id} setId={setId} />
+            <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.08em] text-ink">{t('sync.instruction')}</h3>
+            <ol className="mt-1 space-y-0.5 font-mono text-[12px]">
+              {sc.ops.map((o, i) => (
+                <li key={i} className={`px-2 ${player.index - 1 === i ? 'bg-play/15 font-bold text-ink' : 'text-ink-soft'}`}>
+                  core {o.core}: {o.op === 'atomic' ? `LOCK XADD [${o.addr}], 1` : o.op === 'load' ? `LOAD R, [${o.addr}]` : o.op === 'store' ? `STORE R, [${o.addr}]` : `ADD R, ${o.n ?? 1}`}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+        <section className="relative flex min-h-0 flex-col border border-hair bg-panel p-3" style={{ gridArea: 'center' }}>
+          <div className="mb-1 text-[11px] text-ink-soft">{k('legend')}</div>
+          <div className="min-h-0 flex-1">
+            <MotionBudget.Provider value={budgetFor(1800, player.speed)}>
+              {webglOk ? (
+                <CoherenceScene cores={sc.cores} addr={addr} step={step} labels={{ ...(Object.fromEntries(['core', 'l1', 'bus', 'l3', 'ram', 'reg'].map((x) => [x, k(`labels.${x}`)])) as Record<'core' | 'l1' | 'bus' | 'l3' | 'ram' | 'reg', string>), hint: t('arch.hint' as MessageKey), zoomIn: t('arch.zoomIn' as MessageKey), zoomOut: t('arch.zoomOut' as MessageKey), resetView: t('arch.resetView' as MessageKey) }} />
+              ) : (
+                <p className="p-4 text-[13px] text-ink-soft">WebGL is not available in this browser.</p>
+              )}
+            </MotionBudget.Provider>
+          </div>
+          <FloatingPlayback>
+            <PlaybackBar player={player} />
+          </FloatingPlayback>
+        </section>
+        {panels.right && (
+          <section className="flex min-h-0 flex-col overflow-y-auto border border-hair bg-panel p-4" style={{ gridArea: 'right' }} aria-live="polite">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-soft">
+              {t('explorer.panelStep')} · {player.index + 1} / {steps.length + 1}
+            </div>
+            <h3 className="mt-1 text-xl font-bold uppercase tracking-[0.06em] text-ink">{step ? `core ${step.op.core} · ${step.op.op.toUpperCase()}` : k(`scenario.${id}.title`)}</h3>
+            <p className="mt-2 text-[13px] leading-relaxed text-ink">
+              {step ? k(`step.${step.key}`, { c: step.op.core, a: addr, v: line?.value ?? 0, s: line?.state ?? 'I', r: step.state.regs[step.op.core] }) : k(`scenario.${id}.about`)}
+            </p>
+            {step && step.bus.length > 0 && (
+              <ul className="mt-2 font-mono text-[12px] text-ink">
+                {step.bus.map((b, i) => (
+                  <li key={i}>
+                    {b.kind}: core {b.from}
+                    {b.to !== undefined ? ` → core ${b.to}` : ' → bus'}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <table className="mt-4 w-full font-mono text-[12px] text-ink">
+              <thead className="text-ink-soft">
+                <tr><th className="text-start">core</th><th className="text-start">L1 state</th><th>value</th><th>R</th></tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: sc.cores }, (_, c) => {
+                  const l = step?.state.caches[c][addr];
+                  return (
+                    <tr key={c} className="border-t border-hair/60">
+                      <td>{c}</td>
+                      <td className="font-bold" style={{ color: { M: '#dc2626', E: '#2563eb', S: '#16a34a', I: '#94a3b8' }[l?.state ?? 'I'] }}>{l?.state ?? 'I'}</td>
+                      <td className="text-center">{l && l.state !== 'I' ? l.value : '—'}</td>
+                      <td className="text-center">{step?.state.regs[c] ?? 0}</td>
+                    </tr>
+                  );
+                })}
+                <tr className="border-t border-hair/60"><td>RAM</td><td /><td className="text-center">{step?.state.memory[addr] ?? sc.memory[addr]}</td><td /></tr>
+              </tbody>
+            </table>
+            {step && <p className="mt-2 text-[12px] font-bold text-ink">{k('value', { a: addr, v: coherentValue(step.state, addr) })}</p>}
+            <div className="mt-3 border-s-2 border-ink-soft/50 bg-xbg px-3 py-2 text-[12px] leading-relaxed text-ink-soft">
+              <span className="me-1.5 font-bold uppercase tracking-[0.1em] text-ink">{t('arch.realTitle' as MessageKey)}</span>
+              {k('real')}
             </div>
           </section>
         )}

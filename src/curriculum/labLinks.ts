@@ -188,6 +188,8 @@ const DEADLOCK: Record<string, string> = {
 };
 
 const ARCH: Record<string, string> = {
+  "m02-multicore-architecture": "scenario=mesi",
+  "m02-multiprocessor-architecture": "scenario=race",
   "m01-system-calls": "scenario=syscall",
   "m01-user-kernel-mode": "scenario=protection",
   "m01-interrupts": "scenario=nested",
