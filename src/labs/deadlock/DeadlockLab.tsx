@@ -26,6 +26,14 @@ export default function DeadlockLab() {
   const sc = DL_SCENARIOS.find((s) => s.id === id)!;
   const webgl = useMemo(() => canUseWebGL(), []);
   const [tab, setTab] = useState<'3d' | '2d' | 'graph'>(() => (!webgl || params.get('view') === 'graph' ? 'graph' : params.get('view') === '2d' ? '2d' : '3d'));
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(max-width: 900px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia?.('(max-width: 900px)');
+    if (!mq) return;
+    const on = () => setNarrow(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
   const [panels, setPanels] = useState<Record<PanelKey, boolean>>({ left: true, right: true, bottom: false });
   // Detection and recovery chosen by the learner after the deadlock (interactive scenario).
   const [extra, setExtra] = useState<RagOp[]>([]);
@@ -159,16 +167,23 @@ export default function DeadlockLab() {
           : '—';
     return { name: isProc ? picked : picked.replace(/-\d+$/, ''), type: k(`inspect.${base}.type`), role: k(`inspect.${base}.role`), links: k(`inspect.${base}.links`), state };
   })();
-  const gridStyle = {
-    gridTemplateAreas: `"${[panels.left && 'left', 'center', panels.right && 'right'].filter(Boolean).join(' ')}"`,
-    gridTemplateColumns: [panels.left && '16rem', 'minmax(0,1fr)', panels.right && '23rem'].filter(Boolean).join(' '),
-    gridTemplateRows: 'minmax(0,1fr)',
-  };
+  // Narrow screens (phones): one column — simulation, explanation, scenario list — and the page scrolls.
+  const gridStyle = narrow
+    ? {
+        gridTemplateAreas: `"center"${panels.right ? ' "right"' : ''}${panels.left ? ' "left"' : ''}`,
+        gridTemplateColumns: 'minmax(0,1fr)',
+        gridTemplateRows: `32rem${panels.right ? ' auto' : ''}${panels.left ? ' auto' : ''}`,
+      }
+    : {
+        gridTemplateAreas: `"${[panels.left && 'left', 'center', panels.right && 'right'].filter(Boolean).join(' ')}"`,
+        gridTemplateColumns: [panels.left && '16rem', 'minmax(0,1fr)', panels.right && '23rem'].filter(Boolean).join(' '),
+        gridTemplateRows: 'minmax(0,1fr)',
+      };
 
   return (
-    <div className="flex h-dvh flex-col gap-3 bg-xbg p-3" style={{ fontFamily: 'var(--font-tech)' }}>
+    <div className={`flex flex-col gap-3 bg-xbg ${narrow ? 'min-h-dvh p-2' : 'h-dvh p-3'}`} style={{ fontFamily: 'var(--font-tech)' }}>
       <ExplorerHeader subject={k(`scenario.${sc.id}.title`)} topic={k('topic')} steps={total} index={player.index} panels={panels} onTogglePanel={(p) => setPanels((x) => ({ ...x, [p]: !x[p] }))} />
-      <div className="grid min-h-0 flex-1 gap-3" style={gridStyle}>
+      <div className={`grid gap-3 ${narrow ? '' : 'min-h-0 flex-1'}`} style={gridStyle}>
         {panels.left && (
           <section className="flex min-h-0 flex-col overflow-y-auto border border-hair bg-panel p-4" style={{ gridArea: 'left' }}>
             {(['rag', 'banker'] as const).map((group) => (
