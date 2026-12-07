@@ -31,15 +31,18 @@ export function TopicPage() {
       >
         {t("nav.module", { n: mod.number })} · {localizeModule(mod).title}
       </Link>
-      <h1 className="mt-1 text-3xl font-bold tracking-tight">{tp.title}</h1>
-      <p className="mt-2 text-lg leading-relaxed text-muted">
-        {tp.description}
-      </p>
+      <h1 className="mt-1 text-3xl font-bold uppercase tracking-[0.04em] text-ink">{tp.title}</h1>
+      {/* A topic with its own easy introduction starts with that, not the curriculum's short definition. */}
+      {!lesson && (
+        <p className="mt-2 text-lg leading-relaxed text-muted">
+          {tp.description}
+        </p>
+      )}
 
       {lab && (
         <Link
           to={labLink(lab.id, raw.id)}
-          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-contrast hover:opacity-90"
+                    className="mt-5 inline-flex items-center gap-2 bg-play px-4 py-2.5 text-xs font-bold uppercase tracking-[0.1em] text-white hover:opacity-90"
         >
           <FlaskConical size={16} aria-hidden /> {t("topic.openLab")}
         </Link>

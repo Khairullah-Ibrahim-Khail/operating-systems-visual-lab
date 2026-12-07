@@ -119,6 +119,15 @@
   --font-sans: 'Inter', 'Noto Sans', 'Noto Sans Arabic', ui-sans-serif, system-ui, sans-serif;
   --font-tech: 'Iosevka', 'JetBrains Mono', ui-monospace, Consolas, monospace;
   --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+  /* Square corners everywhere, like the labs (rounded-full badges stay round). */
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
 }
 
 html {
@@ -131,7 +140,8 @@ html.dark {
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-sans);
+  /* The labs' technical typeface is the site's typeface. */
+  font-family: var(--font-tech);
   -webkit-font-smoothing: antialiased;
 }
 

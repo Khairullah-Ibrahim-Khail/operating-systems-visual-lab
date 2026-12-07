@@ -86,7 +86,7 @@ const CPU: Record<string, string> = {
   "m04-completion-time":
     "os=textbook&algo=fcfs&preset=stallings&metric=completion&step=99",
   "m04-preemptive": "os=textbook&algo=srtf&preset=srtf-textbook",
-  "m04-non-preemptive": "os=textbook&algo=sjf&preset=sjf-textbook",
+  "m04-non-preemptive": "os=textbook&algo=sjf&preset=srtf-textbook",
   "m04-fcfs": "os=textbook&algo=fcfs&preset=convoy",
   "m04-sjf": "os=textbook&algo=sjf&preset=sjf-textbook",
   "m04-srtf": "os=textbook&algo=srtf&preset=srtf-textbook",
