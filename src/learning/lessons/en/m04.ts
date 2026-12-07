@@ -1,4 +1,4 @@
-import { collect, lesson } from './build';
+import { collect } from './build';
 import type { Lesson } from '../lesson.types';
 
 /** Module 4 — CPU scheduling. Simple English; every topic says what its lab shows. */
@@ -524,119 +524,927 @@ export const m04 = collect(<Lesson[]>[
     ],
     summary: ['In non-preemptive scheduling, a program keeps the CPU until it finishes or waits. It is simple, but short programs can wait a long time.'],
   },
-  lesson('m04-fcfs', 'First-Come, First-Served runs processes in the order they arrive. It is a simple FIFO queue and it is non-preemptive.', {
-    how: ['New processes join the tail of the ready queue.', 'The process at the head runs until it blocks or exits.', 'A long job at the head delays all others — the **convoy effect**.'],
-    pros: ['Very simple and fair in order.', 'No starvation.'],
-    cons: ['High average waiting time when long jobs come first.', 'Bad for interactive systems.'],
-    real: 'Linux SCHED_FIFO is FCFS among real-time tasks of the same priority.',
-    lab: 'The convoy workload: one long job arrives first; the Metrics view shows the huge waiting times of the short jobs behind it.',
-    summary: ['FIFO order, no preemption.', 'Suffers from the convoy effect.'],
-  }),
-  lesson('m04-sjf', 'Shortest Job First runs the ready process with the smallest next CPU burst. It gives the lowest average waiting time.', {
-    how: ['When the CPU is free, pick the shortest next burst.', 'Non-preemptive: the chosen job finishes its burst.', 'The next burst must be predicted in real systems.'],
-    pros: ['Optimal average waiting time (for known bursts).'],
-    cons: ['Long jobs can starve if short jobs keep coming.', 'Burst lengths are not known in advance.'],
-    lab: 'The ready structure in the right panel lists ready processes sorted by next burst; the top one runs next.',
-    summary: ['Shortest burst first.', 'Optimal waiting time, risk of starvation.'],
-  }),
-  lesson('m04-srtf', 'Shortest Remaining Time First is the preemptive version of SJF: if a new process has less time left than the running one, it takes the CPU.', {
-    how: ['On every arrival, compare the new job’s burst with the running job’s remaining time.', 'The shorter one runs; the other goes back to the ready queue.'],
-    pros: ['Even lower average waiting time than SJF.'],
-    cons: ['More context switches.', 'Long jobs can starve.'],
-    lab: 'The right panel shows ready processes sorted by remaining time and the running process’s time left; watch a short arrival preempt it.',
-    summary: ['Preemptive SJF.', 'Shortest remaining time always runs.'],
-  }),
-  lesson('m04-priority', 'Priority scheduling gives every process a priority number; the CPU goes to the highest priority. It can be preemptive or non-preemptive.', {
-    how: ['In many textbooks a lower number means higher priority.', 'Equal priorities are served in FCFS order.', 'Low-priority processes may wait forever — **starvation**; **aging** fixes it.'],
-    real: 'Windows: priorities 0–31 (16–31 real-time, 1–15 variable with boosts). Linux: real-time priorities 1–99 (SCHED_FIFO / SCHED_RR) above normal tasks with nice values −20 … 19.',
-    lab: 'The right panel lists ready processes by priority; with aging on you see a waiting process’s priority improve (base → aged).',
-    summary: ['Highest priority runs first.', 'Needs aging to avoid starvation.'],
-  }),
-  lesson('m04-round-robin', 'Round Robin gives every ready process a turn of at most one **time quantum**. When the quantum ends, the process goes to the tail of the queue.', {
-    how: ['A timer interrupt fires when the quantum expires.', 'The running process is preempted and joins the tail.', 'Quantum too small → too many context switches; too large → behaves like FCFS.'],
-    formula: [['Max wait before first run ≈ (n − 1) × q', 'With n processes and quantum q, nobody waits more than (n − 1) quanta for a turn.']],
-    pros: ['Good response time, fair share of the CPU.'],
-    cons: ['Higher average turnaround than SJF.', 'Overhead from frequent switches.'],
-    real: 'Linux SCHED_RR is round robin among real-time tasks (default slice 100 ms). Windows gives threads of the same priority quanta in round-robin order.',
-    lab: 'The right panel draws the ready queue as a ring with the quantum used; the timer counts down in the diagram.',
-    summary: ['Each process gets one quantum per turn.', 'Choose the quantum carefully.'],
-  }),
-  lesson('m04-mlq', 'Multilevel Queue scheduling keeps several separate ready queues — for example system, interactive and batch processes — each with its own algorithm.', {
-    how: ['A process is placed in one queue for its whole life.', 'Higher queues have absolute priority: a lower queue runs only when all higher queues are empty.', 'Each queue can use its own policy (e.g. RR for interactive, FCFS for batch).'],
-    cons: ['Lower queues can starve.', 'A process cannot change queues.'],
-    lab: 'The right panel shows the stacked queues with their policies; watch the lower queue run only when the upper one is empty.',
-    summary: ['Several fixed queues with priorities.', 'Simple, but inflexible and starvation-prone.'],
-  }),
-  lesson('m04-mlfq', 'Multilevel Feedback Queue lets processes move between queues: CPU-hungry processes sink to lower levels, interactive ones stay on top.', {
-    how: ['New processes start in the top queue with a short quantum.', 'Using a whole quantum moves a process down a level.', 'Lower levels have longer quanta; aging can move long waiters back up.'],
-    pros: ['Learns from behaviour — no need to know burst times.', 'Good response for interactive jobs.'],
-    cons: ['Many parameters to tune.'],
-    real: 'Windows’ priority boosts and decay follow the same idea; older Linux and BSD schedulers were MLFQ-like.',
-    lab: 'The right panel shows Q0, Q1, Q2 with their quanta; watch a long job drop one level after each full quantum.',
-    summary: ['Queues with feedback.', 'Short jobs stay high, long jobs sink.'],
-  }),
-  lesson('m04-hrrn', 'Highest Response Ratio Next is non-preemptive and favours short jobs, but a job that waits long enough always gets its turn.', {
-    formula: [['Response ratio = (waiting time + service time) ÷ service time', 'Grows while a job waits; the highest ratio runs next.']],
-    how: ['At each decision, compute the ratio for every ready job.', 'Short jobs start with a high ratio; long jobs catch up by waiting.'],
-    pros: ['No starvation, still prefers short jobs.'],
-    cons: ['Needs service times in advance.'],
-    lab: 'The right panel shows each ready process’s ratio with the numbers filled in.',
-    summary: ['Ratio rises with waiting.', 'Fair compromise between SJF and FCFS.'],
-  }),
-  lesson('m04-dispatcher', 'The dispatcher gives the CPU to the process the scheduler picked. It does the context switch, switches to user mode and jumps to the right instruction.', {
-    how: ['Save the old process’s registers in its PCB (task_struct / KTHREAD).', 'Load the new process’s registers and address space (CR3).', 'Return to user mode at the saved instruction.'],
-    real: 'Linux has no separate dispatcher: `schedule()` ends with `context_switch()`. Windows’ dispatcher code (`KiSwapContext`) switches threads.',
-    lab: '3D view: during a switch the old task’s registers travel over the memory bus into its task record and the new task’s registers come back.',
-    summary: ['Scheduler chooses, dispatcher switches.', 'The switch itself costs time.'],
-  }),
-  lesson('m04-dispatch-latency', 'Dispatch latency is the time it takes to stop one process and start another. During that time no process makes progress.', {
-    how: ['It includes saving and loading registers, switching the address space and returning to user mode.', 'Real switches take about 1–5 µs, plus the cost of cold caches and TLB entries afterwards.', 'Very short time slices make switching a large share of CPU time.'],
-    real: 'Linux: `perf sched` and `vmstat` (cs column) show context switches. Windows: Performance Monitor → System → Context Switches/sec.',
-    lab: 'Metrics view → Dispatch latency on the switch-cost workload: every switch is outlined and the share of time lost is computed.',
-    summary: ['Switching is overhead.', 'More switches → less useful work.'],
-  }),
-  lesson('m04-starvation', 'Starvation happens when a ready process waits forever because others are always chosen before it.', {
-    how: ['Typical with priority scheduling and SJF/SRTF when high-priority or short jobs keep arriving.', 'The process is not blocked — it is ready, it just never gets the CPU.'],
-    note: 'Starvation is not deadlock: in a deadlock processes wait for each other; in starvation one process is simply always passed over.',
-    lab: 'The starvation workload: a low-priority process L waits while high-priority processes keep arriving.',
-    summary: ['Ready but never chosen.', 'Fixed with aging.'],
-  }),
-  lesson('m04-aging', 'Aging slowly raises the priority of a process the longer it waits, so every process eventually runs.', {
-    how: ['Every few time units, a waiting process’s priority improves by one step.', 'Once it runs, its priority returns to normal.'],
-    real: 'Windows raises the priority of threads that have been ready for about 4 seconds without running (the balance set manager). Linux’s fair scheduler gives waiting tasks the lowest virtual runtime instead.',
-    lab: 'The Aging link opens the starvation workload with aging switched on: L gets the CPU instead of starving; the right panel shows its priority improving.',
-    summary: ['Waiting raises priority.', 'The cure for starvation.'],
-  }),
-  lesson('m04-realtime-fundamentals', 'Real-time systems must finish work before deadlines. A correct result delivered too late is a failure.', {
-    how: ['**Hard** real time: missing a deadline is unacceptable (airbag, pacemaker).', '**Soft** real time: occasional misses are tolerated (video playback).', 'Tasks are often periodic: every period T they need C time units before the deadline.'],
-    formula: [['U = Σ Cᵢ ÷ Tᵢ', 'Total CPU demand of the periodic tasks; above 1 no schedule can meet all deadlines.']],
-    real: 'Linux offers SCHED_FIFO, SCHED_RR and SCHED_DEADLINE (EDF with admission control); PREEMPT_RT shortens latencies. Windows has real-time priorities 16–31 but is not a hard real-time OS.',
-    lab: 'The real-time lab draws each task’s periods, deadlines and the schedule for RMS and EDF.',
-    summary: ['Deadlines matter as much as results.', 'Check utilization first.'],
-  }),
-  lesson('m04-rms', 'Rate Monotonic Scheduling gives periodic tasks fixed priorities: the shorter the period, the higher the priority.', {
-    formula: [['U ≤ n(2^(1/n) − 1)', 'A sufficient test: below this bound (≈ 0.69 for many tasks) RMS meets all deadlines.']],
-    how: ['Priorities never change.', 'Above the bound RMS may still work — a response-time analysis decides.', 'It is the best fixed-priority algorithm for these tasks.'],
-    lab: 'The RMS task sets show one that meets every deadline and one above the bound that misses one.',
-    summary: ['Shorter period = higher priority.', 'Guaranteed below the Liu & Layland bound.'],
-  }),
-  lesson('m04-edf', 'Earliest Deadline First always runs the task whose deadline is nearest. Priorities change as deadlines move.', {
-    formula: [['U ≤ 1', 'For independent periodic tasks with deadline = period, EDF meets all deadlines whenever total utilization is at most 100%.']],
-    how: ['At each decision, pick the earliest absolute deadline.', 'It can schedule task sets that RMS cannot.'],
-    real: 'Linux SCHED_DEADLINE is EDF with admission control (a task must declare runtime, deadline and period).',
-    lab: 'Run the same task set with RMS and EDF: EDF meets the deadline RMS missed.',
-    summary: ['Nearest deadline first.', 'Optimal on one CPU: works up to 100% utilization.'],
-  }),
-  lesson('m04-multiprocessor-scheduling', 'With several cores, the OS must also decide **where** each process runs and keep the load balanced.', {
-    how: ['Usually each core has its own run queue (less locking).', 'A new process goes to a lightly loaded core.', 'Idle cores pull work from busy ones (pull migration); periodic checks push work (push migration).', 'Keeping a process on the same core keeps its caches warm (**processor affinity**).'],
-    real: 'Linux: one run queue per CPU, load balancing across scheduling domains, `taskset` for affinity. Windows: per-processor ready lists, ideal processor, `SetThreadAffinityMask`.',
-    lab: 'Choose 2 or 4 CPUs: each core gets its own run queue; the 3D die shows each core with its own registers and timer.',
-    summary: ['Per-core queues plus load balancing.', 'Affinity keeps caches warm.'],
-  }),
-  lesson('m04-fair-share', 'Fair-share scheduling gives each process (or user) a share of the CPU instead of strict priority. Lottery scheduling does it with random tickets.', {
-    how: ['Each process holds tickets; every quantum a random ticket picks who runs.', 'A process with twice the tickets gets about twice the CPU time.', 'Group fair-share divides CPU time between users first, then among their processes.'],
-    real: 'Linux’s fair scheduler (CFS, now EEVDF) gives every task a share weighted by its nice value; cgroups share CPU between groups. Windows has fair-share scheduling for Remote Desktop sessions and CPU rate limits for job objects.',
-    lab: 'The lottery workload: the right panel draws a ticket wheel with each process’s share.',
-    summary: ['Share of CPU proportional to tickets or weight.', 'Linux CFS/EEVDF is a fair-share scheduler.'],
-  }),
+  {
+    "topicId": "m04-fcfs",
+    "intro": "First-Come, First-Served (FCFS) is the simplest way to share the CPU. The program that arrives first gets the CPU first, and it keeps the CPU until it finishes or has to wait for something like the disk. Then the next program in the line runs.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a line at a bank. The person who came first is served first. Nobody can skip the line, and the clerk finishes with one person before calling the next. It is easy to understand, and everyone feels it is fair.",
+          "But think of a narrow road where a slow truck drives in front. All the fast cars behind it must drive slowly too. FCFS has the same problem. One long program at the front of the line makes all the short programs behind it wait. This is called the convoy effect."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "New programs join the end of the ready line. When the CPU is free, the scheduler takes the program at the front of the line. That program runs until it finishes or until it stops to wait for the disk or the keyboard. FCFS is non-preemptive: nobody can take the CPU away in the middle.",
+          "FCFS never leaves a program waiting forever, because every program reaches the front of the line one day. But the average waiting time can be very large when a long program comes first."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "Three programs arrive at second 0 in this order: P1 needs 24 seconds, P2 needs 3 seconds and P3 needs 3 seconds.",
+          "**What FCFS does.** P1 came first, so it runs from 0 to 24. P2 runs from 24 to 27. P3 runs from 27 to 30. The waiting times are 0, 24 and 27 seconds. The average waiting time is (0 + 24 + 27) ÷ 3 = 17 seconds.",
+          "**If the order were different.** If P2 and P3 had come first, they would wait 0 and 3 seconds, and P1 would wait 6 seconds. The average would be (0 + 3 + 6) ÷ 3 = 3 seconds.",
+          "Two short programs of 3 seconds waited 24 and 27 seconds, only because a long program was in front of them. This is the convoy effect."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "When you print many documents, the printer prints them in the order you sent them. That is FCFS, in both **Linux** and **Windows**. For the CPU, Linux has a mode called SCHED_FIFO for real-time programs: programs with the same priority run in FCFS order. Normal programs in Linux and Windows do not use FCFS, because one long program would make the whole computer feel stuck."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the same three programs. Press **Play** and watch P2 and P3 wait behind P1 in the ready line. Then click **Metrics** and choose **Waiting time** to see their long amber waits."
+        ]
+      }
+    ],
+    "summary": [
+      "FCFS runs programs in the order they arrive. It is simple and fair, but one long program in front makes everyone wait."
+    ]
+  },
+  {
+    "topicId": "m04-sjf",
+    "intro": "Shortest Job First (SJF) gives the CPU to the ready program that needs the least CPU time. When the CPU is free, the scheduler looks at all the waiting programs and picks the shortest one. The chosen program then runs until it is done.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a printer in an office. One person wants to print 1 page and another person wants to print 100 pages. If the 1-page job goes first, that person waits only a few seconds, and the 100-page person waits only a few seconds more. If the 100-page job goes first, the 1-page person waits a long time for nothing.",
+          "SJF uses this idea. Short programs finish quickly and leave the line, so fewer programs are waiting at the same time. This gives the lowest possible average waiting time."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "Each time the CPU becomes free, the scheduler checks the burst time of every ready program (the time it needs on the CPU) and picks the smallest one. SJF is non-preemptive: if a shorter program arrives while another program is running, it must wait until the running program is done.",
+          "There are two problems. First, the computer does not know how long a program will need, so it has to guess from the past. Second, if short programs keep arriving, a long program may wait a very long time, because there is always someone shorter."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "Four programs arrive at second 0. P1 needs 6 seconds, P2 needs 8, P3 needs 7 and P4 needs 3.",
+          "**What SJF does.** It sorts them from shortest to longest: P4 (3), P1 (6), P3 (7), P2 (8). P4 runs from 0 to 3. P1 runs from 3 to 9. P3 runs from 9 to 16. P2 runs from 16 to 24. The waiting times are 0, 3, 9 and 16. The average waiting time is (0 + 3 + 9 + 16) ÷ 4 = 7 seconds.",
+          "**The same programs with FCFS (P1, P2, P3, P4).** The waiting times are 0, 6, 14 and 21. The average waiting time is (0 + 6 + 14 + 21) ÷ 4 = 10.25 seconds.",
+          "Only the order changed, and the average waiting time went down from 10.25 to 7 seconds."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "**Linux** and **Windows** do not use SJF for normal programs, because they cannot know how long a program will run. Some job systems on big university computers ask each user how long their job will take, and they use that number to plan which jobs go first."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the same four programs. On the right, the ready line is sorted by burst time, so the shortest program is at the top. Press **Play** and watch the top program run each time the CPU becomes free."
+        ]
+      }
+    ],
+    "summary": [
+      "SJF runs the shortest ready program first. It gives the lowest average waiting time, but long programs can wait a long time."
+    ]
+  },
+  {
+    "topicId": "m04-srtf",
+    "intro": "Shortest Remaining Time First (SRTF) is the preemptive version of Shortest Job First. The program with the least time left always runs. If a new program arrives that needs less time than what the running program still needs, the new program takes the CPU right away.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of an office printer that can pause. It is printing a 50-page report. Then someone sends a 2-page letter. The printer pauses the report, prints the 2 pages, and then continues the report from where it stopped. The person with the letter waits only a moment.",
+          "SRTF does the same with the CPU. Short programs never get stuck behind long ones, so the average waiting time is even lower than with SJF."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "Every time a new program arrives, the scheduler compares two numbers: the time the new program needs and the time the running program still needs. The smaller one gets the CPU. The other one goes back to the ready line and keeps the work it has already done.",
+          "The bad side is the same as SJF: the computer must guess how long programs need, and long programs can wait a long time when short ones keep coming. SRTF also switches between programs more often, and every switch costs a little time."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "P1 arrives at second 0 and needs 8 seconds. P2 arrives at 1 and needs 4. P3 arrives at 2 and needs 9. P4 arrives at 3 and needs 5.",
+          "**Second 0.** Only P1 is here, so P1 runs.",
+          "**Second 1.** P2 arrives and needs 4. P1 still needs 7. 4 is smaller, so P2 takes the CPU.",
+          "**Seconds 2 and 3.** P3 (needs 9) and P4 (needs 5) arrive. P2 still needs less than both of them, so P2 keeps running and finishes at second 5.",
+          "**Second 5.** P1 needs 7, P3 needs 9 and P4 needs 5. P4 is the smallest, so it runs from 5 to 10. Then P1 runs from 10 to 17, and P3 runs from 17 to 26.",
+          "The waiting times are P1: 9, P2: 0, P3: 15 and P4: 2. The average is (9 + 0 + 15 + 2) ÷ 4 = 6.5 seconds. With non-preemptive SJF, the same programs wait 7.75 seconds on average."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "**Linux** and **Windows** do not use SRTF, because they do not know how long programs will need. But the idea is close to what they do: a program that needs only a little CPU time, like a text editor, gets the CPU quickly when it wakes up."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the same four programs. On the right, the ready line is sorted by time left, and the running program shows how much it still needs. Press **Play** and watch P2 take the CPU from P1 at second 1."
+        ]
+      }
+    ],
+    "summary": [
+      "SRTF always runs the program with the least time left, and a shorter newcomer takes the CPU right away."
+    ]
+  },
+  {
+    "topicId": "m04-priority",
+    "intro": "In priority scheduling, every program has a priority number, and the CPU goes to the program with the highest priority. In this lab, like in many books, a smaller number means a higher priority, so priority 1 runs before priority 5.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a hospital emergency room. A person with a heart attack is treated before a person with a small cut, even if the person with the cut came first. The doctors decide by how serious the case is, not by who came first.",
+          "Computers do the same. Some programs are more important. For example, the program that plays your music should not stop because a big file is being copied in the background."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "When the CPU is free, the scheduler picks the ready program with the highest priority. If two programs have the same priority, the one that came first goes first.",
+          "Priority scheduling can be non-preemptive (the running program finishes first) or preemptive (a more important program that arrives takes the CPU right away).",
+          "The danger is that a program with a low priority may never run, if more important programs keep coming. This is called starvation. The fix is called aging: the longer a program waits, the more its priority goes up."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "Five programs arrive at second 0. Here they are with the CPU time they need and their priority: P1 needs 10 (priority 3), P2 needs 1 (priority 1), P3 needs 2 (priority 4), P4 needs 1 (priority 5) and P5 needs 5 (priority 2).",
+          "**The order by priority.** P2 (priority 1) runs from 0 to 1. P5 (priority 2) runs from 1 to 6. P1 (priority 3) runs from 6 to 16. P3 (priority 4) runs from 16 to 18. P4 (priority 5) runs from 18 to 19.",
+          "The waiting times are P2: 0, P5: 1, P1: 6, P3: 16 and P4: 18. The average is (0 + 1 + 6 + 16 + 18) ÷ 5 = 8.2 seconds. P4 needed only 1 second, but it waited 18 seconds because it had the lowest priority."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "**Windows** uses priorities from 0 to 31, and the thread with the highest number always runs first. Normal programs use levels 1 to 15, and levels 16 to 31 are for real-time work. **Linux** has real-time priorities from 1 to 99, which always run before normal programs. Normal programs in Linux have a “nice” value from −20 to 19. A program with a lower nice value gets a bigger share of the CPU, but it does not block the others completely."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the same five programs. On the right, the ready line is sorted by priority, so the top program runs next. Press **Play** and watch P4 wait until the end."
+        ]
+      }
+    ],
+    "summary": [
+      "Priority scheduling runs the most important program first. Low-priority programs can starve, and aging fixes that."
+    ]
+  },
+  {
+    "topicId": "m04-round-robin",
+    "intro": "Round Robin (RR) gives every ready program a short turn on the CPU, one after another. The length of one turn is called the time quantum. When a program’s turn ends and it is not done, it goes to the back of the line and waits for its next turn.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of children sharing one video game controller. Each child plays for 4 minutes and then passes the controller to the next child. After the last child, it goes back to the first one. Nobody has to wait for another child to finish the whole game.",
+          "This is why Round Robin is good for computers where people work with the keyboard and mouse. Every program gets the CPU often, so every program reacts quickly."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "The ready programs stand in a circle. The scheduler gives the CPU to the first one and starts a timer. When the timer ends, the program is stopped and goes to the back of the line. If a program finishes or waits for the disk before its turn ends, the next program starts right away.",
+          "The length of the turn matters. If the turn is very short, the computer spends a lot of time switching between programs instead of doing work. If the turn is very long, Round Robin becomes like First-Come, First-Served, and programs wait a long time again."
+        ]
+      },
+      {
+        "kind": "formula",
+        "formulas": [
+          {
+            "expr": "Longest wait for the first turn = (number of programs − 1) × turn length",
+            "meaning": "Example: 3 programs and turns of 4 seconds. (3 − 1) × 4 = 8 seconds."
+          }
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "P1 needs 24 seconds, P2 needs 3 seconds and P3 needs 3 seconds. They all arrive at second 0. One turn is 4 seconds.",
+          "**First round.** P1 runs from 0 to 4 and is not done, so it goes to the back of the line. P2 runs from 4 to 7 and finishes, because it needed only 3 seconds. P3 runs from 7 to 10 and finishes.",
+          "**After that.** Only P1 is left, so it gets one turn after another and finishes at second 30.",
+          "P2 and P3 got their first turn at seconds 4 and 7. With First-Come, First-Served, they would have waited until seconds 24 and 27. With 3 programs and turns of 4 seconds, no program waits more than (3 − 1) × 4 = 8 seconds for its first turn."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "**Linux** has a mode called SCHED_RR for real-time programs: programs with the same priority take turns of 100 milliseconds each. **Windows** gives every thread a quantum (a short turn), and threads with the same priority take turns in a circle."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the same three programs. On the right, the ready line is drawn as a circle, and you can see how much of the current turn is used. Press **Play** and watch P1 go to the back after 4 seconds."
+        ]
+      }
+    ],
+    "summary": [
+      "Round Robin gives each program a short turn in a circle. Every program reacts quickly, but the turn length must be chosen well."
+    ]
+  },
+  {
+    "topicId": "m04-mlq",
+    "intro": "Multilevel Queue (MLQ) scheduling uses more than one ready line. Each kind of program has its own line. For example, programs that you use with the keyboard and mouse go into one line, and long background jobs go into another. The upper line is always served first.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of check-in at an airport. There is a business-class line and an economy line. The staff always serve the business-class line first. They serve the economy line only when nobody is waiting in the business-class line. A person cannot move from one line to the other.",
+          "Computers use this to keep important programs fast. The programs you use with the keyboard and mouse should never wait behind a long background job."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "Each program is put into one line when it starts, and it stays in that line until it finishes. Each line can use its own method. In this lab, line 0 is for interactive programs and uses Round Robin with turns of 2 seconds. Line 1 is for batch programs (long jobs that nobody watches) and uses First-Come, First-Served.",
+          "A program in line 1 runs only when line 0 is empty. If a program arrives in line 0 while a line 1 program is running, it takes the CPU right away.",
+          "The bad side is that programs in the lower line can wait a very long time, if the upper line is always busy."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "B1 is a batch program that arrives at second 0 and needs 6 seconds. I1 is an interactive program that arrives at second 1 and needs 2 seconds. I2 is interactive, arrives at 2 and needs 3. B2 is a batch program that arrives at 3 and needs 4. I3 is interactive, arrives at 8 and needs 2.",
+          "**Second 0.** Only B1 is here, so B1 runs.",
+          "**Second 1.** I1 arrives in the upper line, so it takes the CPU from B1. I1 runs from 1 to 3. Then I2 runs from 3 to 6.",
+          "**Second 6.** The upper line is empty, so a batch program can run again. B1 continues.",
+          "**Second 8.** I3 arrives in the upper line and takes the CPU from B1 again. When I3 is done at second 10, the batch programs continue.",
+          "The interactive programs never waited more than 1 second. The batch programs waited, because they always come second."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "**Linux** has scheduling classes that work like a multilevel queue: deadline programs first, then real-time programs, then normal programs, then idle programs. A lower class runs only when the higher classes have nothing to run. **Windows** keeps a separate ready line for each of its 32 priority levels and always serves the highest line that is not empty."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the same five programs. On the right, you see the two lines on top of each other. Press **Play** and watch B1 stop each time an interactive program arrives."
+        ]
+      }
+    ],
+    "summary": [
+      "Multilevel Queue uses separate lines for different kinds of programs. The upper line is always served first, so the lower line can wait a long time."
+    ]
+  },
+  {
+    "topicId": "m04-mlfq",
+    "intro": "Multilevel Feedback Queue (MLFQ) also uses several ready lines, but programs can move between them. Every new program starts in the top line. If a program uses a lot of CPU time, it moves down to a lower line. Short and interactive programs stay at the top and get the CPU quickly.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a help desk. Every person goes to the front desk first. If your question is quick, they answer it right away. If your problem takes a long time, they send you to the back office, where long cases are handled. The front desk stays free for quick questions.",
+          "MLFQ does not need to know how long a program will run. It learns it by watching: a program that uses its whole turn is probably a long program, so it moves down."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "In this lab there are three lines. Line Q0 gives turns of 2 seconds, line Q1 gives turns of 4 seconds, and line Q2 lets a program run until it is done. A new program starts in Q0.",
+          "If a program uses its whole turn and is still not done, it moves down one line. If it finishes or waits for the disk before its turn ends, it stays where it is. A lower line runs only when all the lines above it are empty.",
+          "The bad side is that MLFQ has many settings to choose, like the number of lines and the turn lengths. Long programs can also wait a long time when many short programs arrive, so real systems sometimes move them back up."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "“Long” arrives at second 0 and needs 12 seconds. S1 arrives at second 1 and needs 2 seconds. S2 arrives at second 3 and needs 1 second.",
+          "**Second 0.** Long starts in Q0 and runs for its whole turn of 2 seconds. It is not done, so it moves down to Q1.",
+          "**Second 2.** S1 is waiting in Q0, which is above Q1, so S1 runs. It needs exactly 2 seconds and finishes at second 4.",
+          "**Second 4.** S2 is in Q0. It runs and finishes at second 5.",
+          "**Second 5.** Q0 is empty, so Long runs again, now in Q1 with a turn of 4 seconds. If it uses all of that turn, it moves down to Q2.",
+          "The short programs finished in their first turn, at the top. The long program moved down by itself, without anyone telling the scheduler that it was long."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "**Windows** uses the same idea. When a thread wakes up after waiting for the keyboard or the disk, Windows raises its priority for a short time. After each full turn, the raised priority drops by one level. **Linux** does not use MLFQ. It keeps normal programs fair by counting how much CPU time each one has used."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens these programs and one more short program, S3. On the right, you see Q0, Q1 and Q2 with their turn lengths. Press **Play** and watch Long drop down one line after each full turn."
+        ]
+      }
+    ],
+    "summary": [
+      "MLFQ moves programs that use a lot of CPU time down to lower lines, so short programs stay at the top and finish quickly."
+    ]
+  },
+  {
+    "topicId": "m04-hrrn",
+    "intro": "Highest Response Ratio Next (HRRN) picks the next program with a simple number called the response ratio. Short programs get a high number. A long program’s number grows while it waits, so in the end it also gets its turn. HRRN is non-preemptive.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a small bakery with one baker. The baker likes to do small orders first, because they are quick. But if a customer with a big order has waited a very long time, it is not fair to keep them waiting, so the baker serves them next.",
+          "HRRN does this with numbers. It likes short programs, like Shortest Job First, but it never lets a long program wait forever."
+        ]
+      },
+      {
+        "kind": "formula",
+        "formulas": [
+          {
+            "expr": "Response ratio = (waiting time + service time) ÷ service time",
+            "meaning": "Service time is the CPU time the program needs. Example: waited 5, needs 4. (5 + 4) ÷ 4 = 2.25."
+          }
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "Each time the CPU becomes free, the scheduler calculates the response ratio for every waiting program and picks the one with the highest ratio. A program that just arrived has a ratio of 1. The longer it waits, the higher its ratio becomes. A short program’s ratio grows faster, because its service time (the CPU time it needs) is small.",
+          "The bad side is that HRRN, like Shortest Job First, needs to know how long each program will run."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "A arrives at 0 and needs 3 seconds. B arrives at 2 and needs 6. C arrives at 4 and needs 4. D arrives at 6 and needs 5. E arrives at 8 and needs 2.",
+          "**Second 0.** Only A is here. A runs from 0 to 3. At second 3 only B is waiting, so B runs from 3 to 9.",
+          "**Second 9.** C, D and E are waiting. C has waited 5 seconds: (5 + 4) ÷ 4 = 2.25. D has waited 3 seconds: (3 + 5) ÷ 5 = 1.6. E has waited 1 second: (1 + 2) ÷ 2 = 1.5. C has the highest ratio, so C runs from 9 to 13.",
+          "**Second 13.** D has waited 7 seconds: (7 + 5) ÷ 5 = 2.4. E has waited 5 seconds: (5 + 2) ÷ 2 = 3.5. E has the highest ratio, so E runs from 13 to 15. Then D runs from 15 to 20.",
+          "C ran before the shorter E, because C had waited longer. Then E, the short one, ran before D."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "**Linux** and **Windows** do not use HRRN, because they do not know how long programs will run. But Windows uses a similar idea against long waits: if a ready thread has not run for about 4 seconds, Windows raises its priority for one turn."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the same five programs. On the right, every waiting program shows its ratio with the numbers filled in. Press **Play** and stop at second 9 and second 13 to check the numbers above."
+        ]
+      }
+    ],
+    "summary": [
+      "HRRN picks the program with the highest response ratio. Short programs go first, and waiting raises the ratio, so nobody waits forever."
+    ]
+  },
+  {
+    "topicId": "m04-dispatcher",
+    "intro": "The dispatcher is the part of the operating system that actually gives the CPU to a program. The scheduler decides which program runs next. The dispatcher does the work: it saves the old program’s place, loads the new program’s place, and lets the new program run.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a theater. The director decides which actor goes on stage next. That is the scheduler. The stage crew does the work: they take the old actor’s things off the stage, put the new actor’s things in place, and open the curtain. That is the dispatcher.",
+          "Without the dispatcher, the scheduler’s choice would do nothing. And if the old program’s place were not saved, it could never continue later."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "When the dispatcher switches from one program to another, it does these steps. First, it saves the old program’s registers (the CPU’s small, fast storage, including which instruction the program was at) into the old program’s record in memory. Second, it switches to the new program’s memory map, so the CPU sees the new program’s memory. Third, it loads the new program’s saved registers into the CPU. Last, it switches the CPU back to user mode and jumps to the instruction where the new program stopped before.",
+          "This whole switch is called a context switch. While it happens, no program makes progress, so it should be as fast as possible."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "P1 is running. It is at instruction 120 of its code, and one of its registers holds the number 7. The timer rings and the scheduler chooses P2.",
+          "**Save.** The dispatcher writes “instruction 120” and “7” into P1’s record in memory.",
+          "**Load.** P2 stopped earlier at instruction 45 with the number 3 in that register. The dispatcher puts these values back into the CPU and switches to P2’s memory.",
+          "**Run.** The CPU continues P2 at instruction 45, with the number 3, as if it had never stopped. Later, when P1 gets the CPU again, it continues at instruction 120 with the number 7."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "In **Linux**, there is no separate program called the dispatcher. The kernel function schedule() picks the next task, and then context_switch() does the switch. In **Windows**, the part of the kernel called the dispatcher chooses the next thread and switches to it."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens a Round Robin run, so there are many switches. In the 3D view, at each switch, watch the old program’s register values travel to its record in memory, and the new program’s values come back into the CPU."
+        ]
+      }
+    ],
+    "summary": [
+      "The scheduler chooses the next program, and the dispatcher switches to it by saving the old program’s place and loading the new one."
+    ]
+  },
+  {
+    "topicId": "m04-dispatch-latency",
+    "intro": "Dispatch latency is the time the dispatcher needs to stop one program and start another. During this time, the CPU does no useful work for any program. It is very short, but it happens many times every second.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a football match. When a team changes a player, the game stops for a moment while one player leaves the field and another one comes in. One change is not a problem. But if the team changed players every minute, there would be very little football.",
+          "Computers are the same. A few switches are fine. But if programs get very short turns, the CPU spends a big part of its time switching instead of working."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "Dispatch latency includes saving the old program’s registers, switching to the new program’s memory, loading the new program’s registers and going back to user mode. On a modern computer this takes a few microseconds (a microsecond is one millionth of a second).",
+          "After the switch, the new program is also a little slow at first, because the CPU’s cache (its small, fast memory) still holds the old program’s data."
+        ]
+      },
+      {
+        "kind": "formula",
+        "formulas": [
+          {
+            "expr": "Time lost = switch time ÷ (turn length + switch time)",
+            "meaning": "Example: switch 1, turn 1. 1 ÷ (1 + 1) = one half, so 50% is lost."
+          }
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "**Normal turns.** A switch takes 5 microseconds, and each turn is 4,000 microseconds (4 milliseconds). The time lost is 5 ÷ (4,000 + 5), which is about 0.1%. Almost all the time is useful work.",
+          "**Very short turns.** Now each turn is only 10 microseconds. The time lost is 5 ÷ (10 + 5) = 1 ÷ 3, which is about 33%. One third of the CPU time is lost to switching.",
+          "**In the lab.** Each turn is 1 time unit and each switch also costs 1 unit. The time lost is 1 ÷ (1 + 1) = 50%. Half of the time, no program is running."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "In **Linux**, the command vmstat shows how many context switches happen every second (the “cs” column). In **Windows**, Performance Monitor shows the same number as “Context Switches/sec”. A normal computer does thousands of switches every second."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens three programs with very short turns, where every switch costs 1 time unit. In **Metrics** with **Dispatch latency**, every switch is outlined on the CPU row, and the lab shows how much of the time was lost."
+        ]
+      }
+    ],
+    "summary": [
+      "Dispatch latency is the time lost on each switch. More switches mean less time for real work."
+    ]
+  },
+  {
+    "topicId": "m04-starvation",
+    "intro": "Starvation happens when a program is ready to run but never gets the CPU, because the scheduler always chooses other programs first. The program is not broken and it is not waiting for the disk. It is simply always passed over.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a person who wants to cross a busy road where there is no traffic light. Cars keep coming, one after another. The person is ready to cross, but there is never a gap, so they wait and wait.",
+          "This can happen inside a computer too. If important programs keep arriving, a less important program may wait for a very long time, or even forever."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "Starvation happens with methods that always prefer some programs. With priority scheduling, a low-priority program can starve when high-priority programs keep coming. With Shortest Job First, a long program can starve when short programs keep coming.",
+          "Starvation is not the same as deadlock. In a deadlock, programs wait for each other and none of them can continue. In starvation, the other programs run fine, and only the unlucky program waits."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "L is a low-priority program (priority 5) that arrives at second 0 and needs 3 seconds. High-priority programs (priority 1) H1 to H6 arrive at seconds 0, 2, 4, 6, 8 and 10, and each one needs 2 seconds.",
+          "**Seconds 0 to 12.** Every time one high-priority program finishes, the next one has just arrived. The CPU is always busy with high-priority programs, so L never runs.",
+          "**Second 12.** The last high-priority program finishes. Only now does L run, from 12 to 15.",
+          "L needed only 3 seconds of work, but it waited 12 seconds. If high-priority programs kept coming forever, L would never run at all."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "**Windows** has a helper that checks the ready threads every second. If a thread has been ready for about 4 seconds without running, Windows raises its priority for one turn, so it cannot starve. **Linux** shares the CPU fairly between normal programs, so a normal program always gets its turn."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the same programs. Press **Play** and watch L stay in the ready line while H1 to H6 run one after another."
+        ]
+      }
+    ],
+    "summary": [
+      "Starvation means a ready program never gets the CPU because others are always chosen first. Aging is the fix."
+    ]
+  },
+  {
+    "topicId": "m04-aging",
+    "intro": "Aging is the fix for starvation. The longer a program waits, the higher its priority becomes. In the end, even a program that started with a low priority becomes important enough to run.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of an office where people are served by importance. A person with a simple request might wait all day, because important visitors keep coming. Now the office adds a rule: every half hour you wait, you move up one step. After a few hours, even the simple request reaches the top.",
+          "Aging is this rule. Nobody waits forever, but important programs still go first most of the time."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "Every few seconds, the scheduler raises the priority of every program that is still waiting. When a program finally runs, its priority goes back to its normal value."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "These are the same programs as on the Starvation page. L has priority 5 and needs 3 seconds. High-priority programs with priority 1 keep arriving. Now aging is on: every 2 seconds of waiting, L’s priority improves by one step. Remember that a smaller number means a higher priority.",
+          "**Without aging.** L waits until second 12.",
+          "**With aging.** At second 2, L’s priority goes from 5 to 4. At second 4 it becomes 3. At second 6 it becomes 2. At second 8 it becomes 1, the same level as the high-priority programs. L has waited longer than the program that just arrived, so L gets the CPU at second 8. After that turn its priority goes back to 5, but it keeps aging and finishes at second 13.",
+          "L first ran at second 8 instead of second 12, and it finished at second 13 instead of second 15."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "**Windows** does aging with a helper that checks every second. A thread that has been ready for about 4 seconds without running gets a high priority for one turn. **Linux** does not need aging for normal programs. It counts how much CPU time each program has used, and the program that has used the least runs next, so a waiting program soon becomes the next one."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the starvation programs with aging on. On the right, L’s priority is shown changing, for example 5 → 3. Press **Play** and see that L runs earlier than on the Starvation page."
+        ]
+      }
+    ],
+    "summary": [
+      "Aging raises the priority of a program the longer it waits, so every program gets the CPU in the end."
+    ]
+  },
+  {
+    "topicId": "m04-realtime-fundamentals",
+    "intro": "In a real-time system, a program must finish its work before a deadline. The answer must be correct and also on time. A correct answer that comes too late is a failure.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a car’s airbag. When the car crashes, the airbag must open within a few thousandths of a second. If it opens one second later, it is useless, even though it opened.",
+          "Now think of a video. The player must show a new picture about every 33 milliseconds (30 pictures every second). If one picture is a little late, you see a small jump, but nothing bad happens.",
+          "These two examples show the two kinds of real-time systems. In hard real time, like the airbag, a missed deadline is not allowed. In soft real time, like the video, a missed deadline is bad but not dangerous."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "Many real-time programs repeat their work regularly. Each one has a period (how often it must run) and a CPU time (how long it needs each time). Its deadline is usually the end of its period. For example, a sensor program might need to run for 20 milliseconds every 50 milliseconds.",
+          "Before anything else, we check the total CPU load, called utilization. If the programs together need more than 100% of the CPU, no method can meet all the deadlines."
+        ]
+      },
+      {
+        "kind": "formula",
+        "formulas": [
+          {
+            "expr": "Utilization = CPU time ÷ period, added for all programs",
+            "meaning": "Example: 20 ÷ 50 + 35 ÷ 100 = 0.40 + 0.35 = 0.75, so 75% of the CPU."
+          }
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "P1 needs 20 milliseconds every 50 milliseconds. P2 needs 35 milliseconds every 100 milliseconds.",
+          "**P1’s share.** 20 ÷ 50 = 0.40, so P1 uses 40% of the CPU.",
+          "**P2’s share.** 35 ÷ 100 = 0.35, so P2 uses 35% of the CPU.",
+          "The total is 0.40 + 0.35 = 0.75, so the programs use 75% of the CPU. This is less than 100%, so it is possible to meet all the deadlines. Which method we use decides if we really do."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "**Linux** has special modes for real-time programs: SCHED_FIFO, SCHED_RR and SCHED_DEADLINE. The PREEMPT_RT option makes the kernel react faster, and it is used in robots and factory machines. **Windows** has real-time priorities from 16 to 31, but it is not a hard real-time system, so it cannot promise that every deadline is met."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the real-time lab with the same two programs. Each row shows when a program’s work arrives, its deadline and when it runs. Press **Play** and check that every piece of work finishes before its deadline."
+        ]
+      }
+    ],
+    "summary": [
+      "In real-time systems, work must finish before its deadline. First check that the total CPU load is not more than 100%."
+    ]
+  },
+  {
+    "topicId": "m04-rms",
+    "intro": "Rate Monotonic Scheduling (RMS) is a way to schedule repeating real-time programs. Each program gets a fixed priority: the shorter its period (the more often it must run), the higher its priority. These priorities never change.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a nurse with two patients. One patient must be checked every 50 minutes, and the other every 100 minutes. The patient who needs checks more often has less time to spare, so the nurse gives that patient priority.",
+          "RMS uses this simple rule. It is easy to build, because each program gets one priority at the start and keeps it."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "The program with the shortest period gets the highest priority. When a higher-priority program’s new work arrives, it takes the CPU from a lower-priority program right away.",
+          "There is a simple test. If the total CPU load is below a certain limit, RMS will meet every deadline. For 2 programs the limit is 0.83 (83%). For 3 programs it is 0.78. For many programs it gets close to 0.69. Above the limit, RMS may still work, but it is not certain, and we must check the timeline."
+        ]
+      },
+      {
+        "kind": "formula",
+        "formulas": [
+          {
+            "expr": "Load limit for n programs = n × (2^(1/n) − 1)",
+            "meaning": "n is the number of programs, and 2^(1/n) is the n-th root of 2. For 2 programs: 2 × (1.414 − 1) = 0.83. For many programs, about 0.69."
+          }
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "**A set that works.** P1 needs 20 every 50, and P2 needs 35 every 100. The load is 0.40 + 0.35 = 0.75, which is below 0.83. P1 has the shorter period, so it has the higher priority. P1 runs from 0 to 20. P2 runs from 20 to 50. At 50, P1’s new work arrives and takes the CPU, so P1 runs from 50 to 70. P2 then finishes its last 5 from 70 to 75, before its deadline of 100.",
+          "**A set that fails.** P1 needs 25 every 50, and P2 needs 35 every 80. The load is 0.50 + 0.44 = 0.94, which is above 0.83. P1 runs from 0 to 25. P2 runs from 25 to 50 and has done 25 of its 35. At 50, P1 takes the CPU again until 75. P2 runs from 75 to 80, so it has done only 30 of its 35 at its deadline of 80. P2 misses its deadline."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "In **Linux**, you can build RMS yourself with SCHED_FIFO: give each real-time program a fixed priority, with higher numbers for programs with shorter periods. **Windows** real-time priorities (16 to 31) can be used the same way, but Windows cannot promise that every deadline is met."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the set that works. Press **Play** and watch P1 take the CPU from P2 at 50. Then choose the task set “RMS misses a deadline, EDF does not” and see P2 miss its deadline at 80."
+        ]
+      }
+    ],
+    "summary": [
+      "RMS gives higher priority to programs that must run more often. Below the load limit, every deadline is met."
+    ]
+  },
+  {
+    "topicId": "m04-edf",
+    "intro": "Earliest Deadline First (EDF) always runs the program whose deadline is closest. Priorities are not fixed. They change all the time, as deadlines come closer.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a student with homework. One assignment is due tomorrow and another is due next week. The student does the one due tomorrow first. Next week, the other one will be the closest, and it will be done then.",
+          "EDF uses the same rule. It can use the CPU fully: if the total load is 100% or less, EDF meets every deadline. RMS cannot promise that."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "Every time new work arrives or work finishes, the scheduler looks at all the waiting work and picks the one with the closest deadline. If new work arrives with a closer deadline than the running work, it takes the CPU."
+        ]
+      },
+      {
+        "kind": "formula",
+        "formulas": [
+          {
+            "expr": "EDF meets all deadlines when the load ≤ 1",
+            "meaning": "Example: 25 ÷ 50 + 35 ÷ 80 = 0.50 + 0.44 = 0.94, which is less than 1."
+          }
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "These are the programs that failed on the RMS page. P1 needs 25 every 50, and P2 needs 35 every 80. The load is 0.94, which is less than 1.",
+          "**Time 0.** P1’s deadline is 50 and P2’s is 80. 50 is closer, so P1 runs from 0 to 25. Then P2 runs from 25 to 50 and has done 25 of its 35.",
+          "**Time 50.** P1’s new work arrives with a deadline of 100. P2’s deadline of 80 is closer, so P2 keeps the CPU and finishes at 60, before 80. This is where RMS failed, because RMS gave the CPU to P1.",
+          "**Time 60.** P1 runs from 60 to 85 and finishes before its deadline of 100. Every deadline is met."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "**Linux** has SCHED_DEADLINE, which is EDF. A program tells Linux how much CPU time it needs, its deadline and its period. Linux first checks that all the programs together fit on the CPU, and refuses a program that would not fit. **Windows** has no EDF mode."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the same two programs with EDF. Press **Play** and watch P2 keep the CPU at time 50. Then switch the method to RMS and see the deadline missed at 80."
+        ]
+      }
+    ],
+    "summary": [
+      "EDF always runs the work with the closest deadline. On one CPU, it meets every deadline when the total load is 100% or less."
+    ]
+  },
+  {
+    "topicId": "m04-multiprocessor-scheduling",
+    "intro": "Most computers today have several cores (a core is one processing unit inside the CPU, and each core can run one program at a time). With several cores, the operating system must decide two things: which program runs next, and on which core it runs.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a supermarket with four cash desks. Each desk has its own line. If one line becomes empty while another line is long, the free cashier calls people from the long line. And regular customers like to go back to the same cashier, because that cashier already knows them, so everything goes faster.",
+          "A computer with four cores works the same way. It keeps all cores busy, and it tries to keep each program on the same core."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "Usually each core has its own ready line. A new program goes to a core with little work. If a core becomes free, it takes work from a busy core. This is called load balancing.",
+          "Moving a program has a cost. Each core has its own cache (small, fast memory) that holds the data of the programs it ran. If a program moves to another core, that core must load the data again, which takes time. So the operating system tries to keep a program on the same core. This is called processor affinity."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "A computer has 4 cores and 8 programs. The operating system puts 2 programs in the line of each core.",
+          "**After a while.** Both programs on core 3 finish, so core 3 has nothing to do. Core 1 still has 2 programs waiting. Core 3 takes one of them, and now all 4 cores are busy again.",
+          "**The cost of moving.** The program that moved to core 3 is a little slow at first, because core 3’s cache does not have its data yet. That is why the operating system moves programs only when it is worth it."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "**Linux** has one ready line for each core and balances the load between cores regularly. The command taskset lets you choose which cores a program may use. **Windows** also keeps a ready list for each core and gives each thread an “ideal” core that it prefers. In Task Manager, “Set affinity” lets you choose the cores for a program."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens Linux with 4 cores. Each core has its own ready line, and the 3D view shows each core with its own registers and timer. Press **Play** and watch the programs spread over the cores."
+        ]
+      }
+    ],
+    "summary": [
+      "With several cores, each core has its own ready line. The operating system balances the work, but it tries to keep each program on the same core."
+    ]
+  },
+  {
+    "topicId": "m04-fair-share",
+    "intro": "Fair-share scheduling gives each program a share of the CPU, for example 75% to one program and 25% to another, instead of always running the most important one first. Lottery scheduling is a simple way to do this, with tickets and random draws.",
+    "blocks": [
+      {
+        "kind": "text",
+        "heading": "topic.sections.why",
+        "paragraphs": [
+          "Think of a raffle with 100 tickets. If you have 75 tickets and your friend has 25, you will win about 3 out of 4 draws. Your friend still wins sometimes, so your friend is never left out.",
+          "Lottery scheduling uses this idea. A program with more tickets gets more CPU time, but every program with tickets gets some CPU time."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.how",
+        "paragraphs": [
+          "Each program gets some tickets. At the start of every turn, the scheduler draws one ticket at random, and the program that owns it runs for that turn. Over many turns, each program gets CPU time in proportion to its tickets.",
+          "Fair share can also work between people. If two people use the same computer, each person gets half of the CPU, no matter how many programs each person runs. Then each person’s half is shared between their own programs."
+        ]
+      },
+      {
+        "kind": "text",
+        "heading": "topic.sections.example",
+        "paragraphs": [
+          "**Lottery.** A has 75 tickets and B has 25, so there are 100 tickets. In each turn, A has a 75% chance and B has a 25% chance. In 40 turns, A will win about 40 × 0.75 = 30 turns, and B about 40 × 0.25 = 10 turns. Because the draws are random, the real numbers will be a little different each time.",
+          "**Fair share between people.** User 1 runs 1 program and user 2 runs 9 programs. Each user gets 50% of the CPU. User 1’s one program gets the whole 50%. User 2’s 9 programs share their 50%, so each one gets about 50 ÷ 9 = 5.6%."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "note",
+        "title": "In real systems",
+        "paragraphs": [
+          "**Linux** uses fair sharing for normal programs. Each program gets a share based on its nice value, and each step of nice changes the share by about 10%. Linux can also share the CPU between groups of programs, for example one group for each user. **Windows** can share the CPU fairly between the people who are logged in to the same server with Remote Desktop, and it can limit how much CPU a group of programs uses."
+        ]
+      },
+      {
+        "kind": "callout",
+        "tone": "example",
+        "title": "In the lab",
+        "paragraphs": [
+          "The link opens the lottery example with A (75 tickets) and B (25 tickets). On the right, a ticket wheel shows each program’s share. Press **Play** and watch A win about three of every four turns."
+        ]
+      }
+    ],
+    "summary": [
+      "Fair-share scheduling gives each program a share of the CPU. With lottery tickets, more tickets mean more CPU time, but everyone gets some."
+    ]
+  },
 ]);
