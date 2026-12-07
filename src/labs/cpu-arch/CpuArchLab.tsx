@@ -7,6 +7,8 @@ import { PIPE_PROGRAMS, STAGES, chart, runPipeline, type PipeCycle, type PipeOpt
 import { PipelineScene } from '@/visualizations/three/PipelineScene';
 import { COHERENCE_SCENARIOS, coherentValue, runCoherence } from '@/simulations/cpu-arch/coherence';
 import { CoherenceScene } from '@/visualizations/three/CoherenceScene';
+import { ADV_SCENARIOS, programFor, runAdvanced } from '@/simulations/cpu-arch/advanced';
+import { AdvancedScene } from '@/visualizations/three/AdvancedScene';
 import { useStepPlayer } from '@/animations/hooks/useStepPlayer';
 import { usePlaybackKeys } from '@/animations/hooks/usePlaybackKeys';
 import { ExplorerHeader, type PanelKey } from '../cpu-scheduling/explorer/ExplorerHeader';
@@ -21,9 +23,10 @@ const STAGE_COLOR: Record<string, string> = { fetch: '#2563eb', decode: '#7c3aed
 /** CPU architecture lab: the instruction cycle on a real datapath, with exceptions, interrupts and system calls. */
 export default function CpuArchLab() {
   const [params] = useSearchParams();
-  const all = [...CPU_PROGRAMS.map((p) => p.id), ...PIPE_PROGRAMS.map((p) => p.id), ...COHERENCE_SCENARIOS.map((p) => p.id)];
+  const all = [...CPU_PROGRAMS.map((p) => p.id), ...PIPE_PROGRAMS.map((p) => p.id), ...COHERENCE_SCENARIOS.map((p) => p.id), ...ADV_SCENARIOS.map((p) => p.id)];
   const [id, setId] = useState(() => (all.includes(params.get('scenario') ?? '') ? params.get('scenario')! : CPU_PROGRAMS[0].id));
   if (COHERENCE_SCENARIOS.some((p) => p.id === id)) return <CoherenceView key={id} id={id} setId={setId} />;
+  if (ADV_SCENARIOS.some((p) => p.id === id)) return <AdvancedView key={id} id={id} setId={setId} />;
   return PIPE_PROGRAMS.some((p) => p.id === id) ? <PipelineView key={id} id={id} setId={setId} /> : <CycleView key={id} id={id} setId={setId} />;
 }
 
@@ -45,6 +48,8 @@ function ScenarioList({ id, setId }: { id: string; setId: (x: string) => void })
       <ul className="mt-1.5 space-y-1">{PIPE_PROGRAMS.map((p) => item(p.id, t(`arch.pipe.scenario.${p.id}.title` as MessageKey)))}</ul>
       <h2 className="mt-4 text-[13px] font-bold uppercase tracking-[0.08em] text-ink">{t('arch.groups.multi' as MessageKey)}</h2>
       <ul className="mt-1.5 space-y-1">{COHERENCE_SCENARIOS.map((p) => item(p.id, t(`arch.coh.scenario.${p.id}.title` as MessageKey)))}</ul>
+      <h2 className="mt-4 text-[13px] font-bold uppercase tracking-[0.08em] text-ink">{t('arch.groups.adv' as MessageKey)}</h2>
+      <ul className="mt-1.5 space-y-1">{ADV_SCENARIOS.map((p) => item(p.id, t(`arch.adv.scenario.${p.id}.title` as MessageKey)))}</ul>
     </>
   );
 }
@@ -556,6 +561,142 @@ function CoherenceView({ id, setId }: { id: string; setId: (x: string) => void }
             <div className="mt-3 border-s-2 border-ink-soft/50 bg-xbg px-3 py-2 text-[12px] leading-relaxed text-ink-soft">
               <span className="me-1.5 font-bold uppercase tracking-[0.1em] text-ink">{t('arch.realTitle' as MessageKey)}</span>
               {k('real')}
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const ADV_CELL: Record<string, string> = { I: '#2563eb', E: '#d97706', D: '#16a34a', C: '#0891b2', X: '#dc2626' };
+
+/** Advanced execution: superscalar, out-of-order, speculation, SMT, SIMD and micro-ops. */
+function AdvancedView({ id, setId }: { id: string; setId: (x: string) => void }) {
+  const { t } = useI18n();
+  const sc = ADV_SCENARIOS.find((p) => p.id === id)!;
+  const [cfgKey, setCfgKey] = useState(sc.configs[0].key);
+  const cfg = sc.configs.find((c) => c.key === cfgKey)!.cfg;
+  const prog = useMemo(() => programFor(sc, cfgKey), [sc, cfgKey]);
+  const run = useMemo(() => runAdvanced(prog, cfg), [prog, cfg]);
+  const player = useStepPlayer(run.cycles.length + 1, 1500, `${id}|${cfgKey}`);
+  usePlaybackKeys(player);
+  const [params] = useSearchParams();
+  useEffect(() => {
+    const n = Number(params.get('step'));
+    if (n > 0) player.seek(n - 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [panels, setPanels] = useState<Record<PanelKey, boolean>>({ left: true, right: true, bottom: true });
+  const k = (key: string, p?: Record<string, string | number>) => t(`arch.adv.${key}` as MessageKey, p);
+  const tNow = player.index;
+  const cyc = tNow > 0 ? run.cycles[tNow - 1] : null;
+  const text = (ids: number[]) => ids.map((x) => prog.find((i) => i.id === x)!.text.split('  ')[0]).join(', ');
+  const lines: string[] = [];
+  if (cyc) {
+    lines.push(k('cycle', { t: cyc.t }));
+    if (cyc.issued.length) lines.push(k('issued', { list: text(cyc.issued) }));
+    else if (cyc.stall) lines.push(k('stall', { ins: text([cyc.stall.id]), reg: cyc.stall.waitsFor }));
+    else lines.push(k('idle'));
+    if (cyc.completed.length) lines.push(k('completed', { list: text(cyc.completed) }));
+    if (cyc.squashed.length) lines.push(k('squashed', { list: text(cyc.squashed) }));
+    if (cyc.committed.length) lines.push(k('committed', { list: text(cyc.committed) }));
+  }
+  const cell = (iid: number, c: number) => {
+    const tm = run.timing[iid];
+    if (tm.squash === c) return 'X';
+    if (tm.squash !== undefined && c > tm.squash) return '';
+    if (tm.commit === c) return 'C';
+    if (tm.issue === c) return 'I';
+    if (tm.issue !== undefined && tm.done !== undefined && c > tm.issue && c <= tm.done) return 'E';
+    if (tm.done !== undefined && c === tm.done + 1 && tm.commit !== c) return 'D';
+    return '';
+  };
+  const gridStyle = {
+    gridTemplateAreas: `"${[panels.left && 'left', 'center', panels.right && 'right'].filter(Boolean).join(' ')}"${panels.bottom ? ` "${[panels.left && 'left', 'bottom', panels.right && 'bottom'].filter(Boolean).join(' ')}"` : ''}`,
+    gridTemplateColumns: [panels.left && '15rem', 'minmax(0,1fr)', panels.right && '23rem'].filter(Boolean).join(' '),
+    gridTemplateRows: panels.bottom ? 'minmax(0,1fr) 12rem' : 'minmax(0,1fr)',
+  };
+  return (
+    <div className="flex h-dvh flex-col gap-3 bg-xbg p-3" style={{ fontFamily: 'var(--font-tech)' }}>
+      <ExplorerHeader subject={k(`scenario.${id}.title`)} topic={t('arch.topic' as MessageKey)} steps={run.cycles.length + 1} index={player.index} panels={panels} onTogglePanel={(p) => setPanels((x) => ({ ...x, [p]: !x[p] }))} />
+      <div className="grid min-h-0 flex-1 gap-3" style={gridStyle}>
+        {panels.left && (
+          <section className="flex min-h-0 flex-col overflow-y-auto border border-hair bg-panel p-4" style={{ gridArea: 'left' }}>
+            <ScenarioList id={id} setId={setId} />
+          </section>
+        )}
+        <section className="relative flex min-h-0 flex-col border border-hair bg-panel p-3" style={{ gridArea: 'center' }}>
+          <div className="mb-2 flex flex-wrap gap-1">
+            {sc.configs.map((c) => (
+              <button key={c.key} onClick={() => setCfgKey(c.key)} className={`border px-3 py-1 text-[12px] font-bold ${cfgKey === c.key ? 'border-play bg-play text-white' : 'border-hair text-ink-soft hover:text-ink'}`}>
+                {k(`cfg.${c.key}`)}
+              </button>
+            ))}
+          </div>
+          <div className="min-h-0 flex-1">
+            {webglOk ? (
+              <AdvancedScene prog={prog} run={run} t={tNow} width={cfg.width} labels={{ ...(Object.fromEntries(['front', 'rob', 'units', 'unit', 'commit'].map((x) => [x, k(`labels.${x}`)])) as Record<'front' | 'rob' | 'units' | 'unit' | 'commit', string>), ...(Object.fromEntries(['waiting', 'executing', 'done', 'committed', 'squashed'].map((x) => [x, k(`states.${x}`)])) as Record<'waiting' | 'executing' | 'done' | 'committed' | 'squashed', string>), hint: t('arch.hint' as MessageKey), zoomIn: t('arch.zoomIn' as MessageKey), zoomOut: t('arch.zoomOut' as MessageKey), resetView: t('arch.resetView' as MessageKey) }} />
+            ) : (
+              <p className="p-4 text-[13px] text-ink-soft">WebGL is not available in this browser.</p>
+            )}
+          </div>
+          <FloatingPlayback>
+            <PlaybackBar player={player} />
+          </FloatingPlayback>
+        </section>
+        {panels.right && (
+          <section className="flex min-h-0 flex-col overflow-y-auto border border-hair bg-panel p-4" style={{ gridArea: 'right' }} aria-live="polite">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-soft">
+              {t('explorer.panelStep')} · {player.index + 1} / {run.cycles.length + 1}
+            </div>
+            <h3 className="mt-1 text-xl font-bold uppercase tracking-[0.06em] text-ink">{cyc ? `t = ${cyc.t}` : k(`scenario.${id}.title`)}</h3>
+            {cyc ? lines.map((l, i) => <p key={i} className={`mt-2 text-[13px] leading-relaxed text-ink ${i === 0 ? 'font-bold' : ''}`}>{l}</p>) : <p className="mt-2 text-[13px] leading-relaxed text-ink">{k(`scenario.${id}.about`)}</p>}
+            <div className="mt-4 border border-hair bg-xbg p-2.5 text-[12px] text-ink">
+              {sc.configs.map((c) => {
+                const r = runAdvanced(programFor(sc, c.key), c.cfg);
+                return (
+                  <div key={c.key} className={c.key === cfgKey ? 'font-bold' : ''}>
+                    {k(`cfg.${c.key}`)}: {k('stats', { n: r.stats.committed, c: r.stats.cycles, ipc: r.stats.ipc.toFixed(2) })}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-3 border-s-2 border-ink-soft/50 bg-xbg px-3 py-2 text-[12px] leading-relaxed text-ink-soft">
+              <span className="me-1.5 font-bold uppercase tracking-[0.1em] text-ink">{t('arch.realTitle' as MessageKey)}</span>
+              {k('real')}
+            </div>
+          </section>
+        )}
+        {panels.bottom && (
+          <section className="flex min-h-0 flex-col border border-hair bg-panel px-4 pt-3" style={{ gridArea: 'bottom' }}>
+            <h2 className="text-[13px] font-bold uppercase tracking-[0.12em] text-ink">{k('timeline')}</h2>
+            <div className="mt-2 min-h-0 flex-1 overflow-auto">
+              <table className="text-[11px] text-ink">
+                <thead className="sticky top-0 bg-panel">
+                  <tr>
+                    <th className="px-2 text-start">{t('sync.instruction')}</th>
+                    {run.cycles.map((c) => (
+                      <th key={c.t} className={`w-7 text-center font-mono ${tNow === c.t ? 'bg-play/15' : ''}`}>{c.t}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {prog.map((ins) => (
+                    <tr key={ins.id} className="border-t border-hair/50">
+                      <td className="whitespace-nowrap px-2 font-mono">{ins.text}</td>
+                      {run.cycles.map((c) => {
+                        const v = c.t <= tNow ? cell(ins.id, c.t) : '';
+                        return (
+                          <td key={c.t} className={`text-center font-mono font-bold ${tNow === c.t ? 'bg-play/10' : ''}`} style={{ color: ADV_CELL[v] }}>
+                            {v}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </section>
         )}

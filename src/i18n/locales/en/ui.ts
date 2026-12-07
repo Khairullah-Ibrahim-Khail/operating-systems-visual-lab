@@ -1299,7 +1299,31 @@ export const en = {
     irqState: 'IF = {ie} · pending: {pending} · running ISRs: {isr}',
     overhead: 'Switch overhead so far: {n} kernel steps without any user instruction.',
     col: { n: 'No.', stage: 'Stage', instr: 'Instruction', moves: 'Transfers' },
-    groups: { cycle: 'Instruction cycle', pipe: 'Pipeline', multi: 'Multicore' },
+    groups: { cycle: 'Instruction cycle', pipe: 'Pipeline', multi: 'Multicore', adv: 'Advanced execution' },
+    adv: {
+      scenario: {
+        superscalar: { title: 'Superscalar issue', about: 'A two-wide core can start two independent instructions in the same cycle. Instructions that need a result still wait for it. Compare one-wide and two-wide issue.' },
+        ooo: { title: 'Out-of-order execution', about: 'A load misses in the cache and takes 6 cycles. An in-order core waits behind the ADD that needs the loaded value; an out-of-order core runs the independent instructions meanwhile. Both commit results in program order through the reorder buffer.' },
+        speculation: { title: 'Speculative execution', about: 'The branch depends on a slow load. The predictor guesses “taken”, so the core starts the loop body speculatively. When the branch finally resolves as not taken, those instructions are squashed: their results are thrown away and never committed.' },
+        smt: { title: 'Simultaneous multithreading (hyper-threading)', about: 'Two hardware threads share one core’s execution units. While thread 0 waits for a cache miss, thread 1 uses the free issue slots. Compare with running the two threads one after the other.' },
+        simd: { title: 'SIMD (vector) instruction', about: 'Adding two arrays of 8 numbers takes 8 scalar ADD instructions, or one vector instruction that adds all 8 lanes at once (SSE/AVX on x86, NEON on ARM).' },
+        cisc: { title: 'CISC instruction and micro-ops', about: 'A CISC instruction such as ADD [x], R1 reads memory, adds and writes memory. The decoder of a modern x86 CPU splits it into three simple micro-ops (load, add, store) that the core schedules like RISC instructions. A RISC program would write the same three steps as three instructions.' },
+      },
+      cfg: { scalar: '1-wide', wide2: '2-wide', inorder: 'In-order', outoforder: 'Out-of-order', speculative: 'Speculative OoO', smt: 'SMT (2 threads together)', onethread: 'One thread after the other', scalarloop: '8 scalar ADDs', vector: '1 vector ADD', uops: 'Micro-ops' },
+      states: { waiting: 'waiting', executing: 'executing', done: 'done', committed: 'committed', squashed: 'squashed' },
+      labels: { front: 'Fetch + decode', rob: 'Reorder buffer (program order)', units: 'Execution units', unit: 'Unit', commit: 'commit in order' },
+      cycle: 'Cycle {t}.',
+      issued: 'Issued to execution units: {list}.',
+      completed: 'Finished: {list}.',
+      committed: 'Committed in program order: {list}.',
+      squashed: 'Squashed (wrong path, results discarded): {list}.',
+      stall: 'The next instruction in program order, {ins}, waits for {reg}; an in-order core cannot start anything behind it.',
+      idle: 'No instruction can start this cycle.',
+      timeline: 'Timeline: I = issue, E = executing, D = done, C = commit, X = squashed',
+      stats: '{n} instructions committed in {c} cycles: IPC = {ipc}.',
+      real: 'Superscalar, out-of-order and speculative execution, SIMD and SMT are hardware mechanisms inside the core. The operating system does not schedule them. What the OS does see: SMT appears as extra logical CPUs (two per core with hyper-threading), which the scheduler places threads on; and vector registers must be saved and restored on a context switch (XSAVE on x86), which makes switches more expensive.',
+    },
+
     coh: {
       scenario: {
         mesi: { title: 'Cache coherence (MESI)', about: 'Three cores share the variable x through their private L1 caches. Watch the MESI state of each copy change as cores read and write, and see which bus messages keep all copies consistent.' },

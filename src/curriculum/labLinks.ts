@@ -188,6 +188,11 @@ const DEADLOCK: Record<string, string> = {
 };
 
 const ARCH: Record<string, string> = {
+  "m02-superscalar-ooo": "scenario=ooo",
+  "m02-speculative-execution": "scenario=speculation",
+  "m02-smt": "scenario=smt",
+  "m02-simd": "scenario=simd",
+  "m02-risc-cisc": "scenario=cisc",
   "m02-multicore-architecture": "scenario=mesi",
   "m02-multiprocessor-architecture": "scenario=race",
   "m01-system-calls": "scenario=syscall",
