@@ -61,7 +61,135 @@ const MEMORY: Record<string, string> = {
   "m09-prepaging": "mode=ws&sub=prepage",
 };
 
+const CPU: Record<string, string> = {
+  "m03-ready-queue": "os=textbook&algo=fcfs&preset=stallings",
+  "m03-device-queues": "os=textbook&algo=rr&preset=io-mix",
+  "m03-short-term-scheduler": "os=textbook&algo=rr&preset=rr-textbook",
+  "m03-context-switching": "os=textbook&algo=rr&preset=switch-cost",
+  "m04-fundamentals": "os=textbook&algo=fcfs&preset=stallings",
+  "m04-criteria": "os=textbook&algo=sjf&preset=sjf-textbook",
+  "m04-cpu-utilization": "os=textbook&algo=rr&preset=io-mix",
+  "m04-throughput": "os=textbook&algo=sjf&preset=sjf-textbook",
+  "m04-turnaround-time": "os=textbook&algo=fcfs&preset=convoy",
+  "m04-waiting-time": "os=textbook&algo=fcfs&preset=convoy",
+  "m04-response-time": "os=textbook&algo=rr&preset=rr-textbook",
+  "m04-arrival-time": "os=textbook&algo=fcfs&preset=stallings",
+  "m04-burst-time": "os=textbook&algo=sjf&preset=sjf-textbook",
+  "m04-completion-time": "os=textbook&algo=fcfs&preset=stallings",
+  "m04-preemptive": "os=textbook&algo=srtf&preset=srtf-textbook",
+  "m04-non-preemptive": "os=textbook&algo=sjf&preset=sjf-textbook",
+  "m04-fcfs": "os=textbook&algo=fcfs&preset=convoy",
+  "m04-sjf": "os=textbook&algo=sjf&preset=sjf-textbook",
+  "m04-srtf": "os=textbook&algo=srtf&preset=srtf-textbook",
+  "m04-priority": "os=textbook&algo=priority-np&preset=priority-textbook",
+  "m04-round-robin": "os=textbook&algo=rr&preset=rr-textbook",
+  "m04-mlq": "os=textbook&algo=mlq&preset=mlq",
+  "m04-mlfq": "os=textbook&algo=mlfq&preset=mlfq",
+  "m04-hrrn": "os=textbook&algo=hrrn&preset=stallings",
+  "m04-dispatcher": "os=textbook&algo=rr&preset=rr-textbook",
+  "m04-dispatch-latency": "os=textbook&algo=rr&preset=switch-cost",
+  "m04-starvation": "os=textbook&algo=priority-p&preset=starvation",
+  "m04-aging": "os=textbook&algo=priority-p&preset=starvation&aging=2",
+  "m04-multiprocessor-scheduling":
+    "os=linux&algo=cfs&preset=linux-desktop&cpus=4",
+  "m04-fair-share": "os=textbook&algo=lottery&preset=lottery",
+  "m17-scheduling": "os=linux&algo=eevdf&preset=linux-desktop",
+};
+
+const REALTIME: Record<string, string> = {
+  "m04-realtime-fundamentals": "preset=rms-ok",
+  "m04-rms": "algo=rms&preset=rms-ok",
+  "m04-edf": "algo=edf&preset=rms-fails",
+  "m16-tasks-deadlines": "preset=rms-ok",
+  "m16-periodic": "preset=harmonic",
+  "m16-rt-scheduling": "algo=rms&preset=rms-fails",
+  "m16-rms": "algo=rms&preset=above-bound",
+  "m16-edf": "algo=edf&preset=rms-fails",
+  "m16-response-time-analysis": "algo=rms&preset=rms-ok",
+};
+
+const PROCESS: Record<string, string> = {
+  "m03-process-states": "scenario=five-state",
+  "m03-five-state-model": "scenario=five-state",
+  "m03-seven-state-model": "scenario=seven-state",
+  "m03-creation": "scenario=create-wait",
+  "m03-termination": "scenario=fork-exec-wait",
+  "m03-suspension": "scenario=seven-state",
+  "m03-resumption": "scenario=seven-state",
+  "m03-pcb": "scenario=fork-exec-wait",
+  "m03-long-term-scheduler": "scenario=five-state",
+  "m03-medium-term-scheduler": "scenario=seven-state",
+  "m03-process-hierarchy": "scenario=fork-twice",
+  "m03-parent-child": "scenario=fork-twice",
+  "m03-fork-exec": "scenario=fork-exec-wait",
+  "m03-zombie": "scenario=zombie",
+  "m03-orphan": "scenario=orphan",
+};
+
+const IPC: Record<string, string> = {
+  "m03-ipc": "scenario=message-passing",
+  "m03-shared-memory": "scenario=shared-memory",
+  "m03-message-passing": "scenario=message-passing",
+  "m03-pipes": "scenario=pipe",
+  "m03-named-pipes": "scenario=fifo",
+  "m03-signals": "scenario=signals",
+  "m03-sockets": "scenario=socket",
+};
+
+const SYNC: Record<string, string> = {
+  "m06-race-conditions": "scenario=race",
+  "m06-critical-section": "scenario=race",
+  "m06-mutual-exclusion": "scenario=mutex",
+  "m06-progress": "scenario=peterson",
+  "m06-bounded-waiting": "scenario=peterson",
+  "m06-peterson": "scenario=peterson",
+  "m06-mutex": "scenario=mutex",
+  "m06-spinlocks": "scenario=spinlock",
+  "m06-semaphores": "scenario=semaphore",
+  "m06-binary-semaphores": "scenario=semaphore",
+  "m06-counting-semaphores": "scenario=producer-consumer",
+  "m06-monitors": "scenario=condvar",
+  "m06-condition-variables": "scenario=condvar",
+  "m06-atomic-operations": "scenario=cas",
+  "m06-test-and-set": "scenario=spinlock",
+  "m06-compare-and-swap": "scenario=cas",
+  "m06-producer-consumer": "scenario=producer-consumer",
+  "m06-dining-philosophers": "scenario=philosophers",
+};
+
+const DEADLOCK: Record<string, string> = {
+  "m07-definition": "scenario=deadlock",
+  "m07-necessary-conditions": "scenario=deadlock",
+  "m07-mutual-exclusion": "scenario=deadlock",
+  "m07-hold-and-wait": "scenario=prevention",
+  "m07-no-preemption": "scenario=prevention",
+  "m07-circular-wait": "scenario=deadlock",
+  "m07-rag": "scenario=cycle-no-deadlock",
+  "m07-prevention": "scenario=prevention",
+  "m07-avoidance": "scenario=banker-safety",
+  "m07-detection": "scenario=deadlock",
+  "m07-recovery": "scenario=recovery",
+  "m07-process-termination": "scenario=recovery",
+  "m07-bankers": "scenario=banker-grant",
+  "m07-safe-state": "scenario=banker-safety",
+  "m07-unsafe-state": "scenario=banker-deny",
+  "m07-safe-sequence": "scenario=banker-safety",
+};
+
+const LINKS: Record<string, Record<string, string>> = {
+  memory: MEMORY,
+  "cpu-scheduling": CPU,
+  "realtime-scheduling": REALTIME,
+  "process-lifecycle": PROCESS,
+  ipc: IPC,
+  synchronization: SYNC,
+  deadlocks: DEADLOCK,
+};
+
+/** All deep links of a lab (for tests). */
+export const linksOf = (labId: string) => LINKS[labId] ?? {};
+
 export function labLink(labId: string, topicId: string): string {
-  const q = MEMORY[topicId];
+  const q = LINKS[labId]?.[topicId];
   return `/lab/${labId}${q ? `?${q}` : ""}`;
 }
