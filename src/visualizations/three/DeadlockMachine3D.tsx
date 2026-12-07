@@ -225,6 +225,13 @@ export function DeadlockMachine3D({ setup, step, steps, idx, owners, labels }: {
     let lastKey = '';
 
     const red = new THREE.LineBasicMaterial({ color: RED });
+    const head = (a: THREE.Vector3, b: THREE.Vector3, col: string | THREE.Color) => {
+      const dir = b.clone().sub(a).normalize();
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 12), new THREE.MeshBasicMaterial({ color: col }));
+      cone.position.copy(b.clone().sub(dir.clone().multiplyScalar(0.3)));
+      cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      return cone;
+    };
     const update = () => {
       const { step: s, steps: all, idx: i0, owners: own, labels: Lb } = latest.current;
       const key = JSON.stringify([i0, own]);
@@ -276,17 +283,23 @@ export function DeadlockMachine3D({ setup, step, steps, idx, owners, labels }: {
         units.forEach((u) => {
           if (own[u.r]?.[u.k] !== p) return;
           const hot = dead.has(p) || (cycle.has(p) && waiting.some((w) => w.r === u.r && cycle.has(w.p)));
-          const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, u.at.clone().setY(u.dev.kind === 'printer' ? 1.15 : 0.45)]), new THREE.LineBasicMaterial({ color: hot ? RED : procColor(i), linewidth: 2 }));
-          lines.add(l);
+          // Allocation edge: from the device to the process that holds it (arrowhead at the PCB).
+          const devTop = u.at.clone().setY(u.dev.kind === 'printer' ? 1.15 : 0.45);
+          const col = hot ? RED : procColor(i);
+          lines.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([devTop, from]), new THREE.LineBasicMaterial({ color: col })));
+          lines.add(head(devTop, from, col));
         });
         waiting
           .filter((w) => w.p === p)
           .forEach((w) => {
             const tgt = units.filter((u) => u.r === w.r);
             const mid = tgt.reduce((a, u) => a.add(u.at), new THREE.Vector3()).divideScalar(Math.max(1, tgt.length));
-            const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, mid.setY(1.6)]), new THREE.LineDashedMaterial({ color: cycle.has(p) ? RED : ORANGE, dashSize: 0.3, gapSize: 0.2 }));
+            // Request edge: from the process to the device it waits for (arrowhead at the device).
+            const to = mid.setY(1.6);
+            const col = cycle.has(p) ? RED : ORANGE;
+            const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, to]), new THREE.LineDashedMaterial({ color: col, dashSize: 0.3, gapSize: 0.2 }));
             l.computeLineDistances();
-            lines.add(l);
+            lines.add(l, head(from, to, col));
           });
       });
 

@@ -133,7 +133,24 @@ export function DeadlockScene({ setup, steps, idx, owners, labels, tr }: { setup
     { label: labels.cond.np, on: !preemptNow, text: preemptNow ? labels.broken : labels.yes },
     { label: labels.cond.cw, on: cycle.size > 0, text: cycle.size > 0 ? labels.yes : labels.no },
   ];
-  const verdict = dead.size ? labels.verdict.deadlock : cycle.size ? labels.verdict.cycle : labels.verdict.none;
+  // The circular wait written out: P → R (requested) → holder → … back to the start.
+  const cyclePath = (() => {
+    const start = [...dead][0];
+    if (!start) return '';
+    const out = [start];
+    let p = start;
+    for (let n = 0; n < 8; n++) {
+      const w = waiting.find((x) => x.p === p);
+      if (!w) return '';
+      const q = Object.keys(st?.held[w.r] ?? {}).find((x) => x !== p);
+      if (!q) return '';
+      out.push(w.r, q);
+      if (q === start) return out.join(' → ');
+      p = q;
+    }
+    return '';
+  })();
+  const verdict = dead.size ? `${labels.verdict.deadlock}${cyclePath ? `: ${cyclePath}` : ''}` : cycle.size ? labels.verdict.cycle : labels.verdict.none;
 
   const frame = (z: { x: number; y: number; w: number; h: number }, title: string, danger = false) => (
     <g>

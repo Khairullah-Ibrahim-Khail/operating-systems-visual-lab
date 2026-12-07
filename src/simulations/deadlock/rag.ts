@@ -15,7 +15,13 @@ export type RagOp =
   /** Resource preemption: the OS takes one instance of r from p, rolls p back and makes it request r again. */
   | { op: 'preempt'; p: string; r: string }
   | { op: 'abort'; p: string }
-  | { op: 'finish'; p: string };
+  | { op: 'finish'; p: string }
+  /** The processes are created (New) and admitted to the ready queue (Ready). */
+  | { op: 'create' }
+  /** Nothing changes: the state is observed (used to show that the system is stuck). */
+  | { op: 'stall' }
+  /** The OS runs the detection algorithm on the current state. */
+  | { op: 'detect' };
 
 export interface RagState {
   processes: string[];
@@ -27,7 +33,7 @@ export interface RagState {
   finished: string[];
 }
 
-export type RagKind = 'grant' | 'wait' | 'release' | 'preempt' | 'abort' | 'finish';
+export type RagKind = 'create' | 'grant' | 'wait' | 'release' | 'preempt' | 'abort' | 'finish' | 'stall' | 'detect';
 
 export interface RagStep {
   kind: RagKind;
@@ -103,7 +109,11 @@ export function runRag(setup: RagSetup, script: RagOp[]): RagStep[] {
     s.waiting = s.waiting.filter((w) => w.p !== p);
   };
   for (const o of script) {
-    if (o.op === 'request') {
+    if (o.op === 'create') {
+      push('create', s.processes.join(', '));
+    } else if (o.op === 'detect' || o.op === 'stall') {
+      push(o.op, '');
+    } else if (o.op === 'request') {
       if (free(s, o.r) > 0) {
         hold(o.p, o.r);
         push('grant', o.p, { r: o.r });

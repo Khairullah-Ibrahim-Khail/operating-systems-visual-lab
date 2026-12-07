@@ -2,11 +2,12 @@ import { SILBERSCHATZ, request, safety, type BankerState, type RequestOutcome, t
 import { runRag, type RagOp, type RagSetup, type RagStep } from '@/simulations/deadlock/rag';
 
 export type DlScenario =
-  | { id: string; kind: 'rag'; setup: RagSetup; script: RagOp[] }
+  | { id: string; kind: 'rag'; setup: RagSetup; script: RagOp[]; interactive?: boolean }
   | { id: string; kind: 'banker'; state: BankerState; req?: { i: number; v: Vec } };
 
 const TWO: RagSetup = { processes: ['P1', 'P2'], resources: [{ id: 'R1', instances: 1 }, { id: 'R2', instances: 1 }] };
 const DEADLOCK: RagOp[] = [
+  { op: 'create' },
   { op: 'request', p: 'P1', r: 'R1' },
   { op: 'request', p: 'P2', r: 'R2' },
   { op: 'request', p: 'P1', r: 'R2' },
@@ -15,7 +16,8 @@ const DEADLOCK: RagOp[] = [
 const afterP1 = request(SILBERSCHATZ, 1, [1, 0, 2]).trial!;
 
 export const DL_SCENARIOS: DlScenario[] = [
-  { id: 'deadlock', kind: 'rag', setup: TWO, script: DEADLOCK },
+  // Interactive: after the deadlock the learner runs detection and chooses a recovery.
+  { id: 'deadlock', kind: 'rag', setup: TWO, script: [...DEADLOCK, { op: 'stall' }], interactive: true },
   { id: 'recovery', kind: 'rag', setup: TWO, script: [...DEADLOCK, { op: 'abort', p: 'P2' }, { op: 'finish', p: 'P1' }] },
   {
     id: 'preemption',

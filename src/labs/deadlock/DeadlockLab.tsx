@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useI18n } from '@/i18n/I18nProvider';
 import type { MessageKey } from '@/i18n/translate';
 import { need } from '@/simulations/deadlock/banker';
-import type { RagStep } from '@/simulations/deadlock/rag';
+import { runRag, type RagOp, type RagStep } from '@/simulations/deadlock/rag';
 import { useStepPlayer } from '@/animations/hooks/useStepPlayer';
 import { usePlaybackKeys } from '@/animations/hooks/usePlaybackKeys';
 import { ExplorerHeader, type PanelKey } from '../cpu-scheduling/explorer/ExplorerHeader';
@@ -11,7 +11,7 @@ import { PlaybackBar } from '../cpu-scheduling/explorer/PlaybackBar';
 import { FloatingPlayback } from '../cpu-scheduling/explorer/FloatingPlayback';
 import { DeadlockScene, instanceTimeline } from './DeadlockScene';
 import { DeadlockMachine3D } from '@/visualizations/three/DeadlockMachine3D';
-import { DeadlockDiagram } from '@/visualizations/three/DeadlockDiagram';
+import { DeadlockDiagram, type DeadlockDiagramLabels } from '@/visualizations/three/DeadlockDiagram';
 import { MotionBudget } from '@/visualizations/three/motionBudget';
 import { budgetFor } from '@/visualizations/three/motionBudget';
 import { DL_SCENARIOS, bankerSteps, ragSteps, type BankerStep } from './scenarios';
@@ -24,12 +24,21 @@ export default function DeadlockLab() {
   const sc = DL_SCENARIOS.find((s) => s.id === id)!;
   const [tab, setTab] = useState<'3d' | '2d' | 'graph'>(() => (params.get('view') === '2d' ? '2d' : params.get('view') === 'graph' ? 'graph' : '3d'));
   const [panels, setPanels] = useState<Record<PanelKey, boolean>>({ left: true, right: true, bottom: false });
-  const rag = useMemo(() => (sc.kind === 'rag' ? ragSteps(sc) : []), [sc]);
+  // Detection and recovery chosen by the learner after the deadlock (interactive scenario).
+  const [extra, setExtra] = useState<RagOp[]>([]);
+  useEffect(() => setExtra([]), [id]);
+  const rag = useMemo(() => (sc.kind === 'rag' ? (extra.length ? runRag(sc.setup, [...sc.script, ...extra]) : ragSteps(sc)) : []), [sc, extra]);
+  const [picked, setPicked] = useState<string | null>(null);
   const bank = useMemo(() => (sc.kind === 'banker' ? bankerSteps(sc) : []), [sc]);
   const owners = useMemo(() => (sc.kind === 'rag' ? instanceTimeline(sc.setup, rag) : []), [sc, rag]);
   const total = 1 + (sc.kind === 'rag' ? rag.length : bank.length);
   const player = useStepPlayer(total, 1500, sc.id);
   usePlaybackKeys(player);
+  // A newly added detection or recovery step plays from where the learner is.
+  const grow = (ops: RagOp[]) => {
+    setExtra(ops);
+    setTimeout(() => player.play(), 0);
+  };
   const startStep = Number(params.get('step'));
   useEffect(() => {
     if (startStep > 0) player.seek(startStep - 1);
@@ -48,9 +57,11 @@ export default function DeadlockLab() {
       const d = { p: ragStep.p, r: ragStep.r ?? '', granted: (ragStep.granted ?? []).map((g) => `${g.r} → ${g.p}`).join(', ') };
       const body = [k(`rag.${ragStep.kind}`, d)];
       if (ragStep.granted?.length) body.push(k('rag.granted', d));
-      if (ragStep.deadlocked.length) body.push(k('rag.deadlock', { list: ragStep.deadlocked.join(', ') }));
-      else if (ragStep.cycle.length) body.push(k('rag.cycleOnly', { list: ragStep.cycle.join(', ') }));
-      return { title: k(`rag.title.${ragStep.deadlocked.length ? 'deadlock' : ragStep.kind}`), body };
+      if (ragStep.kind === 'wait' && ragStep.deadlocked.length && sc.id === 'deadlock') body.push(k('rag.closes'));
+      else if (ragStep.deadlocked.length && !['stall', 'detect'].includes(ragStep.kind)) body.push(k('rag.deadlock', { list: ragStep.deadlocked.join(', ') }));
+      else if (ragStep.cycle.length && !ragStep.deadlocked.length) body.push(k('rag.cycleOnly', { list: ragStep.cycle.join(', ') }));
+      const os = k(`os.${ragStep.kind}`);
+      return { title: k(`rag.title.${ragStep.kind === 'wait' && ragStep.deadlocked.length && sc.id !== 'deadlock' ? 'deadlock' : ragStep.kind}`), body, os };
     }
     const b = bStep!;
     const s = b.state;
@@ -86,6 +97,54 @@ export default function DeadlockLab() {
     zoomOut: k('scene.machine.zoomOut'),
     resetView: k('scene.machine.resetView'),
   };
+  // Live state tables (process states follow the textbook model: New, Ready, Running, Blocked, Terminated).
+  const procRows =
+    sc.kind === 'rag'
+      ? sc.setup.processes.map((p) => {
+          const st = ragStep?.state;
+          const aborted = rag.slice(0, idx + 1).some((x) => x.kind === 'abort' && x.p === p);
+          const waits = (st?.waiting ?? []).filter((w) => w.p === p).map((w) => w.r);
+          const holds = sc.setup.resources.flatMap((r) => Array.from({ length: st?.held[r.id]?.[p] ?? 0 }, () => r.id));
+          const state = !ragStep ? 'new' : st?.finished.includes(p) ? 'terminated' : waits.length ? 'blocked' : ragStep.p === p && ['grant', 'release'].includes(ragStep.kind) ? 'running' : 'ready';
+          return { p, state, holds, waits, aborted };
+        })
+      : [];
+  const resRows =
+    sc.kind === 'rag'
+      ? sc.setup.resources.map((r) => ({ r: r.id, owner: Object.keys(ragStep?.state.held[r.id] ?? {}).join(', '), queue: (ragStep?.state.waiting ?? []).filter((w) => w.r === r.id).map((w) => w.p).join(', ') }))
+      : [];
+  const atEnd = player.index === total - 1;
+  const lastKind = rag[rag.length - 1]?.kind;
+  const glossary = ['PCB', 'kernel', 'driver', 'circular wait', 'wait-for graph', 'preempt', 'Blocked'];
+  const withTerms = (text: string) =>
+    text.split(new RegExp(`(${glossary.join('|')})`, 'g')).map((part, i) =>
+      glossary.includes(part) ? (
+        <abbr key={i} title={k(`glossary.${part}`)} className="cursor-help underline decoration-dotted underline-offset-2">
+          {part}
+        </abbr>
+      ) : (
+        part
+      ),
+    );
+  const inspect = (() => {
+    if (!picked || sc.kind !== 'rag') return null;
+    const isProc = sc.setup.processes.includes(picked);
+    const base = isProc ? 'proc' : picked.startsWith('R1') ? 'R1' : picked.startsWith('R2') ? 'R2' : picked;
+    const row = procRows.find((x) => x.p === picked);
+    const res = resRows.find((x) => picked.startsWith(x.r));
+    const state = row
+      ? `${k(`ui.st.${row.state}`)}${row.holds.length ? ` · holds ${row.holds.join(', ')}` : ''}${row.waits.length ? ` · waits for ${row.waits.join(', ')}` : ''}`
+      : res
+        ? `${res.owner ? `owned by ${res.owner}` : 'free'}${res.queue ? ` · waiting: ${res.queue}` : ''}`
+        : picked === 'cpu'
+          ? procRows.some((x) => x.state === 'running')
+            ? `running ${procRows.find((x) => x.state === 'running')!.p}`
+            : procRows.every((x) => x.state === 'blocked' || x.state === 'terminated')
+              ? 'no ready process: idle or running other programs'
+              : 'running the scheduler'
+          : '—';
+    return { name: isProc ? picked : picked.replace(/-\d+$/, ''), type: k(`inspect.${base}.type`), role: k(`inspect.${base}.role`), links: k(`inspect.${base}.links`), state };
+  })();
   const gridStyle = {
     gridTemplateAreas: `"${[panels.left && 'left', 'center', panels.right && 'right'].filter(Boolean).join(' ')}"`,
     gridTemplateColumns: [panels.left && '16rem', 'minmax(0,1fr)', panels.right && '23rem'].filter(Boolean).join(' '),
@@ -129,7 +188,7 @@ export default function DeadlockLab() {
           {sc.kind === 'rag' && tab === '2d' ? (
             <div className="min-h-0 flex-1">
               <MotionBudget.Provider value={tr.duration * 1000}>
-                <DeadlockDiagram setup={sc.setup} step={ragStep} steps={rag} idx={idx} owners={owners[idx + 1] ?? owners[0]} labels={{ ...machineLabels, pcbs: k('scene.pcbs'), holdsKey: k('scene.holdsKey'), waitsKey: k('scene.waitsKey'), wireKey: k('scene.wireKey') }} />
+                <DeadlockDiagram setup={sc.setup} step={ragStep} steps={rag} idx={idx} owners={owners[idx + 1] ?? owners[0]} labels={{ ...machineLabels, ...Object.fromEntries(['pcbs', 'holdsKey', 'waitsKey', 'wireKey', 'callKey', 'sched', 'mgr', 'io', 'drvP', 'drvS', 'cores', 'idle', 'kernelLayer', 'hwLayer', 'ragLayer'].map((x) => [x, k(`scene.${x}`)])) } as unknown as DeadlockDiagramLabels} picked={picked} onPick={setPicked} />
               </MotionBudget.Provider>
             </div>
           ) : sc.kind === 'rag' && tab === '3d' ? (
@@ -187,13 +246,102 @@ export default function DeadlockLab() {
             <h3 className={`mt-1 text-xl font-bold uppercase tracking-[0.06em] ${/deadlock|denied|unsafe/i.test(view.title) ? 'text-danger' : 'text-ink'}`}>{view.title}</h3>
             {view.body.map((b) => (
               <p key={b} className="mt-2 text-[13px] leading-relaxed text-ink">
-                {b}
+                {withTerms(b)}
               </p>
             ))}
+            {'os' in view && view.os && (
+              <div className="mt-3 border-s-2 border-play/60 bg-play/5 px-3 py-2 text-[12.5px] leading-relaxed text-ink">
+                <div className="mb-1 text-[11px] font-bold uppercase tracking-[0.1em]">{k('os.title')}</div>
+                {withTerms(view.os)}
+              </div>
+            )}
+            {sc.kind === 'rag' && 'interactive' in sc && sc.interactive && atEnd && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {lastKind === 'stall' && (
+                  <button onClick={() => grow([{ op: 'detect' }])} className="border border-play bg-play px-3 py-1.5 text-[12px] font-bold uppercase tracking-[0.06em] text-white">
+                    {k('ui.detect')}
+                  </button>
+                )}
+                {lastKind === 'detect' && (
+                  <>
+                    <div className="w-full text-[11px] font-bold uppercase tracking-[0.1em] text-ink">{k('ui.recover')}</div>
+                    {(
+                      [
+                        ['abortP1', [{ op: 'abort', p: 'P1' }, { op: 'finish', p: 'P2' }]],
+                        ['abortP2', [{ op: 'abort', p: 'P2' }, { op: 'finish', p: 'P1' }]],
+                        ['preemptR2', [{ op: 'preempt', p: 'P2', r: 'R2' }, { op: 'finish', p: 'P1' }, { op: 'finish', p: 'P2' }]],
+                        ['preemptR1', [{ op: 'preempt', p: 'P1', r: 'R1' }, { op: 'finish', p: 'P2' }, { op: 'finish', p: 'P1' }]],
+                      ] as Array<[string, RagOp[]]>
+                    ).map(([key, ops]) => (
+                      <button key={key} onClick={() => grow([{ op: 'detect' }, ...ops])} className="border border-danger px-3 py-1.5 text-[12px] font-bold text-danger hover:bg-danger/5">
+                        {k(`ui.${key}`)}
+                      </button>
+                    ))}
+                  </>
+                )}
+                {extra.length > 1 && (
+                  <button onClick={() => { setExtra([{ op: 'detect' }]); }} className="border border-hair px-3 py-1.5 text-[12px] font-bold text-ink-soft hover:text-ink">
+                    {k('ui.again')}
+                  </button>
+                )}
+              </div>
+            )}
+            {sc.kind === 'rag' && (
+              <div className="mt-4 space-y-3 text-[12px] text-ink">
+                <table className="w-full">
+                  <thead className="text-[10.5px] uppercase tracking-[0.08em] text-ink-soft">
+                    <tr><th className="text-start">{k('ui.col.proc')}</th><th className="text-start">{k('ui.col.state')}</th><th className="text-start">{k('ui.col.holds')}</th><th className="text-start">{k('ui.col.waits')}</th></tr>
+                  </thead>
+                  <tbody>
+                    {procRows.map((r) => (
+                      <tr key={r.p} className="border-t border-hair/60">
+                        <td className="py-1 font-bold">{r.p}</td>
+                        <td className={`font-bold ${r.state === 'blocked' ? 'text-[#d97706]' : r.state === 'terminated' ? 'text-ink-soft' : r.state === 'running' ? 'text-play' : 'text-success'}`}>{k(`ui.st.${r.state}`)}{r.aborted ? ' ✕' : ''}</td>
+                        <td>{r.holds.join(', ') || '—'}</td>
+                        <td>{r.waits.join(', ') || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <table className="w-full">
+                  <thead className="text-[10.5px] uppercase tracking-[0.08em] text-ink-soft">
+                    <tr><th className="text-start">{k('ui.col.res')}</th><th className="text-start">{k('ui.col.owner')}</th><th className="text-start">{k('ui.col.queue')}</th></tr>
+                  </thead>
+                  <tbody>
+                    {resRows.map((r) => (
+                      <tr key={r.r} className="border-t border-hair/60">
+                        <td className="py-1 font-bold">{r.r} · {k(`scene.machine.device.${r.r}`)}</td>
+                        <td>{r.owner || '—'}</td>
+                        <td>{r.queue || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div className="border border-hair bg-xbg p-2.5">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.1em]">{k('ui.inspector')}</div>
+                  {inspect ? (
+                    <dl className="mt-1 space-y-1">
+                      <div className="text-[14px] font-bold">{inspect.name}</div>
+                      {(['type', 'role', 'links', 'state'] as const).map((f) => (
+                        <div key={f}><dt className="inline font-bold">{k(`inspect.${f}`)}: </dt><dd className="inline">{withTerms(inspect[f])}</dd></div>
+                      ))}
+                    </dl>
+                  ) : (
+                    <div className="mt-1 text-ink-soft">{k('ui.inspectHint')}</div>
+                  )}
+                </div>
+              </div>
+            )}
             <div className="mt-4 border-s-2 border-ink-soft/50 bg-xbg px-3 py-2 text-[12px] leading-relaxed text-ink-soft">
               <span className="me-1.5 font-bold uppercase tracking-[0.1em] text-ink">{k('realTitle')}</span>
               {k(sc.kind === 'rag' ? 'real.rag' : 'real.banker')}
             </div>
+            {sc.kind === 'rag' && (
+              <div className="mt-3 border-s-2 border-ink-soft/50 bg-xbg px-3 py-2 text-[12px] leading-relaxed text-ink-soft">
+                <span className="me-1.5 font-bold uppercase tracking-[0.1em] text-ink">{k('ui.strategiesTitle')}</span>
+                {withTerms(k('ui.strategies'))}
+              </div>
+            )}
           </section>
         )}
       </div>
