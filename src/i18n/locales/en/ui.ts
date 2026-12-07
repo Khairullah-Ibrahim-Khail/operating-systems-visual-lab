@@ -1251,7 +1251,7 @@ export const en = {
       cycle: 'Clock cycle {t}.',
       advance: 'Every instruction moves one stage forward.',
       raw: '{ins} must wait in ID: it reads {reg}, but an earlier instruction has not yet written {reg} back. A bubble enters EX.',
-      loaduse: '{ins} needs {reg} from the LOAD that is now in EX. The value arrives from memory only at the end of MEM, so even forwarding cannot deliver it in time: one bubble.',
+      loaduse: '{ins} needs {reg} from the LOAD just ahead of it. The LOAD is now in MEM, and its value exists only at the end of this cycle, so even forwarding cannot deliver it in time: {ins} waits in ID and a bubble enters EX. Next cycle the value is forwarded from the MEM/WB latch.',
       struct: 'A LOAD or STORE is using the shared memory port in MEM, so IF cannot fetch a new instruction this cycle.',
       forward: '{reg} goes from the {from} latch straight to ALU input {operand} (forwarding), without waiting for write-back.',
       predict: 'IF fetches {ins} and predicts it is {taken}.',
