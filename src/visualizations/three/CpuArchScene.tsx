@@ -56,9 +56,22 @@ const LAYOUT: Record<string, [number, number]> = {
   SP: [0, -6.5],
   L1I: [-12, 5],
   L1D: [-12, 0],
-  RAM: [-19, 2.5],
+  L2: [-17.5, 2.5],
+  L3: [-17.5, -5.5],
+  MC: [-25, -5.5],
+  RAM: [-32.5, -5.5],
+  MMU: [-12, 9.5],
+  BPU: [-6, 11],
+  CLK: [1, 11],
+  FPU: [5, -7.5],
+  PCIE: [9.5, -9],
+  DMA: [17, -9],
 };
 const BUS_U = -0.2;
+/** In 3D the memory path is folded closer, so the whole die fits on one plate. */
+const LAYOUT_3D: Record<string, [number, number]> = { L2: [-16, 2.5], L3: [-16, -3.5], MC: [-16, -8.5] };
+/** Parts that are not on the CPU die (drawn off the plate in 3D). */
+const OFF_DIE = ['RAM', 'DISK', 'DMA'];
 const REG_PARTS: Part[] = ['PC', 'IR', 'MAR', 'MDR', 'R0', 'R1', 'R2', 'R3', 'SP', 'FLAGS', 'CR3'];
 
 export function CpuArchScene({ step, mode, labels, picked, onPick }: { step: CpuStep | null; mode: '2d' | '3d'; labels: CpuArchLabels; picked: string | null; onPick: (id: string | null) => void }) {
@@ -119,7 +132,7 @@ export function CpuArchScene({ step, mode, labels, picked, onPick }: { step: Cpu
     const SCALE = is3d ? 0.62 : 1;
     const OFF = is3d ? new THREE.Vector3(2, 0, -3) : new THREE.Vector3();
     const at = (p: string) => {
-      const [r, u] = LAYOUT[p];
+      const [r, u] = (is3d && LAYOUT_3D[p]) || LAYOUT[p];
       return iso(r * SCALE, u * SCALE, DIE_Y).add(OFF);
     };
     const busAt = (p: string) => {
@@ -149,13 +162,16 @@ export function CpuArchScene({ step, mode, labels, picked, onPick }: { step: Cpu
         lane.position.set((CPU_3D.x + RAM_3D.x) / 2 - 0.4, 0.2, RAM_3D.z - 0.5 + i * 0.14);
         scene.add(lane);
       }
-      const plate = box(kit, 24, 0.14, 15, { mat: new THREE.MeshLambertMaterial({ color: dark ? '#1e293b' : '#e2e8f0' }) });
-      plate.position.set(OFF.x + 0.5, DIE_Y - 0.16, OFF.z + 0.5);
+      // The die plate covers every on-die part.
+      const onDie = Object.keys(LAYOUT).filter((p) => !OFF_DIE.includes(p)).map(at);
+      const bb = new THREE.Box3().setFromPoints(onDie).expandByScalar(1.8);
+      const plate = box(kit, bb.max.x - bb.min.x, 0.14, bb.max.z - bb.min.z, { mat: new THREE.MeshLambertMaterial({ color: dark ? '#1e293b' : '#e2e8f0' }) });
+      plate.position.set((bb.min.x + bb.max.x) / 2, DIE_Y - 0.16, (bb.min.z + bb.max.z) / 2);
       scene.add(plate);
-      tag(`<b style="font-family:var(--font-tech);font-size:11px;letter-spacing:.1em;color:var(--ink-soft)">${L.die.toUpperCase()}</b>`, new THREE.Vector3(OFF.x - 10, DIE_Y, OFF.z - 7));
+      tag(`<b style="font-family:var(--font-tech);font-size:11px;letter-spacing:.1em;color:var(--ink-soft)">${L.die.toUpperCase()}</b>`, new THREE.Vector3(plate.position.x, DIE_Y, bb.min.z + 0.6));
       const beam = new THREE.LineDashedMaterial({ color: palette.line, dashSize: 0.18, gapSize: 0.12 });
-      for (const [dx, dz] of [[-12, -7.5], [12.5, -7.5], [-12, 8], [12.5, 8]]) {
-        const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([CPU_3D.clone().add(new THREE.Vector3(Math.sign(dx) * 1, 0.6, Math.sign(dz) * 1)), new THREE.Vector3(OFF.x + 0.5 + dx, DIE_Y - 0.1, OFF.z + 0.5 + dz)]), beam);
+      for (const [cx, cz] of [[bb.min.x, bb.min.z], [bb.max.x, bb.min.z], [bb.min.x, bb.max.z], [bb.max.x, bb.max.z]]) {
+        const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([CPU_3D.clone().add(new THREE.Vector3(Math.sign(cx - CPU_3D.x), 0.6, Math.sign(cz - CPU_3D.z))), new THREE.Vector3(cx, DIE_Y - 0.1, cz)]), beam);
         l.computeLineDistances();
         scene.add(l);
       }
@@ -188,6 +204,15 @@ export function CpuArchScene({ step, mode, labels, picked, onPick }: { step: Cpu
     alu.add(aluMesh);
     alu.add(new THREE.LineSegments(new THREE.EdgesGeometry(aluMesh.geometry), kit.line).rotateX(-Math.PI / 2));
     addPart('ALU', alu, 1.1);
+    addPart('L2', box(kit, 2.6, 0.5, 2.4, { mat: kit.chip }));
+    addPart('L3', box(kit, 2.8, 0.55, 3.0, { mat: kit.chip }));
+    addPart('MC', kernelModule(kit, 2.2, 2.2));
+    addPart('MMU', box(kit, 2.6, 0.35, 1.8, { mat: new THREE.MeshLambertMaterial({ color: '#ede9fe' }) }));
+    addPart('BPU', box(kit, 2.0, 0.3, 1.4, { mat: new THREE.MeshLambertMaterial({ color: '#fce7f3' }) }));
+    addPart('CLK', timerChip(kit), 1.2);
+    addPart('FPU', box(kit, 2.4, 0.35, 1.6, { mat: new THREE.MeshLambertMaterial({ color: '#fef3c7' }) }));
+    addPart('PCIE', box(kit, 2.2, 0.3, 1.4, { mat: kit.chip }));
+    addPart('DMA', apicChip(kit), 1.5);
     addPart('L1I', box(kit, 2.6, 0.4, 2.0, { mat: kit.chip }));
     addPart('L1D', box(kit, 2.6, 0.4, 2.0, { mat: kit.chip }));
     addPart('PIC', apicChip(kit), 1.6);
@@ -204,7 +229,7 @@ export function CpuArchScene({ step, mode, labels, picked, onPick }: { step: Cpu
     tag(`<span style="font-family:var(--font-tech);font-size:10.5px;color:var(--ink-soft)">${L.bus}</span>`, busTo.clone().add(iso(1.6 * SCALE, 0)).setY(DIE_Y));
     const stubMat = new THREE.LineBasicMaterial({ color: palette.link });
     for (const p of Object.keys(LAYOUT)) {
-      if (p === 'RAM' || p === 'TIMER' || p === 'PIC' || p === 'DISK') continue;
+      if (['RAM', 'TIMER', 'PIC', 'DISK', 'L2', 'L3', 'MC', 'MMU', 'BPU', 'CLK', 'PCIE', 'DMA'].includes(p)) continue;
       scene.add(polyline([at(p).clone().setY(DIE_Y + 0.05), busAt(p).clone().setY(DIE_Y + 0.05)], stubMat));
     }
     const dashed = new THREE.LineDashedMaterial({ color: palette.link, dashSize: 0.22, gapSize: 0.16 });
@@ -216,15 +241,24 @@ export function CpuArchScene({ step, mode, labels, picked, onPick }: { step: Cpu
     link([at('TIMER'), at('PIC')]);
     link([at('DISK'), at('PIC')]);
     link([at('PIC'), at('CU')]);
+    // Memory path: L1 caches → L2 → L3 → memory controller → RAM; MMU beside the L1s.
+    link([at('L1I'), at('L2')]);
+    link([at('L1D'), at('L2')]);
+    link([at('L2'), at('L3')]);
+    link([at('L3'), at('MC')]);
+    link([at('MMU'), at('L1I')]);
+    link([at('BPU'), at('PC')]);
+    link([at('PCIE'), at('DMA')]);
+    link([at('DMA'), at('DISK')]);
+    link([at('FPU'), busAt('FPU')]);
     if (!is3d) {
-      link([at('RAM'), at('L1I')]);
-      link([at('RAM'), at('L1D')]);
-      tag(`<span style="font-family:var(--font-tech);font-size:10.5px;color:var(--ink-soft)">${L.memBus}</span>`, iso(-15.5, 4.5));
+      link([at('MC'), at('RAM')]);
+      tag(`<span style="font-family:var(--font-tech);font-size:10.5px;color:var(--ink-soft)">${L.memBus}</span>`, iso(-29, -3.8));
     }
     const modeTag = tag('', at('CU').clone().add(iso(0, 2.4 * SCALE)).setY(DIE_Y));
 
     // ---- Path of one transfer ----
-    const toRam = (p: string) => (is3d ? [at(p), CPU_3D.clone().setY(1.2), new THREE.Vector3(CPU_3D.x - 2, 0.4, RAM_3D.z), RAM_3D.clone().setY(1.6)] : [at(p), at('RAM')]);
+    const toRam = (p: string) => (is3d ? [at(p), at('L2'), at('L3'), at('MC'), CPU_3D.clone().setY(1.2), new THREE.Vector3(CPU_3D.x - 2, 0.4, RAM_3D.z), RAM_3D.clone().setY(1.6)] : [at(p), at('L2'), at('L3'), at('MC'), at('RAM')]);
     const pathOf = (from: string, to: string): THREE.Vector3[] => {
       if (from === 'RAM') return [...toRam(to)].reverse();
       if (to === 'RAM') return toRam(from);
@@ -280,7 +314,7 @@ export function CpuArchScene({ step, mode, labels, picked, onPick }: { step: Cpu
     // ---- Camera ----
     const HOME = is3d ? new THREE.Vector3(14, 30, 30) : new THREE.Vector3(30, 30, 30);
     const TARGET = is3d ? new THREE.Vector3(0, 3.5, -1) : new THREE.Vector3(0, 0, 0);
-    const FIT = is3d ? [new THREE.Vector3(-9, 0, 6.5), new THREE.Vector3(9, 0, 6.5), new THREE.Vector3(9, 0, -5), new THREE.Vector3(OFF.x - 11.5, DIE_Y, OFF.z - 7), new THREE.Vector3(OFF.x + 12.5, DIE_Y, OFF.z - 7), new THREE.Vector3(OFF.x - 11.5, DIE_Y, OFF.z + 8)] : [iso(-22, 10), iso(19, 10), iso(19, -9), iso(-22, -9)];
+    const FIT = is3d ? [new THREE.Vector3(-9, 0, 6.5), new THREE.Vector3(9, 0, 6.5), new THREE.Vector3(9, 0, -5), ...Object.keys(LAYOUT).filter((p) => p !== 'RAM').map(at)] : [iso(-36, 13), iso(21, 13), iso(21, -12), iso(-36, -12)];
     const fit = () => {
       camera.updateMatrixWorld();
       const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
@@ -293,8 +327,8 @@ export function CpuArchScene({ step, mode, labels, picked, onPick }: { step: Cpu
         c = Math.min(c, v.dot(upv));
         d = Math.max(d, v.dot(upv));
       }
-      let w = b - a + 1;
-      let h = d - c + 1;
+      let w = b - a + (is3d ? 7 : 1);
+      let h = d - c + (is3d ? 4 : 1);
       const aspect = el.clientWidth / Math.max(1, el.clientHeight);
       if (w / h < aspect) w = h * aspect;
       else h = w / aspect;

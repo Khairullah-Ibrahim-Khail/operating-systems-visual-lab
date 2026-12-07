@@ -77,7 +77,7 @@ function CycleView({ id, setId }: { id: string; setId: (x: string) => void }) {
   const k = (key: string, p?: Record<string, string | number>) => t(`arch.${key}` as MessageKey, p);
   const st = step?.state;
   const labels = {
-    parts: Object.fromEntries(['PC', 'IR', 'MAR', 'MDR', 'SP', 'FLAGS', 'R0', 'R1', 'R2', 'R3', 'CU', 'ALU', 'L1I', 'L1D', 'RAM', 'PIC', 'TIMER', 'DISK', 'CR3'].map((x) => [x, k(`parts.${x}`)])),
+    parts: Object.fromEntries(['PC', 'IR', 'MAR', 'MDR', 'SP', 'FLAGS', 'R0', 'R1', 'R2', 'R3', 'CU', 'ALU', 'L1I', 'L1D', 'RAM', 'PIC', 'TIMER', 'DISK', 'CR3', 'L2', 'L3', 'MC', 'MMU', 'BPU', 'CLK', 'FPU', 'PCIE', 'DMA'].map((x) => [x, k(`parts.${x}`)])),
     bus: k('bus'),
     memBus: k('memBus'),
     die: k('die'),
