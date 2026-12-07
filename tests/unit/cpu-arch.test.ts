@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { CPU_PROGRAMS, asm, run, VEC, USER_SP } from '@/simulations/cpu-arch/machine';
+
+const prog = (id: string) => CPU_PROGRAMS.find((p) => p.id === id)!.program;
+const last = (id: string) => run(prog(id)).at(-1)!.state;
+
+describe('teaching CPU', () => {
+  it('assembles operands', () => {
+    expect(asm('ADD R1, R2')).toMatchObject({ op: 'ADD', rd: 'R1', rs: 'R2' });
+    expect(asm('MOV R1, #5')).toMatchObject({ op: 'MOV', rd: 'R1', imm: 5 });
+    expect(asm('LOAD R3, [22]')).toMatchObject({ op: 'LOAD', rd: 'R3', addr: 22 });
+    expect(asm('STORE R1, [23]')).toMatchObject({ op: 'STORE', rs: 'R1', addr: 23 });
+    expect(asm('JNZ 2')).toMatchObject({ op: 'JNZ', addr: 2 });
+  });
+
+  it('computes (7 + 5) × 3 = 36 and stores it', () => {
+    const st = last('arith');
+    expect(st.mem[23]).toBe(36);
+    expect(st.regs.R1).toBe(36);
+    expect(st.halted).toBe(true);
+  });
+
+  it('goes through fetch, decode, memory and write-back for LOAD, with a cache miss then hits', () => {
+    const steps = run(prog('arith'));
+    expect(steps.slice(0, 4).map((s) => s.stage)).toEqual(['fetch', 'decode', 'memory', 'writeback']);
+    expect(steps[0].cache).toMatchObject({ which: 'L1I', hit: false });
+    const secondFetch = steps.find((s) => s.n === 1 && s.stage === 'fetch')!;
+    expect(secondFetch.cache!.hit).toBe(true);
+    expect(steps[2].cache).toMatchObject({ which: 'L1D', hit: false, addr: 20 });
+  });
+
+  it('loops with CMP and JNZ: sum 4+3+2+1 = 10, Z flag set at the end', () => {
+    const steps = run(prog('loop'));
+    const st = steps.at(-1)!.state;
+    expect(st.mem[24]).toBe(10);
+    expect(steps.filter((s) => s.key === 'jump').length).toBe(3);
+    expect(steps.filter((s) => s.key === 'noJump').length).toBe(1);
+    expect(st.flags.Z).toBe(true);
+  });
+
+  it('divide by zero raises an exception, saves the faulting PC and enters the kernel handler', () => {
+    const steps = run(prog('divzero'));
+    const exc = steps.find((s) => s.key === 'enterHandler')!;
+    expect(exc.state.mode).toBe('kernel');
+    expect(exc.state.PC).toBe(VEC.divide);
+    expect(exc.state.mem[63]).toBe(2); // the DIV instruction itself
+    expect(steps.at(-1)!.key).toBe('kill');
+    expect(steps.at(-1)!.state.mem[23]).toBe(0); // the STORE never ran
+  });
+
+  it('timer interrupt is taken between instructions, runs the ISR and returns', () => {
+    const steps = run(prog('timer'));
+    const irq = steps.findIndex((s) => s.key === 'irq');
+    expect(steps[irq - 1].stage).toBe('writeback'); // the previous instruction completed
+    const iret = steps.find((s) => s.key === 'iret')!;
+    expect(iret.state.mode).toBe('user');
+    expect(iret.state.PC).toBe(2);
+    expect(iret.state.SP).toBe(USER_SP);
+    const st = steps.at(-1)!.state;
+    expect(st.mem[23]).toBe(4);
+    expect(st.mem[26]).toBe(1);
+  });
+
+  it('system call enters kernel mode and returns to the next instruction', () => {
+    const steps = run(prog('syscall'));
+    const sc = steps.find((s) => s.key === 'syscall')!;
+    expect(sc.state.mode).toBe('kernel');
+    expect(sc.state.PC).toBe(VEC.syscall);
+    const back = steps.find((s) => s.key === 'sysret')!;
+    expect(back.state.PC).toBe(3);
+    expect(back.state.mode).toBe('user');
+    expect(steps.at(-1)!.state.mem[27]).toBe(42);
+    expect(steps.at(-1)!.state.regs.R2).toBe(7);
+  });
+});
