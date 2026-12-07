@@ -88,13 +88,13 @@ export function scanner(kit: Kit) {
   return { g, led, work: bar, kind: 'scanner' as const };
 }
 
-export function DeadlockMachine3D({ setup, step, steps, idx, owners, labels }: { setup: RagSetup; step: RagStep | null; steps: RagStep[]; idx: number; owners: Owners; labels: DeadlockMachineLabels }) {
+export function DeadlockMachine3D({ setup, step, steps, idx, owners, labels, picked = null, onPick }: { setup: RagSetup; step: RagStep | null; steps: RagStep[]; idx: number; owners: Owners; labels: DeadlockMachineLabels; picked?: string | null; onPick?: (id: string | null) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const budget = useRef(1100);
   budget.current = useMotionBudget();
   const api = useRef<{ update: () => void; zoom: (f: number) => void; reset: () => void } | null>(null);
-  const latest = useRef({ step, steps, idx, owners, labels });
-  latest.current = { step, steps, idx, owners, labels };
+  const latest = useRef({ step, steps, idx, owners, labels, picked, onPick });
+  latest.current = { step, steps, idx, owners, labels, picked, onPick };
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
   useEffect(() => {
     const mo = new MutationObserver(() => setDark(document.documentElement.classList.contains('dark')));
@@ -145,18 +145,23 @@ export function DeadlockMachine3D({ setup, step, steps, idx, owners, labels }: {
     const board = motherboard(kit, 16, 10);
     scene.add(board);
     const CPU_P = new THREE.Vector3(4.2, 0.18, -1.6);
+    // Parts that can be clicked for the inspector.
+    const pickables: Array<{ id: string; obj: THREE.Object3D }> = [];
     const cpu = lgaCpu(kit);
+    pickables.push({ id: 'cpu', obj: cpu });
     cpu.position.copy(CPU_P);
     scene.add(cpu);
     tag(L.cpu, CPU_P.clone().add(new THREE.Vector3(0, 0.3, 2.3)), DEV);
     for (const x of [-2.4, -1.7]) {
       const m = ddr5Module(kit, 4.6);
+      pickables.push({ id: 'ram', obj: m });
       m.position.set(x, 0.18, -1.6);
       scene.add(m);
     }
     tag(L.ram, new THREE.Vector3(-3.9, 0.4, 1.2), DEV);
     const CHIP_P = new THREE.Vector3(3.6, 0.18, 2.8);
     const chip = chipset(kit);
+    pickables.push({ id: 'usb', obj: chip });
     chip.position.copy(CHIP_P);
     scene.add(chip);
     tag(L.usb, CHIP_P.clone().add(new THREE.Vector3(0, 0.6, 1.3)), DEV);
@@ -178,6 +183,7 @@ export function DeadlockMachine3D({ setup, step, steps, idx, owners, labels }: {
         const at = new THREE.Vector3(-9 + row * 4.4, 0, 11);
         dev.g.position.copy(at);
         scene.add(dev.g);
+        pickables.push({ id: `${r.id}-${k}`, obj: dev.g });
         const port = IO_P.clone().add(new THREE.Vector3(1.9 - (row % 5) * 0.9, 0.35, 0.5));
         const path = [at.clone().add(new THREE.Vector3(0, 0.2, -1.0)), new THREE.Vector3(at.x, 0.2, 8), new THREE.Vector3(port.x, 0.2, 6.4), port];
         scene.add(cable(kit, path, 0.06));
@@ -193,6 +199,7 @@ export function DeadlockMachine3D({ setup, step, steps, idx, owners, labels }: {
     const kplate = box(kit, K.w, 0.12, K.d, { mat: new THREE.MeshLambertMaterial({ color: '#166534' }) });
     kplate.position.set(K.x, KY, K.z);
     scene.add(kplate);
+    pickables.push({ id: 'mgr', obj: kplate });
     tag(L.kernel, new THREE.Vector3(K.x - K.w / 2 + 0.3, KY + 0.15, K.z - K.d / 2 + 0.4), 'font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-white whitespace-nowrap', true);
     const beamMat = new THREE.LineDashedMaterial({ color: palette.line, dashSize: 0.18, gapSize: 0.12 });
     for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
@@ -207,6 +214,7 @@ export function DeadlockMachine3D({ setup, step, steps, idx, owners, labels }: {
       const g = box(kit, 1.6, 0.16, 1.3, { mat });
       g.position.copy(pcbAt(i));
       scene.add(g);
+      pickables.push({ id: p, obj: g });
       const label = tag('', pcbAt(i).clone().setY(KY + 0.35));
       return { p, g, mat, label, edges: g.userData.edges as THREE.LineSegments };
     });
@@ -234,6 +242,10 @@ export function DeadlockMachine3D({ setup, step, steps, idx, owners, labels }: {
     };
     const update = () => {
       const { step: s, steps: all, idx: i0, owners: own, labels: Lb } = latest.current;
+      // Selection ring around the inspected part.
+      const sel = pickables.find((x) => x.id === latest.current.picked);
+      selRing.visible = !!sel;
+      if (sel) new THREE.Box3().setFromObject(sel.obj).getCenter(selRing.position);
       const key = JSON.stringify([i0, own]);
       if (key === lastKey) return;
       lastKey = key;
@@ -357,6 +369,24 @@ export function DeadlockMachine3D({ setup, step, steps, idx, owners, labels }: {
       fit();
     };
 
+    const selRing = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.06, 8, 48), new THREE.MeshBasicMaterial({ color: '#f59e0b' }));
+    selRing.rotation.x = Math.PI / 2;
+    selRing.visible = false;
+    scene.add(selRing);
+    const ray = new THREE.Raycaster();
+    let down: { x: number; y: number } | null = null;
+    const onDown = (e: PointerEvent) => (down = { x: e.clientX, y: e.clientY });
+    const onUp = (e: PointerEvent) => {
+      if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;
+      const r = renderer.domElement.getBoundingClientRect();
+      ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+      const hit = ray.intersectObjects(pickables.map((x) => x.obj), true)[0];
+      const inside = (o: THREE.Object3D | null, root: THREE.Object3D): boolean => (o ? o === root || inside(o.parent, root) : false);
+      const owner = hit ? pickables.find((x) => inside(hit.object, x.obj)) : undefined;
+      latest.current.onPick?.(owner ? owner.id : null);
+    };
+    renderer.domElement.addEventListener('pointerdown', onDown);
+    renderer.domElement.addEventListener('pointerup', onUp);
     let raf = 0;
     let last = performance.now();
     const loop = () => {
@@ -401,6 +431,8 @@ export function DeadlockMachine3D({ setup, step, steps, idx, owners, labels }: {
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
+      renderer.domElement.removeEventListener('pointerdown', onDown);
+      renderer.domElement.removeEventListener('pointerup', onUp);
       controls.dispose();
       scene.traverse((o) => (o as THREE.Mesh).geometry?.dispose?.());
       renderer.dispose();

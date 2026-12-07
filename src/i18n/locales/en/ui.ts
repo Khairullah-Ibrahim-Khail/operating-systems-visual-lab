@@ -1283,7 +1283,7 @@ export const en = {
       col: { proc: 'Process', state: 'State', holds: 'Holds', waits: 'Waits for', res: 'Resource', owner: 'Owner', queue: 'Wait queue' },
       st: { new: 'New', ready: 'Ready', running: 'Running', blocked: 'Blocked', terminated: 'Terminated' },
       inspector: 'Inspector',
-      inspectHint: 'Click any part in the 2D diagram to inspect it.',
+      inspectHint: 'Click any part in the 3D machine or the 2D diagram to inspect it.',
       strategiesTitle: 'Four ways to handle deadlock',
       strategies: 'Prevention makes one of the four conditions impossible (for example, every process asks for its devices in the same order, so circular wait cannot happen). Avoidance checks each request in advance and refuses requests that could lead to deadlock (the Banker’s algorithm). Detection lets deadlocks happen and finds them later with the wait-for graph. Recovery breaks a deadlock after it is found, by aborting a process or by preempting a resource.',
     },

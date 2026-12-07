@@ -214,6 +214,8 @@ export default function DeadlockLab() {
                   idx={idx}
                   owners={owners[idx + 1] ?? owners[0]}
                   labels={machineLabels}
+                  picked={picked}
+                  onPick={setPicked}
                 />
               </MotionBudget.Provider>
             </div>
