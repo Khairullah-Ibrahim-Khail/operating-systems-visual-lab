@@ -189,6 +189,10 @@ const DEADLOCK: Record<string, string> = {
 };
 
 const ARCH: Record<string, string> = {
+  "m02-pipelining": "scenario=raw",
+  "m02-data-hazards": "scenario=loaduse",
+  "m02-control-hazards": "scenario=branch",
+  "m02-structural-hazards": "scenario=struct",
   "m02-cpu-architecture": "scenario=arith",
   "m02-registers": "scenario=arith",
   "m02-program-counter": "scenario=loop",
