@@ -13,6 +13,7 @@ import { DeadlockScene, instanceTimeline } from './DeadlockScene';
 import { DeadlockMachine3D } from '@/visualizations/three/DeadlockMachine3D';
 import { DeadlockDiagram, type DeadlockDiagramLabels } from '@/visualizations/three/DeadlockDiagram';
 import { MotionBudget } from '@/visualizations/three/motionBudget';
+import { canUseWebGL } from '@/visualizations/three/CpuMachine3D';
 import { budgetFor } from '@/visualizations/three/motionBudget';
 import { DL_SCENARIOS, bankerSteps, ragSteps, type BankerStep } from './scenarios';
 
@@ -22,7 +23,8 @@ export default function DeadlockLab() {
   const [params] = useSearchParams();
   const [id, setId] = useState(() => (DL_SCENARIOS.find((s) => s.id === params.get('scenario')) ?? DL_SCENARIOS[0]).id);
   const sc = DL_SCENARIOS.find((s) => s.id === id)!;
-  const [tab, setTab] = useState<'3d' | '2d' | 'graph'>(() => (params.get('view') === '2d' ? '2d' : params.get('view') === 'graph' ? 'graph' : '3d'));
+  const webgl = useMemo(() => canUseWebGL(), []);
+  const [tab, setTab] = useState<'3d' | '2d' | 'graph'>(() => (!webgl || params.get('view') === 'graph' ? 'graph' : params.get('view') === '2d' ? '2d' : '3d'));
   const [panels, setPanels] = useState<Record<PanelKey, boolean>>({ left: true, right: true, bottom: false });
   // Detection and recovery chosen by the learner after the deadlock (interactive scenario).
   const [extra, setExtra] = useState<RagOp[]>([]);

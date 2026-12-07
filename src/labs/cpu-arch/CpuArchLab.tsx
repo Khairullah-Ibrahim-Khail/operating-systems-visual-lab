@@ -10,6 +10,7 @@ import { PlaybackBar } from '../cpu-scheduling/explorer/PlaybackBar';
 import { FloatingPlayback } from '../cpu-scheduling/explorer/FloatingPlayback';
 import { CpuArchScene } from '@/visualizations/three/CpuArchScene';
 import { MotionBudget, budgetFor } from '@/visualizations/three/motionBudget';
+import { canUseWebGL } from '@/visualizations/three/CpuMachine3D';
 
 const STAGE_COLOR: Record<string, string> = { fetch: '#2563eb', decode: '#7c3aed', execute: '#d97706', memory: '#059669', writeback: '#0891b2', event: '#dc2626' };
 
@@ -21,6 +22,7 @@ export default function CpuArchLab() {
   const [tab, setTab] = useState<'3d' | '2d'>(() => (params.get('view') === '2d' ? '2d' : '3d'));
   const [panels, setPanels] = useState<Record<PanelKey, boolean>>({ left: true, right: true, bottom: true });
   const [picked, setPicked] = useState<string | null>(null);
+  const webgl = useMemo(() => canUseWebGL(), []);
   const sc = CPU_PROGRAMS.find((p) => p.id === id)!;
   const steps = useMemo<Array<CpuStep | null>>(() => [null, ...run(sc.program)], [sc]);
   const player = useStepPlayer(steps.length, 1700, sc.id);
@@ -98,7 +100,7 @@ export default function CpuArchLab() {
           </div>
           <div className="min-h-0 flex-1">
             <MotionBudget.Provider value={budgetFor(1700, player.speed)}>
-              <CpuArchScene step={step} mode={tab} labels={labels} picked={picked} onPick={setPicked} />
+              {webgl ? <CpuArchScene step={step} mode={tab} labels={labels} picked={picked} onPick={setPicked} /> : <p className="p-4 text-[13px] text-ink-soft">WebGL is not available in this browser.</p>}
             </MotionBudget.Provider>
           </div>
           <FloatingPlayback>

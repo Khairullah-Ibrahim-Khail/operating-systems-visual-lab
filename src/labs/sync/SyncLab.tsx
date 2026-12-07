@@ -17,6 +17,7 @@ import { budgetFor } from '@/visualizations/three/motionBudget';
 import { SyncScene } from './SyncScene';
 import { SyncMachine3D } from '@/visualizations/three/SyncMachine3D';
 import { MotionBudget } from '@/visualizations/three/motionBudget';
+import { canUseWebGL } from '@/visualizations/three/CpuMachine3D';
 
 const toModel = (os: OsModel): ProcModel => (os === 'textbook' ? 'theory' : os);
 const toOs = (m: ProcModel): OsModel => (m === 'theory' ? 'textbook' : m);
@@ -28,7 +29,8 @@ export default function SyncLab() {
   const [params] = useSearchParams();
   const [id, setId] = useState(() => (SYNC_SCENARIOS.find((s) => s.id === params.get('scenario')) ?? SYNC_SCENARIOS[0]).id);
   const [model, setModel] = useState<ProcModel>(() => (params.get('os') === 'linux' ? 'linux' : params.get('os') === 'windows' ? 'windows' : 'theory'));
-  const [view3d, setView3d] = useState(true);
+  const webgl = useMemo(() => canUseWebGL(), []);
+  const [view3d, setView3d] = useState(webgl);
   const [panels, setPanels] = useState<Record<PanelKey, boolean>>({ left: true, right: true, bottom: true });
   const sc = SYNC_SCENARIOS.find((s) => s.id === id)!;
   const run = useMemo(() => runSync(sc.setup, sc.schedule), [sc]);
@@ -132,7 +134,7 @@ export default function SyncLab() {
             ))}
           </div>
           <div className="h-[28rem] shrink-0 border border-hair bg-xbg">
-            {view3d ? (
+            {view3d && webgl ? (
               <MotionBudget.Provider value={(tr.duration as number) * 1000}>
                 <SyncMachine3D
                   state={state}

@@ -8,7 +8,7 @@ describe('Deadlocks lab', () => {
   it('detects the deadlock and denies the unsafe Banker request', () => {
     render(
       <I18nProvider>
-        <MemoryRouter initialEntries={['/lab/deadlocks?scenario=deadlock&step=5']}>
+        <MemoryRouter initialEntries={['/lab/deadlocks?scenario=deadlock&step=7']}>
           <DeadlockLab />
         </MemoryRouter>
       </I18nProvider>,
