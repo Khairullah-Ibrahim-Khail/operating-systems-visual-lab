@@ -8,6 +8,7 @@ import { processHue } from '../processes/processColors';
 import { PALETTES, addLights, ddr5Module, kernelModule, lgaCpu, m2Ssd, makeKit, moduleGlyph, pcbCard, polyline, timerChip, tray } from './hardware';
 import { eventColor, type EventKind } from '../eventColors';
 import type { MachineRegion } from './CpuMachine3D';
+import { roundCorners } from './motion';
 
 export type DiagramRegion = MachineRegion | 'requeue';
 
@@ -596,7 +597,7 @@ export function CpuDiagram(props: Props) {
         if (!dest) continue;
         const [zone, to] = dest;
         if (!to.equals(c.to)) {
-          c.path = route(c.zone, zone, c.group.position.clone(), to);
+          c.path = roundCorners(route(c.zone, zone, c.group.position.clone(), to), 0.3);
           c.dur = Math.min(p.animMs, Math.max(450, pathLength(c.path) * 75));
           c.zone = zone;
           c.to = to;

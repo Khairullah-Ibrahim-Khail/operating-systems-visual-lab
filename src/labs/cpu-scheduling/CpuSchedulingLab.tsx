@@ -690,6 +690,7 @@ export default function CpuSchedulingLab() {
                   }
                   labels={schedLabels}
                   caption={context}
+                  animMs={Math.min(1300, (1400 / player.speed) * 0.85)}
                   freeze={
                     params.get("freeze") !== null
                       ? Number(params.get("freeze"))

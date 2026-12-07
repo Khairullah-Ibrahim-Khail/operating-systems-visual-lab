@@ -21,6 +21,7 @@ import {
 } from "./hardware";
 import { processHue } from "../processes/processColors";
 import { eventColor, type EventKind } from "../eventColors";
+import { Mover, along, pulseFade, smoothK } from "./motion";
 
 export type SchedOs = "textbook" | "linux" | "windows";
 
@@ -62,6 +63,8 @@ export interface SchedMachineProps {
   cores: number;
   /** What happens now, in one line (shown over the scene). */
   caption?: string;
+  /** Time budget for this step's movement (ms); it follows the playback speed. */
+  animMs?: number;
   freeze?: number;
 }
 
@@ -428,7 +431,13 @@ export function SchedMachine3D(props: SchedMachineProps) {
           .clone()
           .setY(RAM_Y + 0.1),
       );
-      return { g, edges: g.children[1] as THREE.LineSegments, lab, pid };
+      return {
+        g,
+        edges: g.children[1] as THREE.LineSegments,
+        lab,
+        pid,
+        targetY: RAM_Y - 0.1,
+      };
     });
     // Run queue lanes (one per CPU) and the wait queue, drawn as rows of slots.
     const rqZ = (c: number) =>
@@ -449,9 +458,47 @@ export function SchedMachine3D(props: SchedMachineProps) {
     rowTitle(waitZ, L.waitQueue);
     const slots = new THREE.Group();
     scene.add(slots);
+    /** One card per task in a queue, kept between steps so it can glide to its new place. */
+    type Card = {
+      g: THREE.Group;
+      label: CSS2DObject;
+      target: THREE.Vector3;
+      scale: number;
+      leaving: boolean;
+    };
+    const cards = new Map<string, Card>();
+    const makeCard = (pid: string, at: THREE.Vector3): Card => {
+      const i = pids.indexOf(pid);
+      const g = box(kit, 1.1, 0.1, 0.6, {
+        mat: new THREE.MeshLambertMaterial({
+          color: new THREE.Color().setHSL(processHue(i) / 360, 0.58, 0.74),
+        }),
+      });
+      g.position.copy(at);
+      g.scale.setScalar(0.01);
+      slots.add(g);
+      const d = document.createElement("div");
+      d.className = "font-mono text-[9px] font-bold whitespace-nowrap";
+      d.style.color = "#1f2937";
+      d.textContent = pid;
+      const label = new CSS2DObject(d);
+      label.position.set(at.x, RAM_Y + 0.05, at.z);
+      slots.add(label);
+      return { g, label, target: at.clone(), scale: 0.01, leaving: false };
+    };
+    const dropCard = (pid: string, c: Card) => {
+      slots.remove(c.g, c.label);
+      c.label.element.remove();
+      (c.g.children[0] as THREE.Mesh).geometry.dispose();
+      cards.delete(pid);
+    };
 
     // ---- Signals: register transfers, interrupts, DMA ----
-    const pulseMat = new THREE.MeshBasicMaterial({ color: palette.accent });
+    const pulseMat = new THREE.MeshBasicMaterial({
+      color: palette.accent,
+      transparent: true,
+    });
+    const packetMat = new THREE.MeshBasicMaterial({ color: palette.accent });
     const pulses = Array.from({ length: 8 }, () => {
       const m = new THREE.Mesh(
         new THREE.BoxGeometry(0.34, 0.12, 0.1),
@@ -464,7 +511,7 @@ export function SchedMachine3D(props: SchedMachineProps) {
     const packet = new THREE.Group();
     const pbox = new THREE.Mesh(
       new THREE.BoxGeometry(0.7, 0.16, 0.5),
-      pulseMat,
+      packetMat,
     );
     packet.add(pbox);
     const ptagEl = document.createElement("div");
@@ -477,19 +524,11 @@ export function SchedMachine3D(props: SchedMachineProps) {
     const wire = new THREE.Line(new THREE.BufferGeometry(), walkMat);
     wire.visible = false;
     scene.add(wire);
-    let flights: Array<{ path: THREE.Vector3[]; text: string }> = [];
-    let flightStart = 0;
+    let flights: Array<{ path: THREE.Vector3[]; data: string }> = [];
+    const mover = new Mover<string>();
+    let signalStart = 0;
     let signals: THREE.Vector3[][] = [];
-    const along = (pts: THREE.Vector3[], u: number) => {
-      const lens = pts.slice(1).map((p, i) => p.distanceTo(pts[i]));
-      let d = THREE.MathUtils.clamp(u, 0, 1) * lens.reduce((a, b) => a + b, 0);
-      for (let i = 0; i < lens.length; i++) {
-        if (d <= lens[i])
-          return pts[i].clone().lerp(pts[i + 1], lens[i] ? d / lens[i] : 0);
-        d -= lens[i];
-      }
-      return pts[pts.length - 1].clone();
-    };
+    let lastStep: unknown[] = [];
     const CPU_TOP = new THREE.Vector3(CPU_P.x, 0.8, CPU_P.z);
     const IMC_AT = new THREE.Vector3(
       DIE.cx,
@@ -586,6 +625,7 @@ export function SchedMachine3D(props: SchedMachineProps) {
         ? eventColor(p.activeKind, dark)
         : palette.accent;
       pulseMat.color.set(active);
+      packetMat.color.set(active);
       walkMat.color.set(active);
       blockOn.color.set(active);
       const coreStates = s.cores ?? [s.cpu];
@@ -633,13 +673,12 @@ export function SchedMachine3D(props: SchedMachineProps) {
         const r = regsOf(t.pid, i);
         const hot = t.pid === p.pid || t.pid === p.from;
         t.edges.material = hot ? walkMat : kit.line;
-        t.g.position.y = hot ? RAM_Y - 0.02 : RAM_Y - 0.1;
+        t.targetY = hot ? RAM_Y - 0.02 : RAM_Y - 0.1;
         t.g.visible = st !== "new";
         void r;
         t.lab.innerHTML = `<div style="font-weight:700;color:#1f2937">${t.pid}</div><div style="color:#374151">${L.state[st]}</div>`;
       });
-      // Run queues and the wait queue.
-      slots.clear();
+      // Run queues and the wait queue: each card glides to its new place.
       const lanes = s.readyQueues;
       rqLabels.forEach(
         (lab, c) =>
@@ -648,44 +687,34 @@ export function SchedMachine3D(props: SchedMachineProps) {
               ? `${L.runQueue}${nCores > 1 ? ` [${c}]` : ""}`
               : ""),
       );
-      const slotCard = (pid: string, x: number, z: number, hot: boolean) => {
-        const i = p.pids.indexOf(pid);
-        const g = box(kit, 1.1, 0.1, 0.6, {
-          mat: new THREE.MeshLambertMaterial({
-            color: new THREE.Color().setHSL(processHue(i) / 360, 0.58, 0.74),
+      const wanted = new Map<string, { at: THREE.Vector3; hot: boolean }>();
+      const rowX = (k: number) => RAMB.cx - RAMB.w / 2 + 0.95 + k * 1.25;
+      lanes.slice(0, nCores).forEach((q, c) =>
+        q.forEach((pid, k) =>
+          wanted.set(pid, {
+            at: new THREE.Vector3(rowX(k), RAM_Y - 0.1, rqZ(c)),
+            hot: pid === p.pid,
           }),
-          lineMat: hot ? walkMat : kit.line,
-        });
-        g.position.set(x, RAM_Y - 0.1, z);
-        slots.add(g);
-        const d = document.createElement("div");
-        d.className = "font-mono text-[9px] font-bold whitespace-nowrap";
-        d.style.color = "#1f2937";
-        d.textContent = pid;
-        const o = new CSS2DObject(d);
-        o.position.set(x, RAM_Y + 0.05, z);
-        slots.add(o);
-      };
-      lanes
-        .slice(0, nCores)
-        .forEach((q, c) =>
-          q.forEach((pid, k) =>
-            slotCard(
-              pid,
-              RAMB.cx - RAMB.w / 2 + 0.95 + k * 1.25,
-              rqZ(c),
-              pid === p.pid,
-            ),
-          ),
-        );
-      s.deviceQueue.forEach((pid, k) =>
-        slotCard(
-          pid,
-          RAMB.cx - RAMB.w / 2 + 0.95 + k * 1.25,
-          waitZ,
-          pid === p.pid,
         ),
       );
+      s.deviceQueue.forEach((pid, k) =>
+        wanted.set(pid, {
+          at: new THREE.Vector3(rowX(k), RAM_Y - 0.1, waitZ),
+          hot: pid === p.pid,
+        }),
+      );
+      wanted.forEach(({ at, hot }, pid) => {
+        const c = cards.get(pid) ?? makeCard(pid, at);
+        cards.set(pid, c);
+        c.target.copy(at);
+        c.leaving = false;
+        (c.g.userData.edges as THREE.LineSegments).material = hot
+          ? walkMat
+          : kit.line;
+      });
+      cards.forEach((c, pid) => {
+        if (!wanted.has(pid)) c.leaving = true;
+      });
 
       // What moves in this step.
       flights = [];
@@ -697,12 +726,12 @@ export function SchedMachine3D(props: SchedMachineProps) {
         if (fromI >= 0)
           flights.push({
             path: coreToTask(here, fromI),
-            text: `save ${p.from}`,
+            data: `save ${p.from}`,
           });
         if (toI >= 0)
           flights.push({
             path: [...coreToTask(here, toI)].reverse(),
-            text: `load ${p.pid}`,
+            data: `load ${p.pid}`,
           });
         signals = busLanes(false);
       } else if (
@@ -716,7 +745,7 @@ export function SchedMachine3D(props: SchedMachineProps) {
             cores[here].apicAt.clone(),
             cores[here].at.clone(),
           ],
-          text: "IRQ",
+          data: "IRQ",
         });
       } else if (p.kind === "arrival" && p.pid) {
         const i = ti(p.pid);
@@ -734,7 +763,7 @@ export function SchedMachine3D(props: SchedMachineProps) {
                 .clone()
                 .setY(RAM_Y + 0.25),
             ],
-            text: p.pid,
+            data: p.pid,
           });
       } else if ((p.kind === "block" || p.kind === "wake") && p.pid) {
         flights.push({
@@ -744,7 +773,7 @@ export function SchedMachine3D(props: SchedMachineProps) {
             new THREE.Vector3(pcieX(1), 0.6, CPU_P.z + 1.85),
             CPU_TOP.clone(),
           ],
-          text: p.kind === "wake" ? "IRQ" : "I/O",
+          data: p.kind === "wake" ? "IRQ" : "I/O",
         });
       }
       memBus.forEach(
@@ -757,8 +786,15 @@ export function SchedMachine3D(props: SchedMachineProps) {
               ? busOn
               : busMat),
       );
-      flightStart = performance.now();
-      packet.visible = flights.length > 0;
+      // Restart the movement only when the step itself changes, not on every redraw.
+      const stepKey = [s, p.kind, p.pid, p.from];
+      const changed = stepKey.some((v, i) => v !== lastStep[i]);
+      lastStep = stepKey;
+      if (changed) {
+        mover.go(flights, p.animMs ?? 1200);
+        signalStart = performance.now();
+      }
+      packet.visible = mover.active || p.freeze !== undefined;
       pulses.forEach((m, i) => (m.visible = i < signals.length));
       wire.visible = p.kind === "switch";
       if (p.kind === "switch" && flights.length)
@@ -767,31 +803,41 @@ export function SchedMachine3D(props: SchedMachineProps) {
     };
 
     let raf = 0;
-    const DUR = 1200;
+    let last = performance.now();
     const loop = () => {
       raf = requestAnimationFrame(loop);
       if (size !== `${el.clientWidth}x${el.clientHeight}`) resize();
       controls.update();
+      const now = performance.now();
+      const dt = Math.min(100, now - last);
+      last = now;
       const fz = latest.current.freeze;
-      if (flights.length) {
-        const total = flights.length * DUR;
-        const tNow =
-          fz !== undefined
-            ? fz * total
-            : Math.min(total, performance.now() - flightStart);
-        const k = Math.min(flights.length - 1, Math.floor(tNow / DUR));
-        const u = Math.min(1, (tNow - k * DUR) / DUR);
-        packet.position.copy(along(flights[k].path, u));
-        ptagEl.textContent = flights[k].text;
-        if (tNow >= total && fz === undefined) packet.visible = false;
-      }
+      const tau = Math.max(60, (latest.current.animMs ?? 1200) / 5);
+      const k = fz !== undefined ? 1 : smoothK(dt, tau);
+      // The packet: eased along its legs, continuing from where it is when a step changes.
+      const leg = mover.tick(now, fz);
+      if (leg) {
+        packet.position.copy(mover.pos);
+        ptagEl.textContent = leg.data;
+      } else if (fz === undefined) packet.visible = false;
+      // Bus pulses repeat while the step is shown, fading in and out instead of jumping back.
       if (signals.length) {
-        const u =
-          fz !== undefined
-            ? fz
-            : ((performance.now() - flightStart) % 900) / 900;
+        const u = fz !== undefined ? fz : ((now - signalStart) % 900) / 900;
+        pulseMat.opacity = pulseFade(u);
         signals.forEach((path, i) => pulses[i].position.copy(along(path, u)));
       }
+      // Task records rise and settle; queue cards glide, grow in and shrink out.
+      tasks.forEach((t) => {
+        t.g.position.y += (t.targetY - t.g.position.y) * k;
+      });
+      cards.forEach((c, pid) => {
+        c.g.position.lerp(c.target, k);
+        c.scale += ((c.leaving ? 0 : 1) - c.scale) * k;
+        c.g.scale.setScalar(Math.max(0.01, c.scale));
+        c.label.position.set(c.g.position.x, RAM_Y + 0.05, c.g.position.z);
+        c.label.element.style.opacity = String(Math.min(1, c.scale * 1.4));
+        if (c.leaving && c.scale < 0.03) dropCard(pid, c);
+      });
       renderer.render(scene, camera);
       labelRenderer.render(scene, camera);
     };

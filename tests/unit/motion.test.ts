@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { Mover, easeInOut, roundCorners, pathLength } from '@/visualizations/three/motion';
+
+const v = (x: number, z = 0) => new THREE.Vector3(x, 0, z);
+
+describe('motion helpers', () => {
+  it('eases: slow at both ends, half way in the middle', () => {
+    expect(easeInOut(0)).toBe(0);
+    expect(easeInOut(1)).toBe(1);
+    expect(easeInOut(0.5)).toBeCloseTo(0.5);
+    expect(easeInOut(0.05)).toBeLessThan(0.01);
+    expect(easeInOut(0.95)).toBeGreaterThan(0.99);
+  });
+
+  it('rounds corners but keeps the ends', () => {
+    const pts = [v(0), v(4), v(4, 4)];
+    const r = roundCorners(pts, 0.5);
+    expect(r[0].equals(pts[0])).toBe(true);
+    expect(r[r.length - 1].equals(pts[2])).toBe(true);
+    expect(r.some((p) => p.x === 4 && p.z === 0)).toBe(false);
+    expect(pathLength(r)).toBeLessThan(pathLength(pts));
+  });
+
+  it('finishes a chain within the time budget', () => {
+    const m = new Mover<string>();
+    m.go([{ path: [v(0), v(10)], data: 'a' }, { path: [v(10), v(20)], data: 'b' }], 1000, 0);
+    expect(m.tick(400)?.data).toBe('a');
+    expect(m.tick(700)?.data).toBe('b');
+    expect(m.tick(1001)).toBeNull();
+    expect(m.pos.x).toBeCloseTo(20);
+    expect(m.active).toBe(false);
+  });
+
+  it('continues from where it is when a new step arrives mid-flight', () => {
+    const m = new Mover<string>();
+    m.go([{ path: [v(0), v(10)], data: 'a' }], 1000, 0);
+    m.tick(500);
+    const here = m.pos.clone();
+    expect(here.x).toBeGreaterThan(1);
+    expect(here.x).toBeLessThan(9);
+    m.go([{ path: [v(30), v(40)], data: 'b' }], 1000, 500);
+    m.tick(500);
+    expect(m.pos.distanceTo(here)).toBeLessThan(1e-6);
+    // A moment later it has moved only a little: no jump to the new path's start.
+    m.tick(530);
+    expect(m.pos.distanceTo(here)).toBeLessThan(1);
+  });
+
+  it('starts a fresh chain at its own start when nothing is moving', () => {
+    const m = new Mover<string>();
+    m.go([{ path: [v(5), v(6)], data: 'a' }], 300, 0);
+    m.tick(0);
+    expect(m.pos.x).toBeCloseTo(5);
+  });
+});
