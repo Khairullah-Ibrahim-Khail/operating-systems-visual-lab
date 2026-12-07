@@ -45,4 +45,32 @@ describe('MESI coherence', () => {
     expect(coherentValue(r.at(-1)!.state, 'counter')).toBe(2);
     expect(r[1].bus.map((b) => b.kind)).toEqual(['BusRdX', 'Flush', 'Invalidate']);
   });
+
+  it('store buffers: both loads read 0, which no interleaving of program order allows', () => {
+    const sc = COHERENCE_SCENARIOS.find((x) => x.id === 'reorder')!;
+    const st = runCoherence(sc.cores, sc.ops, sc.memory);
+    expect(st[0].key).toBe('bufferStore');
+    expect(st[0].state.caches[0].x).toBeUndefined();
+    expect(st[3].state.regs).toEqual([0, 0]);
+    const end = st.at(-1)!.state;
+    expect(end.sb).toEqual([[], []]);
+    expect(end.caches[0].x).toEqual({ state: 'M', value: 1 });
+    expect(end.caches[1].y).toEqual({ state: 'M', value: 1 });
+  });
+
+  it('MFENCE empties the store buffer before the load, so each core sees the other store', () => {
+    const sc = COHERENCE_SCENARIOS.find((x) => x.id === 'fence')!;
+    const st = runCoherence(sc.cores, sc.ops, sc.memory);
+    expect(st[2].key).toBe('fence');
+    expect(st[2].bus.map((b) => b.kind)).toEqual(['BusRdX']);
+    expect(st.at(-1)!.state.regs).toEqual([1, 1]);
+    expect(st[4].bus.map((b) => b.kind)).toEqual(['BusRd', 'Flush']);
+  });
+
+  it('a core reads its own buffered store (store forwarding)', () => {
+    const st = runCoherence(1, [{ core: 0, op: 'set', addr: 'x', n: 7 }, { core: 0, op: 'load', addr: 'x' }], { x: 0 });
+    expect(st[1].key).toBe('readForward');
+    expect(st[1].state.regs[0]).toBe(7);
+    expect(st[1].bus).toEqual([]);
+  });
 });

@@ -100,6 +100,12 @@ export default function SyncLab() {
         ]),
       ),
       conds: Object.fromEntries((sc.setup.conds ?? []).map((c) => [c, []])),
+      rwlocks: Object.fromEntries(
+        (sc.setup.rwlocks ?? []).map((r) => [
+          r,
+          { readers: [], writer: null, queue: [] },
+        ]),
+      ),
       buffer: [],
       bufferCap: sc.setup.bufferCap ?? 0,
     }),
@@ -137,13 +143,19 @@ export default function SyncLab() {
     else if (step.kind === "block")
       key = step.data.cond
         ? "block.cond"
-        : step.data.s
-          ? "block.sem"
-          : "block.mutex";
+        : step.data.rw
+          ? `block.rw.${step.data.mode}`
+          : step.data.s
+            ? "block.sem"
+            : "block.mutex";
     else if (step.kind === "spin")
       key = step.data.tas ? "spin.tas" : "spin.check";
     else if (step.kind === "acquire")
-      key = step.data.tas ? "acquire.tas" : "acquire.mutex";
+      key = step.data.tas
+        ? "acquire.tas"
+        : step.data.rw
+          ? `acquire.rw.${step.data.mode}`
+          : "acquire.mutex";
     else key = step.kind;
     const extra =
       key === "exec.unlock" && step.data.next
@@ -285,6 +297,7 @@ export default function SyncLab() {
                       mutex: tx("obj.mutex"),
                       semaphore: tx("obj.semaphore"),
                       cond: tx("obj.cond"),
+                      rwlock: tx("obj.rwlock"),
                     },
                     zoomIn: t("sync.scene.zoomIn"),
                     zoomOut: t("sync.scene.zoomOut"),
@@ -325,6 +338,7 @@ export default function SyncLab() {
                       mutex: tx("obj.mutex"),
                       semaphore: tx("obj.semaphore"),
                       cond: tx("obj.cond"),
+                      rwlock: tx("obj.rwlock"),
                     },
                     zoomIn: t("sync.scene.zoomIn"),
                     zoomOut: t("sync.scene.zoomOut"),
@@ -375,6 +389,7 @@ export default function SyncLab() {
                     mutex: tx("obj.mutex"),
                     semaphore: tx("obj.semaphore"),
                     cond: tx("obj.cond"),
+                    rwlock: tx("obj.rwlock"),
                   },
                   buffer: t("sync.scene.buffer"),
                 }}

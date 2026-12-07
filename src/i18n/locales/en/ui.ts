@@ -1328,6 +1328,8 @@ export const en = {
       scenario: {
         mesi: { title: 'Cache coherence (MESI)', about: 'Three cores share the variable x through their private L1 caches. Watch the MESI state of each copy change as cores read and write, and see which bus messages keep all copies consistent.' },
         race: { title: 'Race between cores', about: 'Two cores both run counter++ as three instructions (LOAD, ADD, STORE) at the same time. Coherence keeps the caches consistent, but each core works on its own register copy, so one increment is lost: counter ends at 1, not 2.' },
+        reorder: { title: 'Store buffering reorders memory', about: 'Core 0 runs x = 1 and then reads y; core 1 runs y = 1 and then reads x. In every interleaving of these four instructions at least one core should read 1. But each store first waits in its core’s store buffer, invisible to the other core, so both loads read 0: the stores appear to happen after the loads. This is allowed on x86 (TSO) and on ARM.' },
+        fence: { title: 'Memory barrier (MFENCE)', about: 'The same program with MFENCE between the store and the load on each core. The fence empties the store buffer into the L1 before any later load can run, so at least one core sees the other’s store. Here both read 1.' },
         atomic: { title: 'Atomic increment (LOCK XADD)', about: 'The same increment with an atomic instruction. The core gets the line in Modified state and reads, adds and writes it in one bus operation, so the other core must wait. counter ends at 2.' },
       },
       step: {
@@ -1340,11 +1342,18 @@ export const en = {
         writeHitE: 'Core {c} writes {a} = {v}: the line is E (only copy, clean), so it silently becomes M. No bus traffic.',
         writeUpgrade: 'Core {c} writes {a} = {v}: the line is S, so other copies may exist. It sends BusUpgr; the other caches invalidate their copies (I). Its line becomes M. Memory is not updated yet (write-back cache).',
         writeMiss: 'Core {c} writes {a} = {v}: a miss. It sends BusRdX (read for ownership); a Modified copy elsewhere is flushed and every other copy is invalidated. Its line becomes M.',
+        bufferStore: 'Core {c} writes {a} = {v}, but the store goes into its store buffer first. Its L1 and memory still hold the old value and the other cores cannot see the new one yet. The core continues at once without waiting.',
+        readForward: 'Core {c} reads {a}: its own store buffer holds a newer value, so it is forwarded straight to the core: R = {r}. Other cores still cannot see it.',
+        fence: 'Core {c} runs MFENCE: it waits until its store buffer is empty. The buffered store {a} = {v} is written into its L1 (the line becomes M), so other cores can now see it. No later load of this core can run before this.',
+        fenceEmpty: 'Core {c} runs MFENCE: its store buffer is already empty, so it continues at once.',
+        drain: 'Core {c}’s store buffer drains: the buffered store {a} = {v} is written into its L1 (the line becomes M) and only now becomes visible to other cores. The loads have already run with the old values.',
+        drainEmpty: 'Core {c}’s store buffer is empty.',
         atomic: 'Core {c} runs LOCK XADD on {a}: it gets the line in state M (other copies are flushed and invalidated) and reads, adds and writes it as one indivisible operation. {a} = {v}.',
       },
       legend: 'M = Modified (only copy, dirty) · E = Exclusive (only copy, clean) · S = Shared (clean, other copies may exist) · I = Invalid',
       value: 'Value a program would read now: {a} = {v}',
-      labels: { core: 'Core', l1: 'L1', bus: 'shared bus (snooped by every L1)', l3: 'Shared L3 + memory controller', ram: 'RAM', reg: 'R' },
+      labels: { core: 'Core', l1: 'L1', bus: 'shared bus (snooped by every L1)', l3: 'Shared L3 + memory controller', ram: 'RAM', reg: 'R', sb: 'Store buffer', empty: 'empty' },
+      drainOp: '(store buffer drains)',
       real: 'Intel CPUs use MESIF and AMD CPUs MOESI, both refinements of MESI; modern chips track sharing with directories or snoop filters instead of broadcasting every request. Coherence is hardware: the OS never sees these messages. It only matters to the OS through performance (false sharing, cache-line bouncing between cores) and through atomic instructions used by locks.',
     },
 
@@ -1587,7 +1596,7 @@ export const en = {
     buffer: 'Bounded buffer',
     interleaving: 'Interleaving (one box = one instruction; faded = spinning)',
     noteTitle: { theory: 'In practice', linux: 'In Linux', windows: 'In Windows' },
-    obj: { mutex: 'Mutex', semaphore: 'Semaphore', cond: 'Condition variable' },
+    obj: { mutex: 'Mutex', semaphore: 'Semaphore', cond: 'Condition variable', rwlock: 'RW lock' },
     scene: {
       cpu: 'CPU core',
       ram: 'RAM · shared memory',
@@ -1651,7 +1660,7 @@ export const en = {
     step: {
       exec: {
         load: '{t} loads {v} = {value} into its own register {r}.',
-        add: '{t} adds 1 in its register: {r} = {value}. Shared memory is not changed yet.',
+        add: '{t} adds {n} in its register: {r} = {value}. Shared memory is not changed yet.',
         store: '{t} stores {value} into {v}.',
         set: '{t} sets {v} = {value}.',
         spinWhile: '{t} checks “{cond}”: false, so it stops waiting and continues.',
@@ -1665,7 +1674,10 @@ export const en = {
         put: '{t} puts {item} into the buffer ({count} items now).',
         get: '{t} takes {item} out of the buffer ({count} left).',
         condSignal: '{t} signals {c}.',
+        rwunlock: '{t} releases {rw}; {readers} reader(s) still hold it.',
         work: '{t}: {text}.',
+        jumpIf: '{t} reads {v} = {value} and checks “{cond}”: {result}.',
+        goto: '{t} jumps to {label}.',
         unlockNext: '{next} was waiting for it: the mutex is handed straight to {next}.',
         signalWoke: '{woke} was waiting on {c}; it will continue once it holds the mutex again.',
       },
@@ -1673,6 +1685,10 @@ export const en = {
         mutex: '{t} tries to lock {m}, but {owner} holds it: {t} sleeps in the mutex’s wait queue and uses no CPU time.',
         sem: '{t} calls wait({s}): the value becomes {value} (< 0), so {t} sleeps in the semaphore’s queue.',
         cond: '{t} waits on {c}: it releases {m} and goes to sleep in one atomic step, so no signal can be missed.',
+        rw: {
+          read: '{t} asks to read, but the writer {holder} holds {rw}: {t} sleeps in the lock’s wait queue.',
+          write: '{t} asks to write, but {holder} hold(s) {rw}. A writer needs the lock alone, so {t} sleeps in the wait queue.',
+        },
       },
       wake: '{t} is woken because {by} released what it was waiting for; it now continues.',
       spin: {
@@ -1682,6 +1698,10 @@ export const en = {
       acquire: {
         mutex: '{t} locks {m}; nobody else held it.',
         tas: '{t} runs test-and-set: the old value was 0, so {t} now holds the spinlock.',
+        rw: {
+          read: '{t} takes {rw} for reading; no writer holds it, so readers share it ({readers} now). With reader preference, this is allowed even while a writer waits.',
+          write: '{t} takes {rw} for writing; nobody else holds it.',
+        },
       },
       violation: 'Mutual exclusion is violated: {inside} are inside the critical section at the same time.',
       deadlock: 'Deadlock: every remaining thread is blocked ({blocked}) and each waits for a resource another one holds. None can continue.',
@@ -1696,7 +1716,7 @@ export const en = {
       'spin.tas': 'On one CPU, spinning is pure waste: the holder cannot run while the waiter spins. Kernels use spinlocks only for short sections on multiprocessors, with preemption disabled.',
     },
     linux: {
-      obj: { mutex: 'pthread_mutex_t', semaphore: 'sem_t', cond: 'pthread_cond_t' },
+      obj: { mutex: 'pthread_mutex_t', semaphore: 'sem_t', cond: 'pthread_cond_t', rwlock: 'pthread_rwlock_t' },
       note: {
         'acquire.mutex': 'pthread_mutex_lock on a free mutex is one atomic instruction in user space (no system call). Only under contention does glibc call futex(FUTEX_WAIT) to sleep in the kernel.',
         'block.mutex': 'The waiter calls futex(FUTEX_WAIT) and sleeps on a kernel wait queue; pthread_mutex_unlock calls futex(FUTEX_WAKE) only if someone is waiting.',
@@ -1705,7 +1725,7 @@ export const en = {
       },
     },
     windows: {
-      obj: { mutex: 'CRITICAL_SECTION', semaphore: 'Semaphore object', cond: 'CONDITION_VARIABLE' },
+      obj: { mutex: 'CRITICAL_SECTION', semaphore: 'Semaphore object', cond: 'CONDITION_VARIABLE', rwlock: 'SRWLOCK' },
       note: {
         'acquire.mutex': 'EnterCriticalSection on a free critical section is an interlocked instruction in user mode; no kernel call is needed.',
         'block.mutex': 'EnterCriticalSection first spins for a short time (its spin count), then waits on a kernel event until the owner leaves the section.',
@@ -1719,6 +1739,9 @@ export const en = {
       spinlock: { title: 'Spinlock (test-and-set)', about: 'A lock built on the atomic test-and-set instruction. A waiting thread does not sleep: it keeps trying, burning CPU time, until the holder releases the lock.' },
       peterson: { title: 'Peterson’s solution', about: 'Two threads, two flags and a turn variable — mutual exclusion with ordinary loads and stores (assuming they are not reordered). The thread that set turn last waits.' },
       cas: { title: 'Compare-and-swap', about: 'A lock-free increment: read the value, then compare-and-swap it to value + 1. If another thread changed it in between, the CAS fails and the thread retries — no update is lost and nobody blocks.' },
+      'readers-writers': { title: 'Readers–writers lock', about: 'A reader-writer lock with reader preference: many readers may read data together, but the writer needs it alone. R1 reads, W must wait, and R2 arrives later but still gets in, so W waits for both readers. With a steady stream of readers, the writer could starve.' },
+      barber: { title: 'Sleeping barber', about: 'One barber, one waiting chair, three customers. The barber sleeps on the semaphore customers until someone arrives. C1 wakes him and is served; C2 takes the only chair and waits; C3 finds the chair taken and leaves. The counter waiting is protected by the mutex m.' },
+      'binary-semaphore': { title: 'Binary semaphore', about: 'A semaphore that starts at 1 guards the counter. wait() takes the single unit, so the second thread blocks until the first calls signal(). It works like the mutex, but a semaphore has no owner: any thread could call signal().' },
       semaphore: { title: 'Counting semaphore', about: 'A semaphore initialised to 2 guards two printers. Two threads get one each; the third waits until a printer is released.' },
       'producer-consumer': { title: 'Producer–consumer', about: 'A bounded buffer of 2 slots with semaphores empty (free slots), full (filled slots) and a mutex for the buffer itself. The consumer waits while the buffer is empty, the producer while it is full.' },
       condvar: { title: 'Condition variable (monitor)', about: 'The waiter holds the mutex and waits on a condition: waiting releases the mutex. The signaler sets the data, signals, and unlocks; the waiter wakes up holding the mutex again.' },

@@ -22,7 +22,7 @@ import {
 import { processHue } from "../processes/processColors";
 import { Mover, smoothK } from "./motion";
 import { useMotionBudget } from "./motionBudget";
-import type { SyncMachineLabels } from "./SyncMachine3D";
+import { rwValue, type SyncMachineLabels } from "./SyncMachine3D";
 
 /**
  * Isometric 2D diagram of thread synchronization, in the CPU-scheduling diagram style, in three layers:
@@ -102,6 +102,7 @@ export function SyncDiagram({
     Object.keys(state.mutexes),
     Object.keys(state.sems),
     Object.keys(state.conds),
+    Object.keys(state.rwlocks ?? {}),
     state.bufferCap,
     hasCS,
     labels.kernelLayer,
@@ -211,6 +212,10 @@ export function SyncDiagram({
         id: c,
         name: `${L.obj.cond} ${c}`,
       })),
+      ...Object.keys(S0.rwlocks ?? {}).map((r) => ({
+        id: r,
+        name: `${L.obj.rwlock} ${r}`,
+      })),
     ];
     const ROW = 2.3;
     const KU = 2; // ready-queue row
@@ -221,6 +226,7 @@ export function SyncDiagram({
       ...Object.keys(S0.shared).map((k) => ["v", k]),
       ...Object.keys(S0.mutexes).map((k) => ["m", k]),
       ...Object.keys(S0.sems).map((k) => ["s", k]),
+      ...Object.keys(S0.rwlocks ?? {}).map((k) => ["w", k]),
     ];
     const UU = KU + 6.3; // first user-memory row
     const perRow = 3;
@@ -319,7 +325,9 @@ export function SyncDiagram({
           ? `${L.obj.mutex} ${id}`
           : kind === "s"
             ? `${L.obj.semaphore} ${id}`
-            : id;
+            : kind === "w"
+              ? `${L.obj.rwlock} ${id}`
+              : id;
       css(small(nm, "var(--ink)"), below(at, 2.4));
       return {
         id: `${kind}:${id}`,
@@ -429,15 +437,17 @@ export function SyncDiagram({
 
       // Memory cells.
       const touched =
-        inst && "v" in inst
-          ? `v:${inst.v}`
-          : inst && "m" in inst
-            ? st.mutexes[inst.m]
-              ? `m:${inst.m}`
-              : `v:${inst.m}`
-            : inst && "s" in inst
-              ? `s:${inst.s}`
-              : null;
+        inst && "rw" in inst
+          ? `w:${inst.rw}`
+          : inst && "v" in inst
+            ? `v:${inst.v}`
+            : inst && "m" in inst
+              ? st.mutexes[inst.m]
+                ? `m:${inst.m}`
+                : `v:${inst.m}`
+              : inst && "s" in inst
+                ? `s:${inst.s}`
+                : null;
       cells.forEach((c) => {
         const [kind, id] = [c.id.slice(0, 1), c.id.slice(2)];
         const value =
@@ -445,7 +455,9 @@ export function SyncDiagram({
             ? String(st.shared[id])
             : kind === "m"
               ? (st.mutexes[id].owner ?? Lb.free)
-              : String(st.sems[id].value);
+              : kind === "w"
+                ? rwValue(st.rwlocks[id], Lb.free)
+                : String(st.sems[id].value);
         c.lab.innerHTML = `<div style="font-family:var(--font-tech);font-size:13px;font-weight:700;color:${c.id === touched ? palette.accent : "#0f172a"}">${value}</div>`;
         (c.mesh.userData.edges as THREE.LineSegments).material =
           c.id === touched ? hot : kit.line;
@@ -470,6 +482,7 @@ export function SyncDiagram({
           const q =
             st.mutexes[t.blockedOn ?? ""]?.queue ??
             st.sems[t.blockedOn ?? ""]?.queue ??
+            st.rwlocks?.[t.blockedOn ?? ""]?.queue.map((x) => x.t) ??
             st.conds[t.blockedOn ?? ""] ??
             [];
           th.target.copy(
@@ -510,7 +523,7 @@ export function SyncDiagram({
         !!s &&
         !!inst &&
         ["exec", "acquire", "spin", "retry"].includes(s.kind) &&
-        !["work", "enter", "exit", "add"].includes(inst.k);
+        !["work", "enter", "exit", "add", "goto"].includes(inst.k);
       const cell =
         cells.find((c) => c.id === touched)?.at ??
         (inst && (inst.k === "put" || inst.k === "get")
@@ -528,7 +541,9 @@ export function SyncDiagram({
           cell,
         ];
         const path = (
-          inst!.k === "load" || inst!.k === "spinWhile" ? [...up].reverse() : up
+          inst!.k === "load" || inst!.k === "spinWhile" || inst!.k === "jumpIf"
+            ? [...up].reverse()
+            : up
         ).map((p) => p.clone().setY(0.7));
         mover.go([{ path, data: null }], budget.current);
         (packet.material as THREE.MeshBasicMaterial).color.set(
@@ -537,7 +552,7 @@ export function SyncDiagram({
         const text =
           inst!.k === "load" || inst!.k === "store" || inst!.k === "set"
             ? `${inst!.k} ${"v" in inst! ? inst!.v : ""}`
-            : inst!.k === "spinWhile"
+            : inst!.k === "spinWhile" || inst!.k === "jumpIf"
               ? "load"
               : inst!.k.toUpperCase();
         ptag.d.innerHTML = `<b style="font-family:var(--font-tech);font-size:11px;color:var(--ink)">${text}</b>`;
@@ -546,7 +561,9 @@ export function SyncDiagram({
       } else if (s && (s.kind === "block" || s.kind === "wake")) {
         const j = Math.max(
           0,
-          objs.findIndex((o) => o.id === (s.data.m ?? s.data.s ?? s.data.c)),
+          objs.findIndex(
+            (o) => o.id === (s.data.rw ?? s.data.m ?? s.data.s ?? s.data.c),
+          ),
         );
         const p = [
           CPU,

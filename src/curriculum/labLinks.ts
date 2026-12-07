@@ -160,7 +160,7 @@ const SYNC: Record<string, string> = {
   "m06-mutex": "scenario=mutex",
   "m06-spinlocks": "scenario=spinlock",
   "m06-semaphores": "scenario=semaphore",
-  "m06-binary-semaphores": "scenario=semaphore",
+  "m06-binary-semaphores": "scenario=binary-semaphore",
   "m06-counting-semaphores": "scenario=producer-consumer",
   "m06-monitors": "scenario=condvar",
   "m06-condition-variables": "scenario=condvar",
@@ -169,6 +169,8 @@ const SYNC: Record<string, string> = {
   "m06-compare-and-swap": "scenario=cas",
   "m06-producer-consumer": "scenario=producer-consumer",
   "m06-dining-philosophers": "scenario=philosophers",
+  "m06-readers-writers": "scenario=readers-writers",
+  "m06-sleeping-barber": "scenario=barber",
 };
 
 const DEADLOCK: Record<string, string> = {
@@ -193,6 +195,7 @@ const DEADLOCK: Record<string, string> = {
 };
 
 const ARCH: Record<string, string> = {
+  "m06-memory-barriers": "scenario=reorder",
   "m02-io-controllers": "scenario=nested",
   "m02-dma": "scenario=nested",
   "m02-hardware-organization": "scenario=arith&view=3d",
