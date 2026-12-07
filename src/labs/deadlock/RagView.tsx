@@ -1,4 +1,8 @@
+import { AnimatePresence, motion } from 'framer-motion';
 import type { RagStep } from '@/simulations/deadlock/rag';
+
+const EASE = [0.65, 0, 0.35, 1] as const;
+const FADE = { transition: 'stroke 0.4s, stroke-width 0.4s, opacity 0.4s' };
 
 /** Resource-allocation graph: processes (circles), resources (boxes, one dot per instance). */
 export function RagView({ step, setup }: { step: RagStep | null; setup: { processes: string[]; resources: Array<{ id: string; instances: number }> } }) {
@@ -15,7 +19,7 @@ export function RagView({ step, setup }: { step: RagStep | null; setup: { proces
   const dead = new Set(step?.deadlocked ?? []);
   const dot = (ri: number, k: number, n: number) => ({ x: rx(ri) - ((n - 1) * 18) / 2 + k * 18, y: RY });
 
-  const edges: Array<{ x1: number; y1: number; x2: number; y2: number; kind: 'req' | 'asg'; hot: boolean }> = [];
+  const edges: Array<{ id: string; x1: number; y1: number; x2: number; y2: number; kind: 'req' | 'asg'; hot: boolean }> = [];
   if (state) {
     res.forEach((r, ri) => {
       let k = 0;
@@ -23,13 +27,13 @@ export function RagView({ step, setup }: { step: RagStep | null; setup: { proces
         for (let c = 0; c < n; c++) {
           const d = dot(ri, k++, r.instances);
           const pi = procs.indexOf(p);
-          edges.push({ x1: d.x, y1: d.y - 8, x2: px(pi), y2: PY + 24, kind: 'asg', hot: cycle.has(p) && state.waiting.some((w) => w.r === r.id && cycle.has(w.p)) });
+          edges.push({ id: `asg-${r.id}-${p}-${c}`, x1: d.x, y1: d.y - 8, x2: px(pi), y2: PY + 24, kind: 'asg', hot: cycle.has(p) && state.waiting.some((w) => w.r === r.id && cycle.has(w.p)) });
         }
     });
     state.waiting.forEach((w) => {
       const pi = procs.indexOf(w.p);
       const ri = res.findIndex((r) => r.id === w.r);
-      edges.push({ x1: px(pi), y1: PY + 24, x2: rx(ri), y2: RY - 22, kind: 'req', hot: cycle.has(w.p) });
+      edges.push({ id: `req-${w.p}-${w.r}`, x1: px(pi), y1: PY + 24, x2: rx(ri), y2: RY - 22, kind: 'req', hot: cycle.has(w.p) });
     });
   }
 
@@ -42,24 +46,28 @@ export function RagView({ step, setup }: { step: RagStep | null; setup: { proces
           </marker>
         ))}
       </defs>
-      {edges.map((e, i) => (
-        <line
-          key={i}
-          x1={e.x1}
-          y1={e.y1}
-          x2={e.x2}
-          y2={e.y2}
-          stroke={e.hot ? 'var(--danger)' : 'var(--ink-soft)'}
-          strokeWidth={e.hot ? 2.4 : 1.5}
-          strokeDasharray={e.kind === 'req' ? '6 4' : undefined}
-          markerEnd={`url(#rag-${e.hot ? 'h' : 'n'})`}
-        />
-      ))}
+      {/* Each edge keeps its identity between steps: new ones draw in, removed ones fade out. */}
+      <AnimatePresence initial={false}>
+        {edges.map((e) => (
+          <motion.line
+            key={e.id}
+            x1={e.x1}
+            y1={e.y1}
+            initial={{ x2: e.x1, y2: e.y1, opacity: 0 }}
+            animate={{ x2: e.x2, y2: e.y2, opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.5, ease: EASE }}
+            style={{ stroke: e.hot ? 'var(--danger)' : 'var(--ink-soft)', strokeWidth: e.hot ? 2.4 : 1.5, ...FADE }}
+            strokeDasharray={e.kind === 'req' ? '6 4' : undefined}
+            markerEnd={`url(#rag-${e.hot ? 'h' : 'n'})`}
+          />
+        ))}
+      </AnimatePresence>
       {procs.map((p, i) => {
         const done = state?.finished.includes(p);
         return (
-          <g key={p} opacity={done ? 0.4 : 1}>
-            <circle cx={px(i)} cy={PY} r={24} fill="var(--panel)" stroke={dead.has(p) ? 'var(--danger)' : 'var(--play)'} strokeWidth={dead.has(p) ? 3 : 2} />
+          <g key={p} style={{ opacity: done ? 0.4 : 1, ...FADE }}>
+            <circle cx={px(i)} cy={PY} r={24} fill="var(--panel)" style={{ stroke: dead.has(p) ? 'var(--danger)' : 'var(--play)', strokeWidth: dead.has(p) ? 3 : 2, ...FADE }} />
             <text x={px(i)} y={PY + 5} textAnchor="middle" fontSize={14} fontWeight={700} fill="var(--ink)">
               {p}
             </text>
