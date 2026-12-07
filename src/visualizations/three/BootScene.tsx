@@ -86,11 +86,14 @@ const KIND: Record<RegionKind, string> = {
 export function BootScene({
   scenario,
   step,
+  prev = null,
   flat,
   labels,
 }: {
   scenario: BootScenario;
   step: BootStep | null;
+  /** The step before, to highlight what this step added to RAM. */
+  prev?: BootStep | null;
   flat: boolean;
   labels: BootLabels;
 }) {
@@ -100,8 +103,8 @@ export function BootScene({
   const api = useRef<{ zoom: (f: number) => void; reset: () => void } | null>(
     null,
   );
-  const latest = useRef({ step, labels });
-  latest.current = { step, labels };
+  const latest = useRef({ step, prev, labels });
+  latest.current = { step, prev, labels };
   const [dark, setDark] = useState(() =>
     document.documentElement.classList.contains("dark"),
   );
@@ -687,7 +690,7 @@ export function BootScene({
 
     let lastKey = "";
     const update = () => {
-      const { step: s, labels: Lb } = latest.current;
+      const { step: s, prev: before, labels: Lb } = latest.current;
       const key = JSON.stringify(s);
       if (key === lastKey) return;
       lastKey = key;
@@ -712,9 +715,16 @@ export function BootScene({
       ramMsg.d.innerHTML = ram
         ? ""
         : small(s && s.mode !== "off" ? Lb.notReady : "", "#475569");
+      const fresh = new Set(
+        (ram ?? [])
+          .filter((r) => !(before?.ram ?? []).some((q) => q.id === r.id))
+          .map((r) => r.id),
+      );
       regions.forEach((rg, k) => {
         const r = ram?.[k];
         rg.b.visible = !!r;
+        (rg.b.userData.edges as THREE.LineSegments).material =
+          r && fresh.has(r.id) ? hot : kit.line;
         if (r) rg.mat.color.set(KIND[r.kind]);
         rg.tg.d.innerHTML = r
           ? `<span style="font-family:var(--font-tech);font-size:11px;font-weight:700;color:#0f172a">${r.label}</span>`

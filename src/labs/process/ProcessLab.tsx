@@ -1,3 +1,4 @@
+import { budgetFor } from '@/visualizations/three/motionBudget';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useI18n } from '@/i18n/I18nProvider';
@@ -136,7 +137,7 @@ export default function ProcessLab() {
             <span>{t('proc.pickHint')}</span>
           </div>
           <div className="relative min-h-0 flex-[1.15] px-3">
-            <ProcessTree procs={procs} actor={actor} stateLabel={treeLabel} onPick={setPicked} picked={picked} staleParent={(pp) => t('proc.staleParent', { pid: pp })} />
+            <ProcessTree procs={procs} actor={actor} stateLabel={treeLabel} onPick={setPicked} picked={picked} staleParent={(pp) => t('proc.staleParent', { pid: pp })} dur={(budgetFor(1500, player.speed) / 1000) * 0.7} />
             <FloatingPlayback>
               <PlaybackBar player={player} />
             </FloatingPlayback>

@@ -1,3 +1,4 @@
+import { budgetFor } from "@/visualizations/three/motionBudget";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Box, Network, BarChart3 } from "lucide-react";
@@ -661,7 +662,7 @@ export default function CpuSchedulingLab() {
                   selected={inspect}
                   onPcb={setInspect}
                   labels={diagramLabelsOs}
-                  animMs={Math.min(1300, (1400 / player.speed) * 0.85)}
+                  animMs={budgetFor(1400, player.speed)}
                   freeze={
                     params.get("freeze") !== null
                       ? Number(params.get("freeze"))
@@ -690,7 +691,7 @@ export default function CpuSchedulingLab() {
                   }
                   labels={schedLabels}
                   caption={context}
-                  animMs={Math.min(1300, (1400 / player.speed) * 0.85)}
+                  animMs={budgetFor(1400, player.speed)}
                   freeze={
                     params.get("freeze") !== null
                       ? Number(params.get("freeze"))

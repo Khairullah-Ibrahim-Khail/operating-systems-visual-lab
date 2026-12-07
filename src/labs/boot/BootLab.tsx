@@ -185,6 +185,7 @@ export default function BootLab() {
             <MotionBudget.Provider value={budgetFor(2200, player.speed)}>
               {webgl ? (
                 <BootScene
+                  prev={sc.steps[player.index - 1] ?? null}
                   scenario={sc}
                   step={step}
                   flat={flat}

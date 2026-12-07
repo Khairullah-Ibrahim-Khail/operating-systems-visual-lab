@@ -1,3 +1,4 @@
+import { budgetFor } from '@/visualizations/three/motionBudget';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -234,7 +235,7 @@ export default function RealtimeLab() {
                   <motion.div
                     layout
                     key={`${j.task}#${j.k}`}
-                    transition={{ duration: 0.35 }}
+                    transition={{ duration: (budgetFor(1100, player.speed) / 1000) * 0.4 }}
                     className={`flex items-center gap-2 border px-2 py-1 text-[12px] ${onCpu ? 'border-play bg-play/10' : 'border-hair'}`}
                   >
                     <span className="h-3 w-3" style={{ background: colors[j.task]?.fill }} aria-hidden />

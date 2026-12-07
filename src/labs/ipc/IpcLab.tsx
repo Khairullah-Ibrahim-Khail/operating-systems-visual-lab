@@ -1,3 +1,4 @@
+import { budgetFor } from '@/visualizations/three/motionBudget';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useI18n } from '@/i18n/I18nProvider';
@@ -126,7 +127,7 @@ export default function IpcLab() {
           </section>
         )}
         <section className="relative flex min-h-0 flex-col border border-hair bg-panel p-3" style={{ gridArea: 'center' }}>
-          <IpcScene mech={sc.mech} state={state} step={step} labels={labels} objName={objName} />
+          <IpcScene mech={sc.mech} state={state} step={step} labels={labels} objName={objName} dur={budgetFor(1500, player.speed) / 1000} />
           <FloatingPlayback>
             <PlaybackBar player={player} />
           </FloatingPlayback>

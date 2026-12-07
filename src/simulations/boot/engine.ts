@@ -775,3 +775,25 @@ export const INVOLVED: Record<string, { hw: Loc[]; sw: string[] }> = {
     sw: ["systemd", "agetty", "virtual console (fbcon)"],
   },
 };
+
+/** The CPU's mode bits for a step (x86-64): CR0.PE (protected mode), CR0.PG (paging), EFER.LMA (64-bit long mode). */
+export function cpuBits(step: BootStep) {
+  const m = step.mode;
+  return {
+    pe: m === "protected" || m === "long" ? 1 : 0,
+    pg: m === "long" ? 1 : 0,
+    lma: m === "long" ? 1 : 0,
+    /** Where the instruction pointer is. */
+    ip:
+      step.key === "reset" || step.key === "biosReset"
+        ? "CS:IP = F000:FFF0 (CS base FFFF0000h) → FFFFFFF0h, inside the SPI flash"
+        : step.key === "core"
+          ? "CS:IP = 0000:7C00 → the MBR code just loaded into RAM"
+          : step.mode === "off"
+            ? "—"
+            : step.run,
+  };
+}
+
+/** The parts a learner can click, in the order the inspector lists them. */
+export const PARTS: Loc[] = ["psu", "button", "flash", "tpm", "pch", "cpu", "ram", "ssd", "gpu", "kbd", "screen"];

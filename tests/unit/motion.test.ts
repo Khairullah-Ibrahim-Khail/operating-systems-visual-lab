@@ -54,3 +54,17 @@ describe('motion helpers', () => {
     expect(m.pos.x).toBeCloseTo(5);
   });
 });
+
+import { budgetFor } from '@/visualizations/three/motionBudget';
+import { describe as describe2, expect as expect2, it as it2 } from 'vitest';
+describe2('playback speed and motion length', () => {
+  it2('slow speeds really slow the movement down', () => {
+    expect2(budgetFor(2200, 1)).toBe(1300);
+    expect2(budgetFor(2200, 0.5)).toBe(2600);
+    expect2(budgetFor(2200, 0.25)).toBe(5200);
+  });
+  it2('movement always ends before the next step starts', () => {
+    for (const interval of [450, 1100, 1500, 2200])
+      for (const speed of [0.25, 0.5, 1, 2, 4, 8]) expect2(budgetFor(interval, speed)).toBeLessThanOrEqual(Math.max(220, interval / speed));
+  });
+});

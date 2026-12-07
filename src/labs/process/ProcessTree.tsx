@@ -1,5 +1,5 @@
-import { motion } from 'framer-motion';
-import type { Proc } from '@/simulations/process/engine';
+import { motion } from "framer-motion";
+import type { Proc } from "@/simulations/process/engine";
 
 const W = 132;
 const H = 50;
@@ -12,7 +12,8 @@ function layout(procs: Proc[]) {
   const kids = new Map<number, Proc[]>();
   const roots: Proc[] = [];
   for (const p of procs) {
-    if (ids.has(p.ppid) && p.ppid !== p.pid) kids.set(p.ppid, [...(kids.get(p.ppid) ?? []), p]);
+    if (ids.has(p.ppid) && p.ppid !== p.pid)
+      kids.set(p.ppid, [...(kids.get(p.ppid) ?? []), p]);
     else roots.push(p);
   }
   const pos = new Map<number, { x: number; y: number }>();
@@ -29,22 +30,42 @@ function layout(procs: Proc[]) {
     return x;
   };
   roots.sort((a, b) => a.born - b.born).forEach((r) => place(r, 0));
-  return { pos, cols: Math.max(1, col), depth: Math.max(0, ...[...pos.values()].map((v) => v.y)) + 1 };
+  return {
+    pos,
+    cols: Math.max(1, col),
+    depth: Math.max(0, ...[...pos.values()].map((v) => v.y)) + 1,
+  };
 }
 
-const STATE_STYLE: Record<string, { stroke: string; fill: string; dash?: string }> = {
-  running: { stroke: 'var(--play)', fill: 'color-mix(in srgb, var(--play) 14%, var(--panel))' },
-  ready: { stroke: 'var(--success)', fill: 'var(--panel)' },
-  new: { stroke: 'var(--ink-soft)', fill: 'var(--panel)', dash: '4 3' },
-  waiting: { stroke: '#d97706', fill: 'var(--panel)' },
-  'ready-suspended': { stroke: '#7c3aed', fill: 'var(--panel)', dash: '5 3' },
-  'waiting-suspended': { stroke: '#7c3aed', fill: 'var(--panel)', dash: '5 3' },
-  zombie: { stroke: 'var(--ink-soft)', fill: 'var(--xbg)', dash: '3 3' },
-  terminated: { stroke: 'var(--ink-soft)', fill: 'var(--xbg)', dash: '3 3' },
+const STATE_STYLE: Record<
+  string,
+  { stroke: string; fill: string; dash?: string }
+> = {
+  running: {
+    stroke: "var(--play)",
+    fill: "color-mix(in srgb, var(--play) 14%, var(--panel))",
+  },
+  ready: { stroke: "var(--success)", fill: "var(--panel)" },
+  new: { stroke: "var(--ink-soft)", fill: "var(--panel)", dash: "4 3" },
+  waiting: { stroke: "#d97706", fill: "var(--panel)" },
+  "ready-suspended": { stroke: "#7c3aed", fill: "var(--panel)", dash: "5 3" },
+  "waiting-suspended": { stroke: "#7c3aed", fill: "var(--panel)", dash: "5 3" },
+  zombie: { stroke: "var(--ink-soft)", fill: "var(--xbg)", dash: "3 3" },
+  terminated: { stroke: "var(--ink-soft)", fill: "var(--xbg)", dash: "3 3" },
 };
 
 /** Process hierarchy: who created whom. Moves (re-parenting) and new children animate. */
-export function ProcessTree({ procs, actor, stateLabel, onPick, picked, staleParent }: {
+export function ProcessTree({
+  procs,
+  actor,
+  stateLabel,
+  onPick,
+  picked,
+  staleParent,
+  dur = 0.6,
+}: {
+  /** Seconds one movement takes (follows the playback speed). */
+  dur?: number;
   procs: Proc[];
   actor: number | null;
   stateLabel: (p: Proc) => string;
@@ -60,7 +81,12 @@ export function ProcessTree({ procs, actor, stateLabel, onPick, picked, stalePar
   const byPid = new Map(procs.map((p) => [p.pid, p]));
 
   return (
-    <svg viewBox={`0 0 ${Math.max(width, 420)} ${height}`} className="h-full w-full" role="img" aria-label="Process tree">
+    <svg
+      viewBox={`0 0 ${Math.max(width, 420)} ${height}`}
+      className="h-full w-full"
+      role="img"
+      aria-label="Process tree"
+    >
       {procs.map((p) => {
         const a = pos.get(p.pid)!;
         const parent = byPid.get(p.ppid);
@@ -70,8 +96,10 @@ export function ProcessTree({ procs, actor, stateLabel, onPick, picked, stalePar
           <motion.path
             key={`e${p.pid}`}
             initial={false}
-            animate={{ d: `M${X(b.x) + W / 2} ${Y(b.y) + H} V${Y(a.y) - GY / 2} H${X(a.x) + W / 2} V${Y(a.y)}` }}
-            transition={{ duration: 0.6 }}
+            animate={{
+              d: `M${X(b.x) + W / 2} ${Y(b.y) + H} V${Y(a.y) - GY / 2} H${X(a.x) + W / 2} V${Y(a.y)}`,
+            }}
+            transition={{ duration: dur }}
             fill="none"
             stroke="var(--ink-soft)"
             strokeWidth={1.4}
@@ -84,20 +112,47 @@ export function ProcessTree({ procs, actor, stateLabel, onPick, picked, stalePar
         const isActor = p.pid === actor;
         const orphanOfExited = !byPid.has(p.ppid) && p.ppid > 4;
         return (
-          <motion.g key={p.pid} initial={false} animate={{ x: X(a.x), y: Y(a.y) }} transition={{ duration: 0.6 }} onClick={() => onPick(p.pid)} style={{ cursor: 'pointer' }}>
-            <rect width={W} height={H} rx={6} fill={st.fill} stroke={isActor || picked === p.pid ? 'var(--active)' : st.stroke} strokeWidth={isActor ? 2.6 : 1.6} strokeDasharray={st.dash} />
-            <text x={10} y={19} fontSize={13} fontWeight={700} fill="var(--ink)">
+          <motion.g
+            key={p.pid}
+            initial={false}
+            animate={{ x: X(a.x), y: Y(a.y) }}
+            transition={{ duration: dur }}
+            onClick={() => onPick(p.pid)}
+            style={{ cursor: "pointer" }}
+          >
+            <rect
+              width={W}
+              height={H}
+              rx={6}
+              fill={st.fill}
+              stroke={isActor || picked === p.pid ? "var(--active)" : st.stroke}
+              strokeWidth={isActor ? 2.6 : 1.6}
+              strokeDasharray={st.dash}
+            />
+            <text
+              x={10}
+              y={19}
+              fontSize={13}
+              fontWeight={700}
+              fill="var(--ink)"
+            >
               {p.pid}
               <tspan dx={6} fontWeight={500} fill="var(--ink-soft)">
                 {p.image}
-                {p.state === 'zombie' ? ' <defunct>' : ''}
+                {p.state === "zombie" ? " <defunct>" : ""}
               </tspan>
             </text>
             <text x={10} y={38} fontSize={10.5} fill={st.stroke}>
               {stateLabel(p)}
             </text>
             {orphanOfExited && (
-              <text x={W / 2} y={-6} textAnchor="middle" fontSize={10} fill="var(--ink-soft)">
+              <text
+                x={W / 2}
+                y={-6}
+                textAnchor="middle"
+                fontSize={10}
+                fill="var(--ink-soft)"
+              >
                 {staleParent(p.ppid)}
               </text>
             )}
