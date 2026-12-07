@@ -84,6 +84,8 @@ export interface TEvent {
 export interface ThreadsStep {
   t: number;
   events: TEvent[];
+  /** Which user thread executed on each core during this tick. */
+  ran: Array<string | null>;
   state: ThreadsState;
 }
 
@@ -243,6 +245,7 @@ export function runThreads(setup: ThreadsSetup, maxTicks = 80): ThreadsStep[] {
       }
     });
     // Execute one tick on every busy core.
+    const ran = st.cores.map((c) => c.ut);
     st.cores.forEach((c, ci) => {
       if (c.kt === null) return;
       const k = kernels[c.kt];
@@ -289,7 +292,7 @@ export function runThreads(setup: ThreadsSetup, maxTicks = 80): ThreadsStep[] {
     });
     // I/O progresses for blocked threads.
     for (const u of users) if (u.state === 'blocked' && action(u)?.k === 'io') u.left--;
-    out.push({ t, events: ev, state: copy(st) });
+    out.push({ t, events: ev, ran, state: copy(st) });
     if (users.every((u) => u.state === 'done')) break;
   }
   return out;

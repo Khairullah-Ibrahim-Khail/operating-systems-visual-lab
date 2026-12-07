@@ -214,7 +214,26 @@ const ARCH: Record<string, string> = {
   "m02-hardware-protection": "scenario=divzero",
 };
 
+const THREADS: Record<string, string> = {
+  "m05-process-vs-thread": "scenario=one-to-one",
+  "m05-thread-lifecycle": "scenario=join",
+  "m05-user-level-threads": "scenario=many-to-one",
+  "m05-kernel-level-threads": "scenario=one-to-one",
+  "m05-many-to-one": "scenario=many-to-one",
+  "m05-one-to-one": "scenario=one-to-one",
+  "m05-many-to-many": "scenario=many-to-many",
+  "m05-multithreading": "scenario=one-to-one",
+  "m05-thread-pools": "scenario=pool",
+  "m05-thread-creation": "scenario=join",
+  "m05-thread-termination": "scenario=join",
+  "m05-thread-scheduling": "scenario=many-to-many",
+  "m05-parallelism-vs-concurrency": "scenario=concurrency",
+  "m05-multicore-programming": "scenario=parallelism",
+  "m05-thread-local-storage": "scenario=parallelism",
+};
+
 const LINKS: Record<string, Record<string, string>> = {
+  threads: THREADS,
   "cpu-architecture": ARCH,
   memory: MEMORY,
   "cpu-scheduling": CPU,
