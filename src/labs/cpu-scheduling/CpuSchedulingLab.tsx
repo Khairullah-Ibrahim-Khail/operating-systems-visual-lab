@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Box, Network } from "lucide-react";
+import { Box, Network, BarChart3 } from "lucide-react";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { MessageKey } from "@/i18n/translate";
 import { useMsg } from "@/shared/hooks/useMsg";
@@ -27,6 +27,7 @@ import { ErrorBoundary } from "@/shared/components/ErrorBoundary";
 import { readStorage, writeStorage } from "@/shared/utilities/storage";
 import { canUseWebGL } from "@/visualizations/three/CpuMachine3D";
 import { SchedMachine3D } from "@/visualizations/three/SchedMachine3D";
+import { METRICS, MetricsView, type Metric } from "./explorer/MetricsView";
 import {
   CpuDiagram,
   type DiagramLabels,
@@ -334,12 +335,16 @@ export default function CpuSchedulingLab() {
     [t, os, rqKey],
   );
   // 2D / 3D view, remembered between visits. 3D needs WebGL.
-  const [mode, setMode] = useState<"2d" | "3d">(() => {
+  const [mode, setMode] = useState<"2d" | "3d" | "metrics">(() => {
+    if (params.get("metric")) return "metrics";
     const v = params.get("view") ?? readStorage("osvl.view");
-    return v === "2d" ? "2d" : "3d";
+    return v === "2d" ? "2d" : v === "metrics" ? "metrics" : "3d";
   });
+  const [metric, setMetric] = useState<Metric>(
+    (METRICS.find((m) => m === params.get("metric")) as Metric) ?? "turnaround",
+  );
   const show3d = webglOk && mode === "3d";
-  const chooseMode = (next: "2d" | "3d") => {
+  const chooseMode = (next: "2d" | "3d" | "metrics") => {
     setMode(next);
     writeStorage("osvl.view", next);
   };
@@ -564,13 +569,17 @@ export default function CpuSchedulingLab() {
           className="relative flex min-h-[26rem] flex-col border border-hair bg-panel lg:min-h-0"
           style={{ gridArea: wide ? "center" : undefined }}
         >
-          {webglOk && (
+          {
             <div
               className="absolute start-3 top-3 z-10 flex border border-hair bg-panel"
               role="group"
               aria-label={t("explorer.view")}
             >
-              {(["3d", "2d"] as const).map((k) => (
+              {(
+                (webglOk ? ["3d", "2d", "metrics"] : ["metrics"]) as Array<
+                  "3d" | "2d" | "metrics"
+                >
+              ).map((k) => (
                 <button
                   key={k}
                   onClick={() => chooseMode(k)}
@@ -579,18 +588,22 @@ export default function CpuSchedulingLab() {
                 >
                   {k === "3d" ? (
                     <Box size={14} aria-hidden />
-                  ) : (
+                  ) : k === "2d" ? (
                     <Network size={14} aria-hidden />
+                  ) : (
+                    <BarChart3 size={14} aria-hidden />
                   )}
                   {t(
                     k === "3d"
                       ? "explorer.viewMachine"
-                      : "explorer.viewDiagram",
+                      : k === "2d"
+                        ? "explorer.viewDiagram"
+                        : "explorer.viewMetrics",
                   )}
                 </button>
               ))}
             </div>
-          )}
+          }
           {/* Number of CPU cores: one runqueue per core, with load balancing between them. */}
           <div
             className={`absolute start-3 z-10 flex border border-hair bg-panel ${webglOk ? "top-[3.4rem]" : "top-3"}`}
@@ -624,7 +637,14 @@ export default function CpuSchedulingLab() {
           </div>
           <div className="relative min-h-[16rem] flex-1 lg:min-h-0">
             <SceneLegend defaultOpen={params.get("legend") === "1"} />
-            {webglOk && !show3d ? (
+            {mode === "metrics" ? (
+              <MetricsView
+                result={sim.result}
+                time={step.state.time}
+                metric={metric}
+                onMetric={setMetric}
+              />
+            ) : webglOk && !show3d ? (
               <ErrorBoundary fallback={flat}>
                 <CpuDiagram
                   cores={effective.config.cpus ?? 1}

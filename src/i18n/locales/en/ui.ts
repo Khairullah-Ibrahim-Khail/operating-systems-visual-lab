@@ -1902,7 +1902,32 @@ export const en = {
       summary: 'Windows schedules threads (KTHREAD) with 32 priority levels: 16–31 real-time, 1–15 variable (boosted), 0 for the zero-page thread.',
     },
   },
-        explorer: {
+          explorer: {
+    viewMetrics: 'Metrics',
+    metrics: {
+      pick: 'Scheduling criterion',
+      proc: 'Process',
+      average: 'Average',
+      name: { arrival: 'Arrival time', burst: 'Burst time', completion: 'Completion time', turnaround: 'Turnaround time', waiting: 'Waiting time', response: 'Response time', utilization: 'CPU utilization', throughput: 'Throughput' },
+      def: {
+        arrival: 'AT — when the process enters the system (▼). It is input to the scheduler, not a result.',
+        burst: 'BT — how much CPU time the process needs (its solid bars). Real schedulers do not know it in advance; SJF and SRTF must predict it.',
+        completion: 'CT — when the process finishes its last CPU burst (●).',
+        turnaround: 'TAT = CT − AT: the whole time from arrival to completion, as the user experiences it.',
+        waiting: 'WT = TAT − burst − I/O: the time spent ready but not running (amber gaps). This is what scheduling algorithms try to reduce.',
+        response: 'RT = first run − AT: how long until the process first gets the CPU (│). Interactive systems care most about this.',
+        utilization: 'Busy time ÷ elapsed time: the share of time the CPU did useful work; idle gaps (red hatching) lower it.',
+        throughput: 'Finished processes ÷ elapsed time: how much work the system completes per time unit.',
+      },
+      utilNow: 'busy {b} / {s} = {u}%',
+      utilVal: 'busy {b} of {s} time units = {u}%',
+      utilFinal: 'Whole run: {v}%',
+      thrVal: '{n} finished in {s} time units = {r} per unit',
+      thrFinal: 'Whole run: {v} per time unit',
+      waitSum: 'waited {n}',
+      burstSum: 'burst {n}',
+      legend: '▼ arrival · solid = on the CPU · hatched blue = I/O · amber = ready, waiting · │ first run · ● completion. The values appear as the schedule reaches them.',
+    },
     realLinux: 'In real systems · Linux',
     ready: {
       empty: 'No process is ready.',

@@ -67,15 +67,24 @@ const CPU: Record<string, string> = {
   "m03-short-term-scheduler": "os=textbook&algo=rr&preset=rr-textbook",
   "m03-context-switching": "os=textbook&algo=rr&preset=switch-cost",
   "m04-fundamentals": "os=textbook&algo=fcfs&preset=stallings",
-  "m04-criteria": "os=textbook&algo=sjf&preset=sjf-textbook",
-  "m04-cpu-utilization": "os=textbook&algo=rr&preset=io-mix",
-  "m04-throughput": "os=textbook&algo=sjf&preset=sjf-textbook",
-  "m04-turnaround-time": "os=textbook&algo=fcfs&preset=convoy",
-  "m04-waiting-time": "os=textbook&algo=fcfs&preset=convoy",
-  "m04-response-time": "os=textbook&algo=rr&preset=rr-textbook",
-  "m04-arrival-time": "os=textbook&algo=fcfs&preset=stallings",
-  "m04-burst-time": "os=textbook&algo=sjf&preset=sjf-textbook",
-  "m04-completion-time": "os=textbook&algo=fcfs&preset=stallings",
+  "m04-criteria":
+    "os=textbook&algo=sjf&preset=sjf-textbook&metric=waiting&step=99",
+  "m04-cpu-utilization":
+    "os=textbook&algo=rr&preset=io-mix&metric=utilization&step=99",
+  "m04-throughput":
+    "os=textbook&algo=sjf&preset=sjf-textbook&metric=throughput&step=99",
+  "m04-turnaround-time":
+    "os=textbook&algo=fcfs&preset=convoy&metric=turnaround&step=99",
+  "m04-waiting-time":
+    "os=textbook&algo=fcfs&preset=convoy&metric=waiting&step=99",
+  "m04-response-time":
+    "os=textbook&algo=rr&preset=rr-textbook&metric=response&step=99",
+  "m04-arrival-time":
+    "os=textbook&algo=fcfs&preset=stallings&metric=arrival&step=99",
+  "m04-burst-time":
+    "os=textbook&algo=sjf&preset=sjf-textbook&metric=burst&step=99",
+  "m04-completion-time":
+    "os=textbook&algo=fcfs&preset=stallings&metric=completion&step=99",
   "m04-preemptive": "os=textbook&algo=srtf&preset=srtf-textbook",
   "m04-non-preemptive": "os=textbook&algo=sjf&preset=sjf-textbook",
   "m04-fcfs": "os=textbook&algo=fcfs&preset=convoy",
