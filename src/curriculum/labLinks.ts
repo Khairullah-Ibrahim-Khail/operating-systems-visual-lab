@@ -3,6 +3,7 @@
  * subtopic, algorithm or OS. A topic without an entry opens its lab at the start.
  */
 const MEMORY: Record<string, string> = {
+  "m03-process-definition": "mode=share",
   "m02-memory-hierarchy": "mode=basics&sub=hierarchy",
   "m02-cache-levels": "mode=basics&sub=hierarchy",
   "m02-ram-rom": "mode=basics&sub=hierarchy",
@@ -67,6 +68,9 @@ const MEMORY: Record<string, string> = {
 
 const CPU: Record<string, string> = {
   "m03-ready-queue": "os=textbook&algo=fcfs&preset=stallings",
+  "m03-process-queues": "os=textbook&algo=rr&preset=io-mix",
+  "m03-waiting-queue": "os=textbook&algo=rr&preset=io-mix",
+  "m03-process-scheduling": "os=textbook&algo=rr&preset=io-mix",
   "m03-device-queues": "os=textbook&algo=rr&preset=io-mix",
   "m03-short-term-scheduler": "os=textbook&algo=rr&preset=rr-textbook",
   "m04-fundamentals": "os=textbook&algo=fcfs&preset=stallings",
@@ -122,6 +126,7 @@ const REALTIME: Record<string, string> = {
 };
 
 const PROCESS: Record<string, string> = {
+  "m03-program-vs-process": "scenario=fork-twice",
   "m03-process-states": "scenario=five-state",
   "m03-five-state-model": "scenario=five-state",
   "m03-seven-state-model": "scenario=seven-state",
