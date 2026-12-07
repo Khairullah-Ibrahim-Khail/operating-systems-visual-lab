@@ -18,6 +18,8 @@ import {
   polyline,
 } from "./hardware";
 import { eventColor, type EventKind } from "../eventColors";
+import { Mover } from "./motion";
+import { useMotionBudget } from "./motionBudget";
 
 /** One step of page replacement as the 2D diagram draws it. */
 export interface ReclaimDiagramState {
@@ -98,6 +100,8 @@ export function ReclaimDiagram({
   zoom: { in: string; out: string; reset: string };
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const budget = useRef(1100);
+  budget.current = useMotionBudget();
   const api = useRef<{
     update: (s: ReclaimDiagramState | null) => void;
     zoom: (f: number) => void;
@@ -446,20 +450,8 @@ export function ReclaimDiagram({
     packet.add(ptag);
     packet.visible = false;
     scene.add(packet);
-    let flight: { path: THREE.Vector3[]; start: number; dur: number } | null =
-      null;
-    const along = (pts: THREE.Vector3[], k: number) => {
-      const lens = pts.slice(1).map((p, i) => p.distanceTo(pts[i]));
-      let d = THREE.MathUtils.clamp(k, 0, 1) * lens.reduce((a, b) => a + b, 0);
-      for (let i = 0; i < lens.length; i++) {
-        if (d <= lens[i])
-          return pts[i].clone().lerp(pts[i + 1], lens[i] ? d / lens[i] : 0);
-        d -= lens[i];
-      }
-      return pts[pts.length - 1].clone();
-    };
-    const ease = (x: number) =>
-      x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    const mover = new Mover<null>();
+    let lastKey = "";
     const lift = (k: string) => linkPts(k, 0.45);
     const node = (k: keyof typeof P) => at(P[k][0], P[k][1], 0.45);
     const tileTop = (i: number) => at(...frameRU(i), 0.45);
@@ -529,6 +521,10 @@ export function ReclaimDiagram({
     };
 
     const update = (s: ReclaimDiagramState | null) => {
+      // Rebuild only when the step really changes, so a redraw never restarts the movement.
+      const key = JSON.stringify(s);
+      if (key === lastKey) return;
+      lastKey = key;
       const active = s ? eventColor(s.event, dark) : palette.accent;
       for (const m of [accentLine, linkOn, headOn, packetMat])
         m.color.set(active);
@@ -655,14 +651,10 @@ export function ReclaimDiagram({
       (ptag.element as HTMLElement).textContent = s?.packet ?? "";
       (ptag.element as HTMLElement).style.color = active;
       if (path) {
-        flight = {
-          path,
-          start: performance.now(),
-          dur: Math.min(1400, Math.max(600, path.length * 150)),
-        };
+        mover.go([{ path, data: null }], budget.current);
         packet.visible = true;
       } else {
-        flight = null;
+        mover.go([], 0);
         packet.visible = false;
       }
       draw();
@@ -673,17 +665,12 @@ export function ReclaimDiagram({
       raf = requestAnimationFrame(loop);
       if (size !== `${el.clientWidth}x${el.clientHeight}`) resize();
       controls.update();
-      if (flight) {
-        const fz = latest.current.freeze;
-        const k =
-          fz !== undefined
-            ? fz
-            : (performance.now() - flight.start) / flight.dur;
-        packet.position.copy(along(flight.path, ease(Math.min(1, k))));
-        if (k >= 1 && fz === undefined) {
-          packet.visible = false;
-          flight = null;
-        }
+      const fz = latest.current.freeze;
+      // The packet is eased and continues from where it is if the step changes mid-flight.
+      if (mover.active || fz !== undefined) {
+        const leg = mover.tick(performance.now(), fz);
+        packet.position.copy(mover.pos);
+        if (!leg && fz === undefined) packet.visible = false;
       }
       draw();
     };

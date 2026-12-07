@@ -25,6 +25,8 @@ import {
   motherboard,
   polyline,
 } from "./hardware";
+import { Mover, pulseFade, smoothK } from "./motion";
+import { useMotionBudget } from "./motionBudget";
 
 export interface MemoryMachineLabels {
   cpu: string;
@@ -194,6 +196,8 @@ export function MemoryMachine3D({
   freeze?: number;
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const budget = useRef(1100);
+  budget.current = useMotionBudget();
   const api = useRef<{
     update: (s: MachineState | null) => void;
     zoom: (f: number) => void;
@@ -461,6 +465,9 @@ export function MemoryMachine3D({
       mat: THREE.MeshLambertMaterial;
       edges: THREE.LineSegments;
       label: HTMLElement;
+      g: THREE.Group;
+      color: THREE.Color;
+      y: number;
     }> = [];
     for (let i = 0; i < frameCount; i++) {
       const pkg = new THREE.Mesh(
@@ -489,6 +496,9 @@ export function MemoryMachine3D({
         mat: mesh.material as THREE.MeshLambertMaterial,
         edges,
         label: d,
+        g,
+        color: new THREE.Color("#ffffff"),
+        y: LAYER_Y,
       });
     }
 
@@ -519,7 +529,10 @@ export function MemoryMachine3D({
     walkLine.renderOrder = 2;
     scene.add(walkLine);
     // One signal pulse per lane (8 on the memory bus, 4 on PCIe).
-    const pulseMat = new THREE.MeshBasicMaterial({ color: palette.accent });
+    const pulseMat = new THREE.MeshBasicMaterial({
+      color: palette.accent,
+      transparent: true,
+    });
     const pulses = Array.from({ length: 8 }, () => {
       const m = new THREE.Mesh(
         new THREE.BoxGeometry(0.34, 0.12, 0.1),
@@ -535,8 +548,8 @@ export function MemoryMachine3D({
     );
     packet.visible = false;
     scene.add(packet);
-    let flight: { path: THREE.Vector3[]; start: number; dur: number } | null =
-      null;
+    const mover = new Mover<null>();
+    let lastKey = "";
     let signals: {
       paths: THREE.Vector3[][];
       start: number;
@@ -772,13 +785,17 @@ export function MemoryMachine3D({
     };
 
     const update = (m: MachineState | null) => {
+      // Rebuild only when the step really changes, so a redraw never restarts the movement.
+      const key = JSON.stringify(m);
+      if (key === lastKey) return;
+      lastKey = key;
       const active = m?.active;
       tiles.forEach((t, i) => {
         const f = m?.frames[i] ?? { top: `#${i}`, sub: "", color: "#ffffff" };
-        t.mat.color.set(f.color);
+        t.color.set(f.color);
         const on = active === i && !!m?.ramFocus;
         t.edges.material = on ? walkMat : kit.line;
-        t.mesh.parent!.position.y = on ? LAYER_Y + 0.25 : LAYER_Y;
+        t.y = on ? LAYER_Y + 0.25 : LAYER_Y;
         t.label.replaceChildren();
         const a = document.createElement("div");
         a.style.cssText = `font-size:9.5px;font-weight:700;color:${on ? "var(--active)" : "#1f2937"}`;
@@ -863,14 +880,13 @@ export function MemoryMachine3D({
       // The 4 KiB page moving between the SSD and a frame.
       if (io) {
         const p = ssdToFrame(active!);
-        flight = {
-          path: flow === "ssdOut" ? [...p].reverse() : p,
-          start: performance.now(),
-          dur: 1100,
-        };
+        mover.go(
+          [{ path: flow === "ssdOut" ? [...p].reverse() : p, data: null }],
+          budget.current,
+        );
         packet.visible = true;
       } else {
-        flight = null;
+        mover.go([], 0);
         packet.visible = false;
       }
       const used = m?.swapUsed ?? 0;
@@ -883,34 +899,41 @@ export function MemoryMachine3D({
     };
 
     let raf = 0;
+    let lastFrame = performance.now();
     const loop = () => {
       raf = requestAnimationFrame(loop);
       if (size !== `${el.clientWidth}x${el.clientHeight}`) resize();
       controls.update();
+      const now = performance.now();
+      const dt = Math.min(100, now - lastFrame);
+      lastFrame = now;
+      const fzAll = latest.current.freeze;
+      const k = fzAll !== undefined ? 1 : smoothK(dt, Math.max(60, budget.current / 5));
       if (signals) {
         const sg = signals;
         const fz = latest.current.freeze;
-        const k =
-          fz !== undefined ? fz : (performance.now() - sg.start) / sg.dur;
+        // The pulses fit in the step's time, fade in and out, and repeat while the step is shown.
+        const dur = Math.min(sg.dur, budget.current);
+        const kk = fz !== undefined ? fz : (now - sg.start) / dur;
+        pulseMat.opacity = pulseFade(Math.min(1, kk));
         sg.paths.forEach((path, i) =>
           pulses[i].position.copy(
-            along(path, Math.min(1, k * (1 - i * 0.012))),
+            along(path, Math.min(1, kk * (1 - i * 0.012))),
           ),
         );
-        if (k >= 1.25 && fz === undefined) sg.start = performance.now(); // repeat while the step is shown
+        if (kk >= 1.25 && fz === undefined) sg.start = now;
       }
-      if (flight) {
-        const fz = latest.current.freeze;
-        const k =
-          fz !== undefined
-            ? fz
-            : (performance.now() - flight.start) / flight.dur;
-        packet.position.copy(along(flight.path, Math.min(1, k)));
-        if (k >= 1 && fz === undefined) {
-          packet.visible = false;
-          flight = null;
-        }
+      // The page: eased, and continuing from where it is if the step changes mid-flight.
+      if (mover.active || fzAll !== undefined) {
+        const leg = mover.tick(now, fzAll);
+        packet.position.copy(mover.pos);
+        if (!leg && fzAll === undefined) packet.visible = false;
       }
+      // Frames fade to their new colour and rise or settle instead of changing in one frame.
+      tiles.forEach((t) => {
+        t.mat.color.lerp(t.color, k);
+        t.g.position.y += (t.y - t.g.position.y) * k;
+      });
       draw();
     };
     api.current = {

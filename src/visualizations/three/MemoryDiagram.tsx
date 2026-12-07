@@ -25,6 +25,8 @@ import {
   polyline,
 } from "./hardware";
 import { eventColor, type EventKind } from "../eventColors";
+import { Mover } from "./motion";
+import { useMotionBudget } from "./motionBudget";
 import {
   frameColor,
   frameText,
@@ -145,6 +147,8 @@ const hex = (n: number) => `0x${n.toString(16)}`;
  */
 export function MemoryDiagram({ step, frameCount, labels, freeze }: Props) {
   const host = useRef<HTMLDivElement>(null);
+  const budget = useRef(1100);
+  budget.current = useMotionBudget();
   const api = useRef<{
     update: (s: VmStep | null) => void;
     zoom: (f: number) => void;
@@ -608,20 +612,8 @@ export function MemoryDiagram({ step, frameCount, labels, freeze }: Props) {
     packet.add(ptag);
     packet.visible = false;
     scene.add(packet);
-    let flight: { path: THREE.Vector3[]; start: number; dur: number } | null =
-      null;
-    const along = (pts: THREE.Vector3[], k: number) => {
-      const lens = pts.slice(1).map((p, i) => p.distanceTo(pts[i]));
-      let d = THREE.MathUtils.clamp(k, 0, 1) * lens.reduce((a, b) => a + b, 0);
-      for (let i = 0; i < lens.length; i++) {
-        if (d <= lens[i])
-          return pts[i].clone().lerp(pts[i + 1], lens[i] ? d / lens[i] : 0);
-        d -= lens[i];
-      }
-      return pts[pts.length - 1].clone();
-    };
-    const ease = (x: number) =>
-      x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    const mover = new Mover<null>();
+    let lastKey = "";
     const LIFT = 0.45;
     const lift = (k: string) => linkPts(k, LIFT);
     const tileTop = (i: number) => at(...tileRU(i), LIFT);
@@ -689,6 +681,10 @@ export function MemoryDiagram({ step, frameCount, labels, freeze }: Props) {
 
     // ---- Per-step update ----
     const update = (s: VmStep | null) => {
+      // Rebuild only when the step really changes, so a redraw never restarts the movement.
+      const key = JSON.stringify(s);
+      if (key === lastKey) return;
+      lastKey = key;
       const Lc = latest.current.labels;
       const active = s ? eventColor(eventOf(s), dark) : palette.accent;
       for (const m of [accentLine, linkOn, headOn, packetMat])
@@ -964,14 +960,10 @@ export function MemoryDiagram({ step, frameCount, labels, freeze }: Props) {
       (ptag.element as HTMLElement).textContent = ptext;
       (ptag.element as HTMLElement).style.color = active;
       if (path) {
-        flight = {
-          path,
-          start: performance.now(),
-          dur: Math.min(1400, Math.max(600, path.length * 160)),
-        };
+        mover.go([{ path, data: null }], budget.current);
         packet.visible = true;
       } else {
-        flight = null;
+        mover.go([], 0);
         packet.visible = false;
       }
       draw();
@@ -982,18 +974,12 @@ export function MemoryDiagram({ step, frameCount, labels, freeze }: Props) {
       raf = requestAnimationFrame(loop);
       if (size !== `${el.clientWidth}x${el.clientHeight}`) resize();
       controls.update();
-      if (flight) {
-        const fz = latest.current.freeze;
-        const k =
-          fz !== undefined
-            ? fz
-            : (performance.now() - flight.start) / flight.dur;
-        packet.position.copy(along(flight.path, ease(Math.min(1, k))));
-        // On arrival the packet disappears; the part it reached stays lit.
-        if (k >= 1 && fz === undefined) {
-          packet.visible = false;
-          flight = null;
-        }
+      const fz = latest.current.freeze;
+      // The packet is eased and continues from where it is if the step changes mid-flight.
+      if (mover.active || fz !== undefined) {
+        const leg = mover.tick(performance.now(), fz);
+        packet.position.copy(mover.pos);
+        if (!leg && fz === undefined) packet.visible = false;
       }
       draw();
     };

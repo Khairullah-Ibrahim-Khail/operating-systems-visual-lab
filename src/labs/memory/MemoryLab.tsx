@@ -95,6 +95,7 @@ import {
   type PanelKey,
 } from "../cpu-scheduling/explorer/ExplorerHeader";
 import { PlaybackBar } from "../cpu-scheduling/explorer/PlaybackBar";
+import { MotionBudget, budgetFor } from "@/visualizations/three/motionBudget";
 import { FloatingPlayback } from "../cpu-scheduling/explorer/FloatingPlayback";
 
 const ALGOS: ReplAlgo[] = ["fifo", "opt", "lru", "clock", "lfu", "mfu"];
@@ -1129,897 +1130,915 @@ export default function MemoryLab() {
     `w-full border px-2 py-1.5 text-start text-[13px] ${on ? "border-select bg-select/5 font-bold text-ink" : "border-transparent text-ink-soft hover:bg-xbg hover:text-ink"}`;
 
   return (
-    <div
-      className="flex h-dvh flex-col gap-3 bg-xbg p-3"
-      style={{ fontFamily: "var(--font-tech)" }}
+    <MotionBudget.Provider
+      value={budgetFor(
+        mode === "replace" ? 1200 : mode === "ws" ? 450 : 1400,
+        player.speed,
+      )}
     >
-      <ExplorerHeader
-        subject={
-          mode === "replace"
-            ? rcOs === "theory"
-              ? k(`algo.${algo}`)
-              : k(`rc.title.${rcOs}`)
-            : mode === "allocate"
-              ? k(`fit.${fit}`)
-              : mode === "ws"
-                ? k("mp.title")
-                : mode === "kalloc"
-                  ? k(`ka.title.${kaOs}`)
-                  : mode === "share"
-                    ? k(`sh.title.${shOs}`)
-                    : mode === "ptables"
-                      ? k("pt.title")
-                      : mode === "binding"
-                        ? k("bd.title")
-                        : mode === "basics"
-                          ? k("fd.title")
-                          : k("vm.title")
-        }
-        topic={k("topic")}
-        steps={total}
-        index={player.index}
-        panels={panels}
-        onTogglePanel={(p) => setPanels((x) => ({ ...x, [p]: !x[p] }))}
-        extra={modeSwitch}
-      />
-      <div className="grid min-h-0 flex-1 gap-3" style={gridStyle}>
-        {panels.left && (
+      <div
+        className="flex h-dvh flex-col gap-3 bg-xbg p-3"
+        style={{ fontFamily: "var(--font-tech)" }}
+      >
+        <ExplorerHeader
+          subject={
+            mode === "replace"
+              ? rcOs === "theory"
+                ? k(`algo.${algo}`)
+                : k(`rc.title.${rcOs}`)
+              : mode === "allocate"
+                ? k(`fit.${fit}`)
+                : mode === "ws"
+                  ? k("mp.title")
+                  : mode === "kalloc"
+                    ? k(`ka.title.${kaOs}`)
+                    : mode === "share"
+                      ? k(`sh.title.${shOs}`)
+                      : mode === "ptables"
+                        ? k("pt.title")
+                        : mode === "binding"
+                          ? k("bd.title")
+                          : mode === "basics"
+                            ? k("fd.title")
+                            : k("vm.title")
+          }
+          topic={k("topic")}
+          steps={total}
+          index={player.index}
+          panels={panels}
+          onTogglePanel={(p) => setPanels((x) => ({ ...x, [p]: !x[p] }))}
+          extra={modeSwitch}
+        />
+        <div className="grid min-h-0 flex-1 gap-3" style={gridStyle}>
+          {panels.left && (
+            <section
+              className="flex min-h-0 flex-col overflow-y-auto border border-hair bg-panel p-4"
+              style={{ gridArea: "left" }}
+            >
+              {mode === "replace" ? (
+                <>
+                  <div
+                    className="flex border border-hair"
+                    role="radiogroup"
+                    aria-label={k("rc.os")}
+                  >
+                    {(["theory", "linux", "windows"] as const).map((o) => (
+                      <button
+                        key={o}
+                        role="radio"
+                        aria-checked={rcOs === o}
+                        onClick={() => {
+                          setRcOs(o);
+                          setFrames(o === "theory" ? 3 : 4);
+                        }}
+                        className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${rcOs === o ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                      >
+                        {o === "theory"
+                          ? k("rc.theory")
+                          : o === "linux"
+                            ? "Linux"
+                            : "Windows"}
+                      </button>
+                    ))}
+                  </div>
+                  {rcOs !== "theory" ? (
+                    <>
+                      <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                        {k("frames")}
+                      </h3>
+                      <div className="mt-1 flex border border-hair">
+                        {[3, 4, 5].map((n) => (
+                          <button
+                            key={n}
+                            onClick={() => setFrames(n)}
+                            aria-pressed={frames === n}
+                            className={`flex-1 py-1.5 text-sm font-bold ${frames === n ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                          >
+                            {n}
+                          </button>
+                        ))}
+                      </div>
+                      <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                        {k("refString")}
+                      </h3>
+                      <input
+                        value={rcRefsText}
+                        onChange={(e) => setRcRefsText(e.target.value)}
+                        aria-label={k("refString")}
+                        className="mt-1 w-full border border-hair bg-surface px-2 py-1 font-mono text-[12px]"
+                      />
+                      <p className="mt-1.5 text-[11px] leading-snug text-ink-soft">
+                        {k("rc.writeHint")}
+                      </p>
+                      <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">
+                        {k(`rc.about.${rcOs}`)}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <h2 className="mt-4 text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
+                        {k("algorithms")}
+                      </h2>
+                      <ul className="mt-1.5 space-y-1">
+                        {ALGOS.map((a) => (
+                          <li key={a}>
+                            <button
+                              className={item(a === algo)}
+                              onClick={() => setAlgo(a)}
+                              aria-current={a === algo ? "true" : undefined}
+                            >
+                              {k(`algo.${a}`)}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                      <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                        {k("frames")}
+                      </h3>
+                      <div className="mt-1 flex border border-hair">
+                        {[3, 4, 5].map((n) => (
+                          <button
+                            key={n}
+                            onClick={() => setFrames(n)}
+                            aria-pressed={frames === n}
+                            className={`flex-1 py-1.5 text-sm font-bold ${frames === n ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                          >
+                            {n}
+                          </button>
+                        ))}
+                      </div>
+                      <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                        {k("refString")}
+                      </h3>
+                      <input
+                        value={refsText}
+                        onChange={(e) => setRefsText(e.target.value)}
+                        aria-label={k("refString")}
+                        className="mt-1 w-full border border-hair bg-surface px-2 py-1 font-mono text-[12px]"
+                      />
+                      <div className="mt-2 space-y-1">
+                        {PRESETS.map((p) => (
+                          <button
+                            key={p.id}
+                            className={item(refsText === p.refs.join(" "))}
+                            onClick={() => setRefsText(p.refs.join(" "))}
+                          >
+                            {k(`preset.${p.id}`)}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </>
+              ) : mode === "basics" ? (
+                <>
+                  <ul className="space-y-1">
+                    {FD_SUBS.map((x) => (
+                      <li key={x}>
+                        <button
+                          className={item(x === fdSub)}
+                          onClick={() => setFdSub(x)}
+                          aria-current={x === fdSub ? "true" : undefined}
+                        >
+                          {k(`fd.sub.${x}`)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">
+                    {k(fdSub === "hierarchy" ? "fd.hier.about" : "fd.vm.about")}
+                  </p>
+                </>
+              ) : mode === "binding" ? (
+                <>
+                  <ul className="space-y-1">
+                    {BD_SUBS.map((x) => (
+                      <li key={x}>
+                        <button
+                          className={item(x === bdSub)}
+                          onClick={() => setBdSub(x)}
+                          aria-current={x === bdSub ? "true" : undefined}
+                        >
+                          {k(`bd.sub.${x}`)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {(bdSub === "binding" || bdSub === "segmentation") && (
+                    <div
+                      className="mt-4 flex border border-hair"
+                      role="radiogroup"
+                      aria-label={k("vm.os")}
+                    >
+                      {(["linux", "windows"] as const).map((o) => (
+                        <button
+                          key={o}
+                          role="radio"
+                          aria-checked={bdOs === o}
+                          onClick={() => setBdOs(o)}
+                          className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${bdOs === o ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                        >
+                          {o === "linux" ? "Linux" : "Windows"}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">
+                    {k(
+                      bdSub === "binding"
+                        ? "bd.bind.about"
+                        : bdSub === "protection"
+                          ? "bd.prot.about"
+                          : bdSub === "segmentation"
+                            ? "bd.seg.about"
+                            : "bd.swap.about",
+                    )}
+                  </p>
+                </>
+              ) : mode === "ptables" ? (
+                <>
+                  <ul className="space-y-1">
+                    {PT_SUBS.map((x) => (
+                      <li key={x}>
+                        <button
+                          className={item(x === ptSub)}
+                          onClick={() => setPtSub(x)}
+                          aria-current={x === ptSub ? "true" : undefined}
+                        >
+                          {k(`pt.sub.${x}`)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {ptSub !== "inverted" && (
+                    <div
+                      className="mt-4 flex border border-hair"
+                      role="radiogroup"
+                      aria-label={k("vm.os")}
+                    >
+                      {(["linux", "windows"] as const).map((o) => (
+                        <button
+                          key={o}
+                          role="radio"
+                          aria-checked={ptOs === o}
+                          onClick={() => setPtOs(o)}
+                          className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${ptOs === o ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                        >
+                          {o === "linux" ? "Linux" : "Windows"}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">
+                    {k(
+                      ptSub === "multilevel"
+                        ? "pt.ml.about"
+                        : ptSub === "hashed"
+                          ? "pt.hash.about"
+                          : "pt.inv.about",
+                    )}
+                  </p>
+                </>
+              ) : mode === "share" ? (
+                <>
+                  <div
+                    className="flex border border-hair"
+                    role="radiogroup"
+                    aria-label={k("vm.os")}
+                  >
+                    {(["linux", "windows"] as const).map((o) => (
+                      <button
+                        key={o}
+                        role="radio"
+                        aria-checked={shOs === o}
+                        onClick={() => setShOs(o)}
+                        className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${shOs === o ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                      >
+                        {o === "linux" ? "Linux" : "Windows"}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">
+                    {k(`sh.about.${shOs}`)}
+                  </p>
+                </>
+              ) : mode === "kalloc" ? (
+                <>
+                  <div
+                    className="flex border border-hair"
+                    role="radiogroup"
+                    aria-label={k("vm.os")}
+                  >
+                    {(["linux", "windows"] as const).map((o) => (
+                      <button
+                        key={o}
+                        role="radio"
+                        aria-checked={kaOs === o}
+                        onClick={() => setKaOs(o)}
+                        className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${kaOs === o ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                      >
+                        {o === "linux" ? "Linux" : "Windows"}
+                      </button>
+                    ))}
+                  </div>
+                  <h2 className="mt-3 text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
+                    {k("ka.workload")}
+                  </h2>
+                  <OpList
+                    os={kaOs}
+                    ops={ALLOC_WORKLOAD}
+                    current={kaStep ? kaStep.i : -1}
+                    k={k}
+                  />
+                </>
+              ) : mode === "ws" && vcSub !== "thrashing" ? (
+                <>
+                  <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
+                    {k("vc.subtopic")}
+                  </h2>
+                  <ul className="mt-1.5 space-y-1">
+                    {VC_SUBS.map((x) => (
+                      <li key={x}>
+                        <button
+                          className={item(x === vcSub)}
+                          onClick={() => setVcSub(x)}
+                          aria-current={x === vcSub ? "true" : undefined}
+                        >
+                          {k(`vc.sub.${x}`)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {vcSub === "wset" && (
+                    <>
+                      <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                        {k("mp.delta")}
+                      </h3>
+                      <div className="mt-1 flex border border-hair">
+                        {[4, 6, 8, 12].map((x) => (
+                          <button
+                            key={x}
+                            onClick={() => setVcDelta(x)}
+                            aria-pressed={vcDelta === x}
+                            className={`flex-1 py-1.5 text-[12px] font-bold ${vcDelta === x ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                          >
+                            {x}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  {vcSub === "pff" && (
+                    <p className="mt-3 text-[11px] text-ink-soft">
+                      {k("mp.bounds", { lo: PFF_LOW, hi: PFF_HIGH })}
+                    </p>
+                  )}
+                  {vcSub === "prepage" && (
+                    <>
+                      <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                        {k("vc.ra.modeTitle")}
+                      </h3>
+                      <ul className="mt-1 space-y-1">
+                        {(["demand", "linux", "windows"] as const).map((m) => (
+                          <li key={m}>
+                            <button
+                              className={item(m === raMode)}
+                              onClick={() => setRaMode(m)}
+                              aria-current={m === raMode ? "true" : undefined}
+                            >
+                              {k(`vc.ra.modes.${m}`)}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </>
+              ) : mode === "ws" ? (
+                <>
+                  <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
+                    {k("vc.subtopic")}
+                  </h2>
+                  <ul className="mt-1.5 space-y-1">
+                    {VC_SUBS.map((x) => (
+                      <li key={x}>
+                        <button
+                          className={item(x === vcSub)}
+                          onClick={() => setVcSub(x)}
+                          aria-current={x === vcSub ? "true" : undefined}
+                        >
+                          {k(`vc.sub.${x}`)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <h2 className="mt-4 text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
+                    {k("mp.policyTitle")}
+                  </h2>
+                  <ul className="mt-1.5 space-y-1">
+                    {MP_POLICIES.map((x) => (
+                      <li key={x}>
+                        <button
+                          className={item(x === mpPolicy)}
+                          onClick={() => setMpPolicy(x)}
+                          aria-current={x === mpPolicy ? "true" : undefined}
+                        >
+                          {k(`mp.policy.${x}`)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                    {k("mp.processes")}
+                  </h3>
+                  <div className="mt-1 flex border border-hair">
+                    {[1, 2, 3, 4, 5, 6, 7, 8].map((x) => (
+                      <button
+                        key={x}
+                        onClick={() => setMpN(x)}
+                        aria-pressed={mpN === x}
+                        className={`flex-1 py-1.5 text-[12px] font-bold ${mpN === x ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                      >
+                        {x}
+                      </button>
+                    ))}
+                  </div>
+                  <h3 className="mt-3 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                    {k("mp.frames")}
+                  </h3>
+                  <div className="mt-1 flex border border-hair">
+                    {[8, 12, 16].map((x) => (
+                      <button
+                        key={x}
+                        onClick={() => setMpFrames(x)}
+                        aria-pressed={mpFrames === x}
+                        className={`flex-1 py-1.5 text-[12px] font-bold ${mpFrames === x ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                      >
+                        {x}
+                      </button>
+                    ))}
+                  </div>
+                  {mpPolicy === "ws" && (
+                    <>
+                      <h3 className="mt-3 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                        {k("mp.delta")}
+                      </h3>
+                      <div className="mt-1 flex border border-hair">
+                        {[4, 8, 12].map((x) => (
+                          <button
+                            key={x}
+                            onClick={() => setMpDelta(x)}
+                            aria-pressed={mpDelta === x}
+                            className={`flex-1 py-1.5 text-[12px] font-bold ${mpDelta === x ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                          >
+                            {x}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  {mpPolicy === "pff" && (
+                    <p className="mt-2 text-[11px] text-ink-soft">
+                      {k("mp.bounds", {
+                        lo: MP_DEFAULT.pffLow,
+                        hi: MP_DEFAULT.pffHigh,
+                      })}
+                    </p>
+                  )}
+                  <label className="mt-3 flex items-start gap-2 text-[12px] text-ink">
+                    <input
+                      type="checkbox"
+                      checked={mpPrepage}
+                      onChange={(e) => setMpPrepage(e.target.checked)}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      <b>{k("mp.prepage")}</b> — {k("mp.prepageAbout")}
+                    </span>
+                  </label>
+                  <ProcTable
+                    step={mpStep}
+                    k={k}
+                    showAlloc={
+                      mpPolicy === "equal" ||
+                      mpPolicy === "proportional" ||
+                      mpPolicy === "pff"
+                    }
+                  />
+                </>
+              ) : mode === "allocate" ? (
+                <>
+                  <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
+                    {k("placement")}
+                  </h2>
+                  <ul className="mt-1.5 space-y-1">
+                    {FITS.map((f) => (
+                      <li key={f}>
+                        <button
+                          className={item(f === fit)}
+                          onClick={() => setFit(f)}
+                          aria-current={f === fit ? "true" : undefined}
+                        >
+                          {k(`fit.${f}`)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                    {k("partitions")}
+                  </h3>
+                  <div className="mt-1 flex border border-hair">
+                    {(["variable", "fixed"] as const).map((p) => (
+                      <button
+                        key={p}
+                        onClick={() => setPartitioning(p)}
+                        aria-pressed={partitioning === p}
+                        className={`flex-1 py-1.5 text-[12px] font-bold ${partitioning === p ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                      >
+                        {k(`part.${p}`)}
+                      </button>
+                    ))}
+                  </div>
+                  <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
+                    {k("requests")}
+                  </h3>
+                  <div className="mt-1 space-y-1">
+                    {ALLOC_SETS.map((a) => (
+                      <button
+                        key={a.id}
+                        className={item(a.id === allocSet)}
+                        onClick={() => setAllocSet(a.id)}
+                      >
+                        {k(`allocSet.${a.id}`)}
+                      </button>
+                    ))}
+                  </div>
+                  <ol className="mt-3 space-y-0.5 font-mono text-[12px]">
+                    {aset.ops.map((o, i) => (
+                      <li
+                        key={i}
+                        className={
+                          idx === i
+                            ? "font-bold text-play"
+                            : i < idx
+                              ? "text-ink"
+                              : "text-ink-soft"
+                        }
+                      >
+                        {i + 1}.{" "}
+                        {o.op === "alloc"
+                          ? `${o.p}: ${o.size} KB`
+                          : o.op === "free"
+                            ? `free(${o.p})`
+                            : k("alloc.compactOp")}
+                        {i <= idx && alloc[i]?.kind === "fail" ? " ✕" : ""}
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              ) : (
+                <>
+                  <div
+                    className="flex border border-hair"
+                    role="radiogroup"
+                    aria-label={k("vm.os")}
+                  >
+                    {(["linux", "windows"] as const).map((o) => (
+                      <button
+                        key={o}
+                        role="radio"
+                        aria-checked={vmOs === o}
+                        onClick={() => setVmOs(o)}
+                        className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${vmOs === o ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
+                      >
+                        {o === "linux" ? "Linux" : "Windows"}
+                      </button>
+                    ))}
+                  </div>
+                  <h2 className="mt-3 text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
+                    {k("vm.mapTitle")}
+                  </h2>
+                  <div className="mt-1.5">
+                    <VmMaps os={vmOs} vmas={layout.vmas} step={ts} k={k} />
+                  </div>
+                </>
+              )}
+            </section>
+          )}
+
           <section
-            className="flex min-h-0 flex-col overflow-y-auto border border-hair bg-panel p-4"
-            style={{ gridArea: "left" }}
+            className="relative flex min-h-0 flex-col overflow-auto border border-hair bg-panel p-4"
+            style={{ gridArea: "center" }}
           >
             {mode === "replace" ? (
-              <>
-                <div
-                  className="flex border border-hair"
-                  role="radiogroup"
-                  aria-label={k("rc.os")}
-                >
-                  {(["theory", "linux", "windows"] as const).map((o) => (
-                    <button
-                      key={o}
-                      role="radio"
-                      aria-checked={rcOs === o}
-                      onClick={() => {
-                        setRcOs(o);
-                        setFrames(o === "theory" ? 3 : 4);
-                      }}
-                      className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${rcOs === o ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
-                    >
-                      {o === "theory"
-                        ? k("rc.theory")
-                        : o === "linux"
-                          ? "Linux"
-                          : "Windows"}
-                    </button>
-                  ))}
-                </div>
-                {rcOs !== "theory" ? (
-                  <>
-                    <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
-                      {k("frames")}
-                    </h3>
-                    <div className="mt-1 flex border border-hair">
-                      {[3, 4, 5].map((n) => (
-                        <button
-                          key={n}
-                          onClick={() => setFrames(n)}
-                          aria-pressed={frames === n}
-                          className={`flex-1 py-1.5 text-sm font-bold ${frames === n ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
-                        >
-                          {n}
-                        </button>
-                      ))}
-                    </div>
-                    <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
-                      {k("refString")}
-                    </h3>
-                    <input
-                      value={rcRefsText}
-                      onChange={(e) => setRcRefsText(e.target.value)}
-                      aria-label={k("refString")}
-                      className="mt-1 w-full border border-hair bg-surface px-2 py-1 font-mono text-[12px]"
-                    />
-                    <p className="mt-1.5 text-[11px] leading-snug text-ink-soft">
-                      {k("rc.writeHint")}
-                    </p>
-                    <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">
-                      {k(`rc.about.${rcOs}`)}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <h2 className="mt-4 text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
-                      {k("algorithms")}
-                    </h2>
-                    <ul className="mt-1.5 space-y-1">
-                      {ALGOS.map((a) => (
-                        <li key={a}>
-                          <button
-                            className={item(a === algo)}
-                            onClick={() => setAlgo(a)}
-                            aria-current={a === algo ? "true" : undefined}
-                          >
-                            {k(`algo.${a}`)}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                    <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
-                      {k("frames")}
-                    </h3>
-                    <div className="mt-1 flex border border-hair">
-                      {[3, 4, 5].map((n) => (
-                        <button
-                          key={n}
-                          onClick={() => setFrames(n)}
-                          aria-pressed={frames === n}
-                          className={`flex-1 py-1.5 text-sm font-bold ${frames === n ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
-                        >
-                          {n}
-                        </button>
-                      ))}
-                    </div>
-                    <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
-                      {k("refString")}
-                    </h3>
-                    <input
-                      value={refsText}
-                      onChange={(e) => setRefsText(e.target.value)}
-                      aria-label={k("refString")}
-                      className="mt-1 w-full border border-hair bg-surface px-2 py-1 font-mono text-[12px]"
-                    />
-                    <div className="mt-2 space-y-1">
-                      {PRESETS.map((p) => (
-                        <button
-                          key={p.id}
-                          className={item(refsText === p.refs.join(" "))}
-                          onClick={() => setRefsText(p.refs.join(" "))}
-                        >
-                          {k(`preset.${p.id}`)}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </>
-            ) : mode === "basics" ? (
-              <>
-                <ul className="space-y-1">
-                  {FD_SUBS.map((x) => (
-                    <li key={x}>
-                      <button
-                        className={item(x === fdSub)}
-                        onClick={() => setFdSub(x)}
-                        aria-current={x === fdSub ? "true" : undefined}
-                      >
-                        {k(`fd.sub.${x}`)}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">
-                  {k(fdSub === "hierarchy" ? "fd.hier.about" : "fd.vm.about")}
-                </p>
-              </>
-            ) : mode === "binding" ? (
-              <>
-                <ul className="space-y-1">
-                  {BD_SUBS.map((x) => (
-                    <li key={x}>
-                      <button
-                        className={item(x === bdSub)}
-                        onClick={() => setBdSub(x)}
-                        aria-current={x === bdSub ? "true" : undefined}
-                      >
-                        {k(`bd.sub.${x}`)}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {(bdSub === "binding" || bdSub === "segmentation") && (
-                  <div
-                    className="mt-4 flex border border-hair"
-                    role="radiogroup"
-                    aria-label={k("vm.os")}
-                  >
-                    {(["linux", "windows"] as const).map((o) => (
-                      <button
-                        key={o}
-                        role="radio"
-                        aria-checked={bdOs === o}
-                        onClick={() => setBdOs(o)}
-                        className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${bdOs === o ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
-                      >
-                        {o === "linux" ? "Linux" : "Windows"}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">
-                  {k(
-                    bdSub === "binding"
-                      ? "bd.bind.about"
-                      : bdSub === "protection"
-                        ? "bd.prot.about"
-                        : bdSub === "segmentation"
-                          ? "bd.seg.about"
-                          : "bd.swap.about",
-                  )}
-                </p>
-              </>
-            ) : mode === "ptables" ? (
-              <>
-                <ul className="space-y-1">
-                  {PT_SUBS.map((x) => (
-                    <li key={x}>
-                      <button
-                        className={item(x === ptSub)}
-                        onClick={() => setPtSub(x)}
-                        aria-current={x === ptSub ? "true" : undefined}
-                      >
-                        {k(`pt.sub.${x}`)}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {ptSub !== "inverted" && (
-                  <div
-                    className="mt-4 flex border border-hair"
-                    role="radiogroup"
-                    aria-label={k("vm.os")}
-                  >
-                    {(["linux", "windows"] as const).map((o) => (
-                      <button
-                        key={o}
-                        role="radio"
-                        aria-checked={ptOs === o}
-                        onClick={() => setPtOs(o)}
-                        className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${ptOs === o ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
-                      >
-                        {o === "linux" ? "Linux" : "Windows"}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">
-                  {k(
-                    ptSub === "multilevel"
-                      ? "pt.ml.about"
-                      : ptSub === "hashed"
-                        ? "pt.hash.about"
-                        : "pt.inv.about",
-                  )}
-                </p>
-              </>
-            ) : mode === "share" ? (
-              <>
-                <div
-                  className="flex border border-hair"
-                  role="radiogroup"
-                  aria-label={k("vm.os")}
-                >
-                  {(["linux", "windows"] as const).map((o) => (
-                    <button
-                      key={o}
-                      role="radio"
-                      aria-checked={shOs === o}
-                      onClick={() => setShOs(o)}
-                      className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${shOs === o ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
-                    >
-                      {o === "linux" ? "Linux" : "Windows"}
-                    </button>
-                  ))}
-                </div>
-                <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">
-                  {k(`sh.about.${shOs}`)}
-                </p>
-              </>
-            ) : mode === "kalloc" ? (
-              <>
-                <div
-                  className="flex border border-hair"
-                  role="radiogroup"
-                  aria-label={k("vm.os")}
-                >
-                  {(["linux", "windows"] as const).map((o) => (
-                    <button
-                      key={o}
-                      role="radio"
-                      aria-checked={kaOs === o}
-                      onClick={() => setKaOs(o)}
-                      className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${kaOs === o ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
-                    >
-                      {o === "linux" ? "Linux" : "Windows"}
-                    </button>
-                  ))}
-                </div>
-                <h2 className="mt-3 text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
-                  {k("ka.workload")}
-                </h2>
-                <OpList
-                  os={kaOs}
-                  ops={ALLOC_WORKLOAD}
-                  current={kaStep ? kaStep.i : -1}
-                  k={k}
-                />
-              </>
-            ) : mode === "ws" && vcSub !== "thrashing" ? (
-              <>
-                <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
-                  {k("vc.subtopic")}
-                </h2>
-                <ul className="mt-1.5 space-y-1">
-                  {VC_SUBS.map((x) => (
-                    <li key={x}>
-                      <button
-                        className={item(x === vcSub)}
-                        onClick={() => setVcSub(x)}
-                        aria-current={x === vcSub ? "true" : undefined}
-                      >
-                        {k(`vc.sub.${x}`)}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {vcSub === "wset" && (
-                  <>
-                    <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
-                      {k("mp.delta")}
-                    </h3>
-                    <div className="mt-1 flex border border-hair">
-                      {[4, 6, 8, 12].map((x) => (
-                        <button
-                          key={x}
-                          onClick={() => setVcDelta(x)}
-                          aria-pressed={vcDelta === x}
-                          className={`flex-1 py-1.5 text-[12px] font-bold ${vcDelta === x ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
-                        >
-                          {x}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-                {vcSub === "pff" && (
-                  <p className="mt-3 text-[11px] text-ink-soft">
-                    {k("mp.bounds", { lo: PFF_LOW, hi: PFF_HIGH })}
-                  </p>
-                )}
-                {vcSub === "prepage" && (
-                  <>
-                    <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
-                      {k("vc.ra.modeTitle")}
-                    </h3>
-                    <ul className="mt-1 space-y-1">
-                      {(["demand", "linux", "windows"] as const).map((m) => (
-                        <li key={m}>
-                          <button
-                            className={item(m === raMode)}
-                            onClick={() => setRaMode(m)}
-                            aria-current={m === raMode ? "true" : undefined}
-                          >
-                            {k(`vc.ra.modes.${m}`)}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </>
-            ) : mode === "ws" ? (
-              <>
-                <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
-                  {k("vc.subtopic")}
-                </h2>
-                <ul className="mt-1.5 space-y-1">
-                  {VC_SUBS.map((x) => (
-                    <li key={x}>
-                      <button
-                        className={item(x === vcSub)}
-                        onClick={() => setVcSub(x)}
-                        aria-current={x === vcSub ? "true" : undefined}
-                      >
-                        {k(`vc.sub.${x}`)}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <h2 className="mt-4 text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
-                  {k("mp.policyTitle")}
-                </h2>
-                <ul className="mt-1.5 space-y-1">
-                  {MP_POLICIES.map((x) => (
-                    <li key={x}>
-                      <button
-                        className={item(x === mpPolicy)}
-                        onClick={() => setMpPolicy(x)}
-                        aria-current={x === mpPolicy ? "true" : undefined}
-                      >
-                        {k(`mp.policy.${x}`)}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
-                  {k("mp.processes")}
-                </h3>
-                <div className="mt-1 flex border border-hair">
-                  {[1, 2, 3, 4, 5, 6, 7, 8].map((x) => (
-                    <button
-                      key={x}
-                      onClick={() => setMpN(x)}
-                      aria-pressed={mpN === x}
-                      className={`flex-1 py-1.5 text-[12px] font-bold ${mpN === x ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
-                    >
-                      {x}
-                    </button>
-                  ))}
-                </div>
-                <h3 className="mt-3 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
-                  {k("mp.frames")}
-                </h3>
-                <div className="mt-1 flex border border-hair">
-                  {[8, 12, 16].map((x) => (
-                    <button
-                      key={x}
-                      onClick={() => setMpFrames(x)}
-                      aria-pressed={mpFrames === x}
-                      className={`flex-1 py-1.5 text-[12px] font-bold ${mpFrames === x ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
-                    >
-                      {x}
-                    </button>
-                  ))}
-                </div>
-                {mpPolicy === "ws" && (
-                  <>
-                    <h3 className="mt-3 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
-                      {k("mp.delta")}
-                    </h3>
-                    <div className="mt-1 flex border border-hair">
-                      {[4, 8, 12].map((x) => (
-                        <button
-                          key={x}
-                          onClick={() => setMpDelta(x)}
-                          aria-pressed={mpDelta === x}
-                          className={`flex-1 py-1.5 text-[12px] font-bold ${mpDelta === x ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
-                        >
-                          {x}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-                {mpPolicy === "pff" && (
-                  <p className="mt-2 text-[11px] text-ink-soft">
-                    {k("mp.bounds", {
-                      lo: MP_DEFAULT.pffLow,
-                      hi: MP_DEFAULT.pffHigh,
-                    })}
-                  </p>
-                )}
-                <label className="mt-3 flex items-start gap-2 text-[12px] text-ink">
-                  <input
-                    type="checkbox"
-                    checked={mpPrepage}
-                    onChange={(e) => setMpPrepage(e.target.checked)}
-                    className="mt-0.5"
-                  />
-                  <span>
-                    <b>{k("mp.prepage")}</b> — {k("mp.prepageAbout")}
-                  </span>
-                </label>
-                <ProcTable
-                  step={mpStep}
-                  k={k}
-                  showAlloc={
-                    mpPolicy === "equal" ||
-                    mpPolicy === "proportional" ||
-                    mpPolicy === "pff"
-                  }
-                />
-              </>
-            ) : mode === "allocate" ? (
-              <>
-                <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
-                  {k("placement")}
-                </h2>
-                <ul className="mt-1.5 space-y-1">
-                  {FITS.map((f) => (
-                    <li key={f}>
-                      <button
-                        className={item(f === fit)}
-                        onClick={() => setFit(f)}
-                        aria-current={f === fit ? "true" : undefined}
-                      >
-                        {k(`fit.${f}`)}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
-                  {k("partitions")}
-                </h3>
-                <div className="mt-1 flex border border-hair">
-                  {(["variable", "fixed"] as const).map((p) => (
-                    <button
-                      key={p}
-                      onClick={() => setPartitioning(p)}
-                      aria-pressed={partitioning === p}
-                      className={`flex-1 py-1.5 text-[12px] font-bold ${partitioning === p ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
-                    >
-                      {k(`part.${p}`)}
-                    </button>
-                  ))}
-                </div>
-                <h3 className="mt-4 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">
-                  {k("requests")}
-                </h3>
-                <div className="mt-1 space-y-1">
-                  {ALLOC_SETS.map((a) => (
-                    <button
-                      key={a.id}
-                      className={item(a.id === allocSet)}
-                      onClick={() => setAllocSet(a.id)}
-                    >
-                      {k(`allocSet.${a.id}`)}
-                    </button>
-                  ))}
-                </div>
-                <ol className="mt-3 space-y-0.5 font-mono text-[12px]">
-                  {aset.ops.map((o, i) => (
-                    <li
-                      key={i}
-                      className={
-                        idx === i
-                          ? "font-bold text-play"
-                          : i < idx
-                            ? "text-ink"
-                            : "text-ink-soft"
-                      }
-                    >
-                      {i + 1}.{" "}
-                      {o.op === "alloc"
-                        ? `${o.p}: ${o.size} KB`
-                        : o.op === "free"
-                          ? `free(${o.p})`
-                          : k("alloc.compactOp")}
-                      {i <= idx && alloc[i]?.kind === "fail" ? " ✕" : ""}
-                    </li>
-                  ))}
-                </ol>
-              </>
-            ) : (
-              <>
-                <div
-                  className="flex border border-hair"
-                  role="radiogroup"
-                  aria-label={k("vm.os")}
-                >
-                  {(["linux", "windows"] as const).map((o) => (
-                    <button
-                      key={o}
-                      role="radio"
-                      aria-checked={vmOs === o}
-                      onClick={() => setVmOs(o)}
-                      className={`flex-1 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${vmOs === o ? "bg-play text-white" : "text-ink hover:bg-xbg"}`}
-                    >
-                      {o === "linux" ? "Linux" : "Windows"}
-                    </button>
-                  ))}
-                </div>
-                <h2 className="mt-3 text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
-                  {k("vm.mapTitle")}
-                </h2>
-                <div className="mt-1.5">
-                  <VmMaps os={vmOs} vmas={layout.vmas} step={ts} k={k} />
-                </div>
-              </>
-            )}
-          </section>
-        )}
-
-        <section
-          className="relative flex min-h-0 flex-col overflow-auto border border-hair bg-panel p-4"
-          style={{ gridArea: "center" }}
-        >
-          {mode === "replace" ? (
-            <ReclaimView
-              os={rcOs}
-              algo={algo}
-              nFrames={frames}
-              refs={
-                rcOs === "theory"
-                  ? refs.map((page) => ({ page, write: false }))
-                  : rcRefs
-              }
-              osSteps={osSteps}
-              theorySteps={repl}
-              idx={idx}
-              machineLabels={{
-                ...vmLabels,
-                swap: k(`rc.swapName.${rcOs}`),
-                files: k(`rc.ssdSub.${rcOs}`),
-              }}
-              diaLabels={rcDiaLabels}
-              k={k}
-              freeze={
-                params.get("freeze") !== null
-                  ? Number(params.get("freeze"))
-                  : undefined
-              }
-              initialView={params.get("view") === "2d" ? "2d" : "3d"}
-              hint={k("vm.dia.hint")}
-              zoom={{
-                in: vmLabels.zoomIn,
-                out: vmLabels.zoomOut,
-                reset: vmLabels.resetView,
-              }}
-            />
-          ) : mode === "basics" ? (
-            fdSub === "hierarchy" ? (
-              <HierarchyView
-                step={idx >= 0 ? fdHier[idx] : null}
-                all={fdHier}
-                k={k}
-              />
-            ) : (
-              <VmBasicsView rows={fdVm} idx={idx} k={k} />
-            )
-          ) : mode === "binding" ? (
-            bdSub === "binding" ? (
-              <BindingView stages={bdStages} idx={idx} k={k} />
-            ) : bdSub === "protection" ? (
-              <ProtectionView step={idx >= 0 ? bdProt[idx] : null} k={k} />
-            ) : bdSub === "segmentation" ? (
-              <SegmentationView step={idx >= 0 ? bdSeg[idx] : null} k={k} />
-            ) : (
-              <SwappingView step={bdSwap[Math.max(0, idx)]} k={k} />
-            )
-          ) : mode === "ptables" ? (
-            ptSub === "multilevel" ? (
-              <MultilevelView
-                tables={ptMl.tables}
-                path={
-                  idx >= 0
-                    ? [
-                        Math.floor(ptPages[idx] / 2 ** 39) % 512,
-                        Math.floor(ptPages[idx] / 2 ** 30) % 512,
-                        Math.floor(ptPages[idx] / 2 ** 21) % 512,
-                        Math.floor(ptPages[idx] / 2 ** 12) % 512,
-                      ]
-                    : null
+              <ReclaimView
+                os={rcOs}
+                algo={algo}
+                nFrames={frames}
+                refs={
+                  rcOs === "theory"
+                    ? refs.map((page) => ({ page, write: false }))
+                    : rcRefs
                 }
-                va={idx >= 0 ? `0x${ptPages[idx].toString(16)}` : ""}
-                multilevelBytes={ptMl.multilevelBytes}
-                flatBytes={ptMl.flatBytes}
+                osSteps={osSteps}
+                theorySteps={repl}
+                idx={idx}
+                machineLabels={{
+                  ...vmLabels,
+                  swap: k(`rc.swapName.${rcOs}`),
+                  files: k(`rc.ssdSub.${rcOs}`),
+                }}
+                diaLabels={rcDiaLabels}
                 k={k}
+                freeze={
+                  params.get("freeze") !== null
+                    ? Number(params.get("freeze"))
+                    : undefined
+                }
+                initialView={params.get("view") === "2d" ? "2d" : "3d"}
+                hint={k("vm.dia.hint")}
+                zoom={{
+                  in: vmLabels.zoomIn,
+                  out: vmLabels.zoomOut,
+                  reset: vmLabels.resetView,
+                }}
+              />
+            ) : mode === "basics" ? (
+              fdSub === "hierarchy" ? (
+                <HierarchyView
+                  step={idx >= 0 ? fdHier[idx] : null}
+                  all={fdHier}
+                  k={k}
+                />
+              ) : (
+                <VmBasicsView rows={fdVm} idx={idx} k={k} />
+              )
+            ) : mode === "binding" ? (
+              bdSub === "binding" ? (
+                <BindingView stages={bdStages} idx={idx} k={k} />
+              ) : bdSub === "protection" ? (
+                <ProtectionView step={idx >= 0 ? bdProt[idx] : null} k={k} />
+              ) : bdSub === "segmentation" ? (
+                <SegmentationView step={idx >= 0 ? bdSeg[idx] : null} k={k} />
+              ) : (
+                <SwappingView step={bdSwap[Math.max(0, idx)]} k={k} />
+              )
+            ) : mode === "ptables" ? (
+              ptSub === "multilevel" ? (
+                <MultilevelView
+                  tables={ptMl.tables}
+                  path={
+                    idx >= 0
+                      ? [
+                          Math.floor(ptPages[idx] / 2 ** 39) % 512,
+                          Math.floor(ptPages[idx] / 2 ** 30) % 512,
+                          Math.floor(ptPages[idx] / 2 ** 21) % 512,
+                          Math.floor(ptPages[idx] / 2 ** 12) % 512,
+                        ]
+                      : null
+                  }
+                  va={idx >= 0 ? `0x${ptPages[idx].toString(16)}` : ""}
+                  multilevelBytes={ptMl.multilevelBytes}
+                  flatBytes={ptMl.flatBytes}
+                  k={k}
+                  initialView={params.get("view") === "3d" ? "3d" : "2d"}
+                />
+              ) : ptSub === "hashed" ? (
+                <HashedView
+                  step={idx >= 0 ? ptHash[idx] : null}
+                  buckets={8}
+                  k={k}
+                />
+              ) : (
+                <InvertedView step={idx >= 0 ? ptInv[idx] : null} k={k} />
+              )
+            ) : mode === "share" ? (
+              <ShareView
+                step={shStep}
+                machineLabels={{ ...vmLabels, swap: "", files: "data.bin" }}
+                labels={{
+                  pageTable: k("sh.dia.pageTable"),
+                  handler: k(`sh.dia.handler.${shOs}`),
+                  imc: k("sh.dia.imc"),
+                  ram: k("sh.dia.ram"),
+                  ssd: k("sh.dia.ssd"),
+                  refs: k("sh.dia.refs"),
+                  hint: k("vm.dia.hint"),
+                  zoomIn: vmLabels.zoomIn,
+                  zoomOut: vmLabels.zoomOut,
+                  resetView: vmLabels.resetView,
+                }}
+                k={k}
+                freeze={
+                  params.get("freeze") !== null
+                    ? Number(params.get("freeze"))
+                    : undefined
+                }
                 initialView={params.get("view") === "3d" ? "3d" : "2d"}
               />
-            ) : ptSub === "hashed" ? (
-              <HashedView
-                step={idx >= 0 ? ptHash[idx] : null}
-                buckets={8}
+            ) : mode === "kalloc" ? (
+              <KernelAllocView
+                os={kaOs}
+                step={kaStep}
+                machineLabels={{ ...vmLabels, swap: "", files: "" }}
+                labels={{
+                  caller: k("ka.dia.caller"),
+                  callerSub: k(`ka.dia.callerSub.${kaOs}`),
+                  objAlloc: k(`ka.dia.objAlloc.${kaOs}`),
+                  objAllocSub: k(`ka.dia.objAllocSub.${kaOs}`),
+                  pageAlloc: k(`ka.dia.pageAlloc.${kaOs}`),
+                  pageAllocSub: k(`ka.dia.pageAllocSub.${kaOs}`),
+                  zeroThread: k("ka.dia.zeroThread"),
+                  ram: k("ka.dia.ram"),
+                  freeArea: (order: number) =>
+                    k("ka.dia.blocks", { n: 1 << order }),
+                  zeroed: k("ka.dia.zeroed"),
+                  free: k("ka.dia.free"),
+                  hint: k("vm.dia.hint"),
+                  zoomIn: vmLabels.zoomIn,
+                  zoomOut: vmLabels.zoomOut,
+                  resetView: vmLabels.resetView,
+                }}
+                k={k}
+                freeze={
+                  params.get("freeze") !== null
+                    ? Number(params.get("freeze"))
+                    : undefined
+                }
+                initialView={params.get("view") === "3d" ? "3d" : "2d"}
+              />
+            ) : mode === "ws" && vcSub === "locality" ? (
+              <LocalityView
+                initialView={params.get("view") === "3d" ? "3d" : "2d"}
+                trace={vcTrace}
+                locs={vcLocs}
+                t={Math.max(0, idx)}
+                k={k}
+              />
+            ) : mode === "ws" && vcSub === "wset" ? (
+              <WorkingSetView
+                initialView={params.get("view") === "3d" ? "3d" : "2d"}
+                trace={vcTrace}
+                t={Math.max(0, idx)}
+                delta={vcDelta}
+                k={k}
+              />
+            ) : mode === "ws" && vcSub === "pff" ? (
+              <PffView
+                steps={pffSteps}
+                t={Math.max(0, idx)}
+                low={PFF_LOW}
+                high={PFF_HIGH}
+                k={k}
+              />
+            ) : mode === "ws" && vcSub === "prepage" ? (
+              <ReadaheadView
+                steps={raSteps}
+                idx={Math.max(0, idx)}
+                compare={raCompare}
+                k={k}
+              />
+            ) : mode === "ws" ? (
+              <MultiprogView
+                step={mpStep}
+                frameCount={mpFrames}
+                machineLabels={{
+                  ...vmLabels,
+                  swap: k("rc.swapName.linux"),
+                  files: k("mp.dia.ssdSub"),
+                }}
+                labels={{
+                  ready: k("mp.dia.ready"),
+                  cpu: k("mp.dia.cpu"),
+                  idle: k("mp.dia.idle"),
+                  ssd: k("mp.dia.ssd"),
+                  ssdSub: k("mp.dia.ssdSub"),
+                  deviceQueue: k("mp.dia.deviceQueue"),
+                  suspended: k("mp.dia.suspended"),
+                  imc: k("mp.dia.imc"),
+                  ram: k("mp.dia.ram"),
+                  hint: k("vm.dia.hint"),
+                  zoomIn: vmLabels.zoomIn,
+                  zoomOut: vmLabels.zoomOut,
+                  resetView: vmLabels.resetView,
+                }}
+                k={k}
+                freeze={
+                  params.get("freeze") !== null
+                    ? Number(params.get("freeze"))
+                    : undefined
+                }
+                initialView={params.get("view") === "3d" ? "3d" : "2d"}
+              />
+            ) : mode === "allocate" ? (
+              <AllocView
+                prev={idx > 0 ? alloc[idx - 1].blocks : aInitial}
+                step={as}
+                initial={aInitial}
+                colors={aColors}
                 k={k}
               />
             ) : (
-              <InvertedView step={idx >= 0 ? ptInv[idx] : null} k={k} />
-            )
-          ) : mode === "share" ? (
-            <ShareView
-              step={shStep}
-              machineLabels={{ ...vmLabels, swap: "", files: "data.bin" }}
-              labels={{
-                pageTable: k("sh.dia.pageTable"),
-                handler: k(`sh.dia.handler.${shOs}`),
-                imc: k("sh.dia.imc"),
-                ram: k("sh.dia.ram"),
-                ssd: k("sh.dia.ssd"),
-                refs: k("sh.dia.refs"),
-                hint: k("vm.dia.hint"),
-                zoomIn: vmLabels.zoomIn,
-                zoomOut: vmLabels.zoomOut,
-                resetView: vmLabels.resetView,
-              }}
-              k={k}
-              freeze={
-                params.get("freeze") !== null
-                  ? Number(params.get("freeze"))
-                  : undefined
-              }
-              initialView={params.get("view") === "3d" ? "3d" : "2d"}
-            />
-          ) : mode === "kalloc" ? (
-            <KernelAllocView
-              os={kaOs}
-              step={kaStep}
-              machineLabels={{ ...vmLabels, swap: "", files: "" }}
-              labels={{
-                caller: k("ka.dia.caller"),
-                callerSub: k(`ka.dia.callerSub.${kaOs}`),
-                objAlloc: k(`ka.dia.objAlloc.${kaOs}`),
-                objAllocSub: k(`ka.dia.objAllocSub.${kaOs}`),
-                pageAlloc: k(`ka.dia.pageAlloc.${kaOs}`),
-                pageAllocSub: k(`ka.dia.pageAllocSub.${kaOs}`),
-                zeroThread: k("ka.dia.zeroThread"),
-                ram: k("ka.dia.ram"),
-                freeArea: (order: number) =>
-                  k("ka.dia.blocks", { n: 1 << order }),
-                zeroed: k("ka.dia.zeroed"),
-                free: k("ka.dia.free"),
-                hint: k("vm.dia.hint"),
-                zoomIn: vmLabels.zoomIn,
-                zoomOut: vmLabels.zoomOut,
-                resetView: vmLabels.resetView,
-              }}
-              k={k}
-              freeze={
-                params.get("freeze") !== null
-                  ? Number(params.get("freeze"))
-                  : undefined
-              }
-              initialView={params.get("view") === "3d" ? "3d" : "2d"}
-            />
-          ) : mode === "ws" && vcSub === "locality" ? (
-            <LocalityView
-              initialView={params.get("view") === "3d" ? "3d" : "2d"}
-              trace={vcTrace}
-              locs={vcLocs}
-              t={Math.max(0, idx)}
-              k={k}
-            />
-          ) : mode === "ws" && vcSub === "wset" ? (
-            <WorkingSetView
-              initialView={params.get("view") === "3d" ? "3d" : "2d"}
-              trace={vcTrace}
-              t={Math.max(0, idx)}
-              delta={vcDelta}
-              k={k}
-            />
-          ) : mode === "ws" && vcSub === "pff" ? (
-            <PffView
-              steps={pffSteps}
-              t={Math.max(0, idx)}
-              low={PFF_LOW}
-              high={PFF_HIGH}
-              k={k}
-            />
-          ) : mode === "ws" && vcSub === "prepage" ? (
-            <ReadaheadView
-              steps={raSteps}
-              idx={Math.max(0, idx)}
-              compare={raCompare}
-              k={k}
-            />
-          ) : mode === "ws" ? (
-            <MultiprogView
-              step={mpStep}
-              frameCount={mpFrames}
-              machineLabels={{
-                ...vmLabels,
-                swap: k("rc.swapName.linux"),
-                files: k("mp.dia.ssdSub"),
-              }}
-              labels={{
-                ready: k("mp.dia.ready"),
-                cpu: k("mp.dia.cpu"),
-                idle: k("mp.dia.idle"),
-                ssd: k("mp.dia.ssd"),
-                ssdSub: k("mp.dia.ssdSub"),
-                deviceQueue: k("mp.dia.deviceQueue"),
-                suspended: k("mp.dia.suspended"),
-                imc: k("mp.dia.imc"),
-                ram: k("mp.dia.ram"),
-                hint: k("vm.dia.hint"),
-                zoomIn: vmLabels.zoomIn,
-                zoomOut: vmLabels.zoomOut,
-                resetView: vmLabels.resetView,
-              }}
-              k={k}
-              freeze={
-                params.get("freeze") !== null
-                  ? Number(params.get("freeze"))
-                  : undefined
-              }
-              initialView={params.get("view") === "3d" ? "3d" : "2d"}
-            />
-          ) : mode === "allocate" ? (
-            <AllocView
-              prev={idx > 0 ? alloc[idx - 1].blocks : aInitial}
-              step={as}
-              initial={aInitial}
-              colors={aColors}
-              k={k}
-            />
-          ) : (
-            <VmView
-              freeze={
-                params.get("freeze") !== null
-                  ? Number(params.get("freeze"))
-                  : undefined
-              }
-              step={ts}
-              frameCount={layout.frames}
-              labels={vmLabels}
-              diaLabels={diaLabels}
-              initialView={params.get("view") === "2d" ? "2d" : "3d"}
-              k={k}
-            />
-          )}
-          <FloatingPlayback>
-            <PlaybackBar player={player} />
-          </FloatingPlayback>
-        </section>
-
-        {panels.right && (
-          <section
-            className="flex min-h-0 flex-col overflow-y-auto border border-hair bg-panel p-4"
-            style={{ gridArea: "right" }}
-            aria-live="polite"
-          >
-            <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-soft">
-              {t("explorer.panelStep")} · {player.index + 1} / {total}
-            </div>
-            <h3
-              className={`mt-1 text-xl font-bold uppercase tracking-[0.06em] ${/fault/i.test(view.title) ? "text-danger" : "text-ink"}`}
-            >
-              {view.title}
-            </h3>
-            {view.body.map((b) => (
-              <p key={b} className="mt-2 text-[13px] leading-relaxed text-ink">
-                {b}
-              </p>
-            ))}
-            <div className="mt-4 border-s-2 border-ink-soft/50 bg-xbg px-3 py-2 text-[12px] leading-relaxed text-ink-soft">
-              <span className="me-1.5 font-bold uppercase tracking-[0.1em] text-ink">
-                {k("realTitle")}
-              </span>
-              {k(
-                mode === "replace"
-                  ? rcOs === "theory"
-                    ? "real.replace"
-                    : `rc.real.${rcOs}`
-                  : mode === "allocate"
-                    ? "real.allocate"
-                    : mode === "ws"
-                      ? vcSub === "thrashing"
-                        ? "mp.real"
-                        : `vc.real.${vcSub}`
-                      : mode === "kalloc"
-                        ? `ka.real.${kaOs}`
-                        : mode === "share"
-                          ? `sh.real.${shOs}`
-                          : mode === "ptables"
-                            ? `pt.real.${ptSub}`
-                            : mode === "binding"
-                              ? `bd.real.${bdSub}`
-                              : mode === "basics"
-                                ? `fd.real.${fdSub}`
-                                : `vm.${vmOs}.real`,
-              )}
-            </div>
-            {mode === "translate" && <VmState step={ts} k={k} />}
-            {mode === "ws" && vcSub === "thrashing" && mpCurve.length > 0 && (
-              <ThrashingChart curve={mpCurve} reference={mpRef} n={mpN} k={k} />
+              <VmView
+                freeze={
+                  params.get("freeze") !== null
+                    ? Number(params.get("freeze"))
+                    : undefined
+                }
+                step={ts}
+                frameCount={layout.frames}
+                labels={vmLabels}
+                diaLabels={diaLabels}
+                initialView={params.get("view") === "2d" ? "2d" : "3d"}
+                k={k}
+              />
             )}
-            {mode === "replace" && rcOs === "theory" && rs && (
-              <div className="mt-4 border border-hair p-2 text-[11.5px] text-ink-soft">
-                {k("rc.theoryStats", { f: rs.faults, h: rs.t + 1 - rs.faults })}
-              </div>
-            )}
-            {rcStep && (
-              <div className="mt-4 border border-hair p-2 text-[11.5px] text-ink-soft">
-                {k("rc.stats", {
-                  h: rcStep.stats.hits,
-                  mi: rcStep.stats.minor,
-                  ma: rcStep.stats.major,
-                  w: rcStep.stats.writes,
-                })}
-              </div>
-            )}
+            <FloatingPlayback>
+              <PlaybackBar player={player} />
+            </FloatingPlayback>
           </section>
-        )}
+
+          {panels.right && (
+            <section
+              className="flex min-h-0 flex-col overflow-y-auto border border-hair bg-panel p-4"
+              style={{ gridArea: "right" }}
+              aria-live="polite"
+            >
+              <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-soft">
+                {t("explorer.panelStep")} · {player.index + 1} / {total}
+              </div>
+              <h3
+                className={`mt-1 text-xl font-bold uppercase tracking-[0.06em] ${/fault/i.test(view.title) ? "text-danger" : "text-ink"}`}
+              >
+                {view.title}
+              </h3>
+              {view.body.map((b) => (
+                <p
+                  key={b}
+                  className="mt-2 text-[13px] leading-relaxed text-ink"
+                >
+                  {b}
+                </p>
+              ))}
+              <div className="mt-4 border-s-2 border-ink-soft/50 bg-xbg px-3 py-2 text-[12px] leading-relaxed text-ink-soft">
+                <span className="me-1.5 font-bold uppercase tracking-[0.1em] text-ink">
+                  {k("realTitle")}
+                </span>
+                {k(
+                  mode === "replace"
+                    ? rcOs === "theory"
+                      ? "real.replace"
+                      : `rc.real.${rcOs}`
+                    : mode === "allocate"
+                      ? "real.allocate"
+                      : mode === "ws"
+                        ? vcSub === "thrashing"
+                          ? "mp.real"
+                          : `vc.real.${vcSub}`
+                        : mode === "kalloc"
+                          ? `ka.real.${kaOs}`
+                          : mode === "share"
+                            ? `sh.real.${shOs}`
+                            : mode === "ptables"
+                              ? `pt.real.${ptSub}`
+                              : mode === "binding"
+                                ? `bd.real.${bdSub}`
+                                : mode === "basics"
+                                  ? `fd.real.${fdSub}`
+                                  : `vm.${vmOs}.real`,
+                )}
+              </div>
+              {mode === "translate" && <VmState step={ts} k={k} />}
+              {mode === "ws" && vcSub === "thrashing" && mpCurve.length > 0 && (
+                <ThrashingChart
+                  curve={mpCurve}
+                  reference={mpRef}
+                  n={mpN}
+                  k={k}
+                />
+              )}
+              {mode === "replace" && rcOs === "theory" && rs && (
+                <div className="mt-4 border border-hair p-2 text-[11.5px] text-ink-soft">
+                  {k("rc.theoryStats", {
+                    f: rs.faults,
+                    h: rs.t + 1 - rs.faults,
+                  })}
+                </div>
+              )}
+              {rcStep && (
+                <div className="mt-4 border border-hair p-2 text-[11.5px] text-ink-soft">
+                  {k("rc.stats", {
+                    h: rcStep.stats.hits,
+                    mi: rcStep.stats.minor,
+                    ma: rcStep.stats.major,
+                    w: rcStep.stats.writes,
+                  })}
+                </div>
+              )}
+            </section>
+          )}
+        </div>
       </div>
-    </div>
+    </MotionBudget.Provider>
   );
 }
