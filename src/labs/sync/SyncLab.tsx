@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, type Transition } from 'framer-motion';
+import { motion, type Transition } from 'framer-motion';
 import { useSearchParams } from 'react-router-dom';
 import { useI18n } from '@/i18n/I18nProvider';
 import type { MessageKey } from '@/i18n/translate';
@@ -14,6 +14,7 @@ import { PlaybackBar } from '../cpu-scheduling/explorer/PlaybackBar';
 import { FloatingPlayback } from '../cpu-scheduling/explorer/FloatingPlayback';
 import { SYNC_SCENARIOS, instrText } from './scenarios';
 import { budgetFor } from '@/visualizations/three/motionBudget';
+import { SyncScene } from './SyncScene';
 
 const toModel = (os: OsModel): ProcModel => (os === 'textbook' ? 'theory' : os);
 const toOs = (m: ProcModel): OsModel => (m === 'theory' ? 'textbook' : m);
@@ -79,7 +80,6 @@ export default function SyncLab() {
   })();
 
   const executed = steps.slice(1, player.index + 1).filter(Boolean) as SyncStep[];
-  const inCS = state.threads.filter((x) => x.inCS).map((x) => x.name);
 
   const gridStyle = {
     gridTemplateAreas: `"${[panels.left && 'left', 'center', panels.right && 'right'].filter(Boolean).join(' ')}"${panels.bottom ? ` "${[panels.left && 'left', 'bottom', panels.right && 'bottom'].filter(Boolean).join(' ')}"` : ''}`,
@@ -120,6 +120,35 @@ export default function SyncLab() {
         )}
 
         <section className="relative flex min-h-0 flex-col gap-3 overflow-y-auto border border-hair bg-panel p-3" style={{ gridArea: 'center' }}>
+          {/* The machine: threads move between the ready queue, the CPU, the critical section and the kernel wait queues */}
+          <div className="h-[25rem] shrink-0 border border-hair bg-xbg">
+            <SyncScene
+              state={state}
+              step={step}
+              ins={step ? sc.setup.threads.find((x) => x.name === step.thread)?.code[step.pc] : undefined}
+              model={model}
+              colors={colors}
+              tr={tr}
+              hasCS={sc.setup.threads.some((x) => x.code.some((i) => i.k === 'enter'))}
+              labels={{
+                cpu: t('sync.scene.cpu'),
+                ram: t('sync.scene.ram'),
+                ready: t('sync.scene.ready'),
+                finished: t('sync.scene.finished'),
+                cs: t('sync.scene.cs'),
+                csBusy: t('sync.scene.csBusy'),
+                violation: t('sync.scene.violation'),
+                kernel: t(`sync.scene.kernel.${model}` as MessageKey),
+                bus: t('sync.scene.bus'),
+                spinning: t('sync.scene.spinning'),
+                free: t('sync.scene.free'),
+                sleep: t(`sync.scene.sleep.${model}` as MessageKey),
+                wake: t(`sync.scene.wake.${model}` as MessageKey),
+                obj: { mutex: tx('obj.mutex'), semaphore: tx('obj.semaphore'), cond: tx('obj.cond') },
+                buffer: t('sync.scene.buffer'),
+              }}
+            />
+          </div>
           {/* Threads with their code and program counter */}
           <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${state.threads.length}, minmax(0, 1fr))` }}>
             {state.threads.map((th) => {
@@ -168,74 +197,6 @@ export default function SyncLab() {
                 </div>
               );
             })}
-          </div>
-
-          {/* Shared memory and synchronization objects */}
-          <div className="flex flex-wrap gap-3">
-            <div className={`min-w-[11rem] border-2 p-2 transition-colors duration-300 ${inCS.length > 1 ? 'border-danger bg-danger/5' : 'border-hair'}`}>
-              <div className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink-soft">{t('sync.cs')}</div>
-              <div className={`mt-1 text-[14px] font-bold ${inCS.length > 1 ? 'text-danger' : 'text-ink'}`}>
-                <Names names={inCS} tr={tr} empty={t('sync.empty')} sep="+" />
-              </div>
-            </div>
-            {Object.keys(state.shared).length > 0 && (
-              <div className="border border-hair p-2">
-                <div className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink-soft">{t('sync.shared')}</div>
-                <div className="mt-1 flex gap-3 font-mono text-[13px] text-ink">
-                  {Object.entries(state.shared).map(([k, v]) => (
-                    <span key={k}>
-                      {k} = <Pop value={v} tr={tr} bold />
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-            {Object.entries(state.mutexes).map(([m, x]) => (
-              <div key={m} className="border border-hair p-2">
-                <div className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink-soft">
-                  {tx('obj.mutex')} {m}
-                </div>
-                <div className="mt-1 text-[12.5px] text-ink">
-                  {t('sync.owner')}: <Pop value={x.owner ?? '—'} tr={tr} bold /> · {t('sync.queue')}: <Names names={x.queue} tr={tr} />
-                </div>
-              </div>
-            ))}
-            {Object.entries(state.sems).map(([s, x]) => (
-              <div key={s} className="border border-hair p-2">
-                <div className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink-soft">
-                  {tx('obj.semaphore')} {s}
-                </div>
-                <div className="mt-1 text-[12.5px] text-ink">
-                  {t('sync.value')} = <Pop value={x.value} tr={tr} bold /> · {t('sync.queue')}: <Names names={x.queue} tr={tr} />
-                </div>
-              </div>
-            ))}
-            {Object.entries(state.conds).map(([c, q]) => (
-              <div key={c} className="border border-hair p-2">
-                <div className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink-soft">
-                  {tx('obj.cond')} {c}
-                </div>
-                <div className="mt-1 text-[12.5px] text-ink">
-                  {t('sync.queue')}: <Names names={q} tr={tr} />
-                </div>
-              </div>
-            ))}
-            {state.bufferCap > 0 && (
-              <div className="border border-hair p-2">
-                <div className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink-soft">{t('sync.buffer')}</div>
-                <div className="mt-1 flex gap-1">
-                  {Array.from({ length: state.bufferCap }, (_, i) => (
-                    <span key={i} className={`grid h-7 min-w-[2.4rem] place-items-center border font-mono text-[12px] font-bold ${state.buffer[i] ? 'border-play bg-play/10 text-ink' : 'border-hair text-ink-soft/40'}`}>
-                      <AnimatePresence mode="popLayout" initial={false}>
-                        <motion.span key={state.buffer[i] ?? `empty-${i}`} initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.4, opacity: 0 }} transition={tr}>
-                          {state.buffer[i] ?? '·'}
-                        </motion.span>
-                      </AnimatePresence>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Interleaving: which thread ran each step */}
@@ -334,27 +295,5 @@ function Pop({ value, tr, bold }: { value: string | number; tr: Transition; bold
     <motion.span key={String(value)} className={`inline-block ${bold ? 'font-bold' : ''}`} initial={{ scale: 1.45, opacity: 0.35 }} animate={{ scale: 1, opacity: 1 }} transition={tr}>
       {value}
     </motion.span>
-  );
-}
-
-/** Names in a queue or a region: they slide in, slide out, and glide when the order changes. */
-function Names({ names, tr, empty = '—', sep = ',' }: { names: string[]; tr: Transition; empty?: string; sep?: string }) {
-  return (
-    <span className="inline-flex flex-wrap items-baseline gap-x-1">
-      <AnimatePresence mode="popLayout" initial={false}>
-        {names.length === 0 ? (
-          <motion.span key="__empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={tr}>
-            {empty}
-          </motion.span>
-        ) : (
-          names.map((n, i) => (
-            <motion.span key={n} layout initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={tr} className="font-bold">
-              {i > 0 && <span className="me-1 font-normal text-ink-soft">{sep}</span>}
-              {n}
-            </motion.span>
-          ))
-        )}
-      </AnimatePresence>
-    </span>
   );
 }
