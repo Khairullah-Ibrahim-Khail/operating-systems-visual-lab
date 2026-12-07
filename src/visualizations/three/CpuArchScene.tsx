@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { Maximize2, Minus, Plus } from 'lucide-react';
 import type { CpuStep, Part } from '@/simulations/cpu-arch/machine';
-import { PALETTES, addLights, apicChip, box, ddr5Module, kernelModule, lgaCpu, makeKit, moduleGlyph, motherboard, polyline, timerChip } from './hardware';
+import { PALETTES, addLights, apicChip, box, ddr5Module, kernelModule, lgaCpu, m2Ssd, makeKit, moduleGlyph, motherboard, polyline, timerChip } from './hardware';
 import { Mover, type Leg } from './motion';
 import { useMotionBudget } from './motionBudget';
 
@@ -43,6 +43,7 @@ const LAYOUT: Record<string, [number, number]> = {
   CU: [5, 7.5],
   PIC: [11, 7.5],
   TIMER: [16, 7.5],
+  DISK: [16, 3],
   MAR: [-6, 2.5],
   MDR: [-1, 2.5],
   ALU: [5, -3],
@@ -191,6 +192,7 @@ export function CpuArchScene({ step, mode, labels, picked, onPick }: { step: Cpu
     addPart('L1D', box(kit, 2.6, 0.4, 2.0, { mat: kit.chip }));
     addPart('PIC', apicChip(kit), 1.6);
     addPart('TIMER', timerChip(kit), 1.4);
+    addPart('DISK', m2Ssd(kit, 4.6), 0.55);
     if (!is3d) addPart('RAM', ddr5Module(kit, 4.6), 0.8);
 
     // Internal bus and links.
@@ -202,7 +204,7 @@ export function CpuArchScene({ step, mode, labels, picked, onPick }: { step: Cpu
     tag(`<span style="font-family:var(--font-tech);font-size:10.5px;color:var(--ink-soft)">${L.bus}</span>`, busTo.clone().add(iso(1.6 * SCALE, 0)).setY(DIE_Y));
     const stubMat = new THREE.LineBasicMaterial({ color: palette.link });
     for (const p of Object.keys(LAYOUT)) {
-      if (p === 'RAM' || p === 'TIMER' || p === 'PIC') continue;
+      if (p === 'RAM' || p === 'TIMER' || p === 'PIC' || p === 'DISK') continue;
       scene.add(polyline([at(p).clone().setY(DIE_Y + 0.05), busAt(p).clone().setY(DIE_Y + 0.05)], stubMat));
     }
     const dashed = new THREE.LineDashedMaterial({ color: palette.link, dashSize: 0.22, gapSize: 0.16 });
@@ -212,6 +214,7 @@ export function CpuArchScene({ step, mode, labels, picked, onPick }: { step: Cpu
       scene.add(l);
     };
     link([at('TIMER'), at('PIC')]);
+    link([at('DISK'), at('PIC')]);
     link([at('PIC'), at('CU')]);
     if (!is3d) {
       link([at('RAM'), at('L1I')]);
@@ -225,7 +228,7 @@ export function CpuArchScene({ step, mode, labels, picked, onPick }: { step: Cpu
     const pathOf = (from: string, to: string): THREE.Vector3[] => {
       if (from === 'RAM') return [...toRam(to)].reverse();
       if (to === 'RAM') return toRam(from);
-      if (from === 'TIMER' || from === 'PIC' || to === 'PIC') return [at(from), at(to)];
+      if (from === 'TIMER' || from === 'PIC' || to === 'PIC' || from === 'DISK') return [at(from), at(to)];
       return [at(from), busAt(from), busAt(to), at(to)];
     };
 

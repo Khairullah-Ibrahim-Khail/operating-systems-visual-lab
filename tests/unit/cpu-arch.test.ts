@@ -99,3 +99,48 @@ describe('context switch', () => {
     expect(steps.slice(from + 2, to).every((s) => s.state.mode === 'kernel')).toBe(true);
   });
 });
+
+describe('interrupt control and more exceptions', () => {
+  const P = (id: string) => run(CPU_PROGRAMS.find((p) => p.id === id)!.program);
+  it('masking: the timer request waits while IF = 0 and is taken right after STI', () => {
+    const steps = P('masking');
+    const masked = steps.findIndex((s) => s.key === 'masked');
+    const sti = steps.findIndex((s) => s.key === 'sti');
+    const take = steps.findIndex((s) => s.key === 'irqTake');
+    expect(masked).toBeGreaterThan(0);
+    expect(take).toBeGreaterThan(sti);
+    expect(steps.filter((s) => s.key === 'masked').length).toBe(1);
+    expect(steps.at(-1)!.state.regs.R1).toBe(3);
+    expect(steps.at(-1)!.state.mem[26]).toBe(1);
+  });
+  it('nested: the urgent timer interrupts the disk ISR, then both return in order', () => {
+    const steps = P('nested');
+    const keys = steps.filter((s) => ['enterIsrX', 'enterNested', 'iret'].includes(s.key)).map((s) => `${s.key}:${s.data.src ?? ''}`);
+    expect(keys).toEqual(['enterIsrX:DISK', 'enterNested:TIMER', 'iret:', 'iret:']);
+    const inner = steps.find((s) => s.key === 'enterNested')!;
+    expect(inner.state.isr).toEqual(['DISK', 'TIMER']);
+    const end = steps.at(-1)!.state;
+    expect(end.mode).toBe('user');
+    expect(end.regs.R1).toBe(4);
+    expect(end.mem[25]).toBe(1);
+    expect(end.mem[26]).toBe(1);
+  });
+  it('a less urgent request waits while a more urgent ISR runs', () => {
+    const steps = run({ code: ['MOV R1, #1', 'ADD R1, #1', 'ADD R1, #1', 'HLT'], irqs: [{ after: 1, src: 'TIMER' }, { after: 1, src: 'DISK' }] });
+    const order = steps.filter((s) => s.key === 'enterIsrX' || s.key === 'enterNested').map((s) => s.data.src);
+    expect(order).toEqual(['TIMER', 'DISK']);
+  });
+  it('invalid opcode and privileged instruction in user mode both enter the kernel handler', () => {
+    expect(P('invalid').some((s) => s.key === 'enterUd' && s.state.mode === 'kernel')).toBe(true);
+    const gp = P('protection');
+    expect(gp.some((s) => s.key === 'enterGp')).toBe(true);
+    expect(gp.at(-1)!.state.regs.R1).toBe(5);
+  });
+  it('overflow wraps to −32768 and sets V and N, without an exception', () => {
+    const steps = P('overflow');
+    const end = steps.at(-1)!.state;
+    expect(end.regs.R1).toBe(-32768);
+    expect(end.flags).toMatchObject({ V: true, N: true });
+    expect(steps.some((s) => s.event === 'exception')).toBe(false);
+  });
+});

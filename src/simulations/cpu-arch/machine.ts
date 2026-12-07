@@ -17,7 +17,7 @@
  */
 
 export type Reg = 'R0' | 'R1' | 'R2' | 'R3';
-export type Op = 'MOV' | 'LOAD' | 'STORE' | 'ADD' | 'SUB' | 'MUL' | 'DIV' | 'CMP' | 'JMP' | 'JZ' | 'JNZ' | 'JLT' | 'PUSH' | 'POP' | 'SYSCALL' | 'SYSRET' | 'IRET' | 'HLT' | 'NOP' | 'TICK' | 'SAVE' | 'SCHED' | 'RESTORE';
+export type Op = 'MOV' | 'LOAD' | 'STORE' | 'ADD' | 'SUB' | 'MUL' | 'DIV' | 'CMP' | 'JMP' | 'JZ' | 'JNZ' | 'JLT' | 'PUSH' | 'POP' | 'SYSCALL' | 'SYSRET' | 'IRET' | 'HLT' | 'NOP' | 'TICK' | 'SAVE' | 'SCHED' | 'RESTORE' | 'CLI' | 'STI' | 'DISKDONE';
 
 export interface Instr {
   op: Op;
@@ -29,7 +29,7 @@ export interface Instr {
 }
 
 export type Stage = 'fetch' | 'decode' | 'execute' | 'memory' | 'writeback' | 'event';
-export type Part = 'PC' | 'IR' | 'MAR' | 'MDR' | 'SP' | 'FLAGS' | Reg | 'CU' | 'ALU' | 'L1I' | 'L1D' | 'RAM' | 'PIC' | 'TIMER' | 'BUS' | 'CR3';
+export type Part = 'PC' | 'IR' | 'MAR' | 'MDR' | 'SP' | 'FLAGS' | Reg | 'CU' | 'ALU' | 'L1I' | 'L1D' | 'RAM' | 'PIC' | 'TIMER' | 'BUS' | 'CR3' | 'DISK';
 
 export interface Transfer {
   from: Part;
@@ -59,6 +59,12 @@ export interface CpuState {
   l1d: number[];
   halted: boolean;
   cycle: number;
+  /** Interrupt-enable flag (IF on x86): cleared by CLI and on interrupt entry, set by STI. */
+  ie: boolean;
+  /** Interrupt requests raised but not yet taken. */
+  pending: Array<'TIMER' | 'DISK'>;
+  /** Interrupt service routines in progress (innermost last). */
+  isr: Array<'TIMER' | 'DISK'>;
   /** Context-switch scenario: the running process, the page-table base and the saved contexts. */
   current?: 'A' | 'B';
   cr3?: string;
@@ -92,7 +98,7 @@ export const MEM_SIZE = 64;
 export const DATA = 20;
 export const USER_SP = 32;
 export const KERNEL_SP = 64;
-export const VEC = { divide: 32, timer: 40, syscall: 48 };
+export const VEC = { divide: 32, timer: 40, syscall: 48, disk: 52 };
 
 const R = /^R[0-3]$/;
 
@@ -122,7 +128,15 @@ export interface Program {
   timerAfter?: number;
   /** Context switch: a second process B starts at this address; the timer ISR switches to it. */
   switchTo?: number;
+  /** Start in kernel mode (kernel code) instead of user mode. */
+  startKernel?: boolean;
+  /** Interrupt requests: raised before instruction number `after` (0-based, in execution order). */
+  irqs?: Array<{ after: number; src: 'TIMER' | 'DISK' }>;
 }
+
+/** Interrupt priority: lower number = more urgent (the timer, IRQ 0, outranks the disk). */
+export const IRQ_PRIO = { TIMER: 0, DISK: 1 } as const;
+export const IRQ_LINE = { TIMER: 0, DISK: 14 } as const;
 
 /** Kernel handlers at their vectors. */
 const KERNEL: Record<number, string[]> = {
@@ -131,6 +145,8 @@ const KERNEL: Record<number, string[]> = {
   // Used instead of the plain timer ISR when a program has a second process to switch to.
   [VEC.timer + 4]: ['SAVE', 'SCHED', 'RESTORE'],
   [VEC.syscall]: ['STORE R1, [27]', 'SYSRET'],
+  // The disk ISR re-enables interrupts first, so a more urgent interrupt can nest inside it.
+  [VEC.disk]: ['STI', 'DISKDONE', 'IRET'],
 };
 
 const copy = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -143,7 +159,8 @@ export function run(prog: Program, maxInstr = 60): CpuStep[] {
   const mem = Array(MEM_SIZE).fill(0);
   text.forEach((ins, i) => ins && (mem[i] = 1)); // non-zero marks an instruction word
   for (const [a, v] of Object.entries(prog.data ?? {})) mem[Number(a)] = v;
-  const s: CpuState = { regs: { R0: 0, R1: 0, R2: 0, R3: 0 }, PC: 0, IR: '', MAR: 0, MDR: 0, SP: USER_SP, flags: { Z: false, N: false, C: false, V: false }, mode: 'user', mem, l1i: [], l1d: [], halted: false, cycle: 0 };
+  const s: CpuState = { regs: { R0: 0, R1: 0, R2: 0, R3: 0 }, PC: 0, IR: '', MAR: 0, MDR: 0, SP: USER_SP, flags: { Z: false, N: false, C: false, V: false }, mode: 'user', mem, l1i: [], l1d: [], halted: false, cycle: 0, ie: !prog.startKernel, pending: [], isr: [] };
+  if (prog.startKernel) s.mode = 'kernel';
   if (prog.switchTo !== undefined) {
     s.current = 'A';
     s.cr3 = 'page tables of A';
@@ -172,10 +189,12 @@ export function run(prog: Program, maxInstr = 60): CpuStep[] {
     s.flags.V = raw !== res;
   };
   const kernelPushes = (savePc: number) => {
-    // The CPU saves the return address and FLAGS on the kernel stack.
-    const flagsWord = (s.flags.Z ? 1 : 0) | (s.flags.N ? 2 : 0) | (s.flags.C ? 4 : 0) | (s.flags.V ? 8 : 0);
+    // The CPU saves the return address, FLAGS (with IF and the previous mode) and the stack pointer
+    // on the kernel stack. Coming from user mode it switches to the kernel stack first; an interrupt
+    // that arrives in kernel mode (nesting) pushes onto the current kernel stack.
+    const flagsWord = (s.flags.Z ? 1 : 0) | (s.flags.N ? 2 : 0) | (s.flags.C ? 4 : 0) | (s.flags.V ? 8 : 0) | (s.ie ? 16 : 0) | (s.mode === 'kernel' ? 32 : 0);
     const userSp = s.SP;
-    s.SP = KERNEL_SP;
+    if (s.mode === 'user') s.SP = KERNEL_SP;
     s.SP--;
     s.mem[s.SP] = savePc;
     s.SP--;
@@ -183,6 +202,7 @@ export function run(prog: Program, maxInstr = 60): CpuStep[] {
     s.SP--;
     s.mem[s.SP] = userSp;
     s.mode = 'kernel';
+    s.ie = false;
   };
   const kernelPops = () => {
     const userSp = s.mem[s.SP++];
@@ -191,10 +211,48 @@ export function run(prog: Program, maxInstr = 60): CpuStep[] {
     s.flags = { Z: !!(f & 1), N: !!(f & 2), C: !!(f & 4), V: !!(f & 8) };
     s.SP = userSp;
     s.PC = pc;
-    s.mode = 'user';
+    s.ie = !!(f & 16);
+    s.mode = f & 32 ? 'kernel' : 'user';
+  };
+  /** Raises the scheduled interrupt requests and takes the most urgent one if allowed. */
+  const fired = new Set<number>();
+  const told = new Set<string>();
+  const interrupts = () => {
+    (prog.irqs ?? []).forEach((q, i) => {
+      if (fired.has(i) || q.after > n) return;
+      fired.add(i);
+      s.pending.push(q.src);
+      push('event', 'raise', { src: q.src, line: IRQ_LINE[q.src] }, [{ from: q.src, to: 'PIC', value: `IRQ ${IRQ_LINE[q.src]}` }], { event: 'interrupt' });
+    });
+    if (!s.pending.length) return;
+    const best = [...s.pending].sort((a, b) => IRQ_PRIO[a] - IRQ_PRIO[b])[0];
+    const running = s.isr.at(-1);
+    // Explain a waiting request once, not at every instruction.
+    if (!s.ie) {
+      if (!told.has(`m${best}`)) push('event', 'masked', { src: best }, [], { event: 'interrupt' });
+      told.add(`m${best}`);
+      return;
+    }
+    if (running && IRQ_PRIO[best] >= IRQ_PRIO[running]) {
+      if (!told.has(`p${best}`)) push('event', 'waitPrio', { src: best, running }, [], { event: 'interrupt' });
+      told.add(`p${best}`);
+      return;
+    }
+    told.delete(`m${best}`);
+    told.delete(`p${best}`);
+    s.pending.splice(s.pending.indexOf(best), 1);
+    const nested = s.mode === 'kernel' && s.isr.length > 0;
+    const ret = s.PC;
+    const vec = best === 'TIMER' ? VEC.timer : VEC.disk;
+    push('event', 'irqTake', { src: best, line: IRQ_LINE[best] }, [{ from: 'PIC', to: 'CU', value: `INTR ${IRQ_LINE[best]}` }], { event: 'interrupt' });
+    kernelPushes(ret);
+    s.isr.push(best);
+    s.PC = vec;
+    push('event', nested ? 'enterNested' : 'enterIsrX', { src: best, ret, vec, over: running ?? '' }, [{ from: 'PC', to: 'RAM', value: `ret ${ret}` }, { from: 'FLAGS', to: 'RAM', value: 'FLAGS' }, { from: 'CU', to: 'PC', value: String(vec) }], { event: 'interrupt' });
   };
 
   while (!s.halted && n < maxInstr) {
+    interrupts();
     // An interrupt is taken only between instructions, and only in user mode here.
     if (prog.timerAfter !== undefined && !timerFired && userDone >= prog.timerAfter && s.mode === 'user') {
       timerFired = true;
@@ -215,9 +273,13 @@ export function run(prog: Program, maxInstr = 60): CpuStep[] {
     s.PC = pc + 1;
     push('fetch', 'fetch', { pc, ins: s.IR, next: s.PC }, [{ from: 'PC', to: 'MAR', value: String(pc) }, ...(c.hit ? [] : [{ from: 'RAM' as Part, to: 'L1I' as Part, value: `line ${pc >> 2}` }]), { from: 'L1I', to: 'MDR', value: s.IR }, { from: 'MDR', to: 'IR', value: s.IR }, { from: 'ALU', to: 'PC', value: String(s.PC) }], { cache: c, instr: s.IR });
     if (!ins) {
-      s.halted = true;
-      push('decode', 'invalid', { pc }, [{ from: 'IR', to: 'CU', value: '???' }], { instr: '???' });
-      break;
+      // Invalid opcode: a fault (#UD, vector 6); the kernel terminates the process.
+      push('decode', 'invalid', { pc }, [{ from: 'IR', to: 'CU', value: '#UD' }], { event: 'exception', instr: '???' });
+      kernelPushes(pc);
+      s.PC = VEC.divide;
+      push('event', 'enterUd', { ret: pc, vec: VEC.divide }, [{ from: 'PC', to: 'RAM', value: `ret ${pc}` }, { from: 'CU', to: 'PC', value: String(VEC.divide) }], { event: 'exception', instr: '???' });
+      n++;
+      continue;
     }
     // ---- Decode ----
     push('decode', 'decode', { op: ins.op, rd: ins.rd ?? '', rs: ins.rs ?? '', imm: ins.imm ?? '', addr: ins.addr ?? '' }, [{ from: 'IR', to: 'CU', value: ins.op }], { instr: ins.text });
@@ -304,6 +366,7 @@ export function run(prog: Program, maxInstr = 60): CpuStep[] {
         break;
       case 'SYSRET':
       case 'IRET':
+        if (ins.op === 'IRET') s.isr.pop();
         kernelPops();
         push('event', ins.op === 'IRET' ? 'iret' : 'sysret', { pc: s.PC }, [{ from: 'RAM', to: 'PC', value: String(s.PC) }, { from: 'RAM', to: 'FLAGS', value: 'FLAGS' }], { event: 'return', instr: ins.text });
         break;
@@ -337,13 +400,30 @@ export function run(prog: Program, maxInstr = 60): CpuStep[] {
         push('event', 'restore', { p: cur, pc: c.PC }, [{ from: 'RAM', to: 'CR3', value: `tables of ${cur}` }, ...(['R0', 'R1', 'R2', 'R3'] as Reg[]).map((r) => ({ from: 'RAM' as Part, to: r as Part, value: String(c.regs[r]) })), { from: 'RAM', to: 'PC', value: String(c.PC) }, { from: 'RAM', to: 'FLAGS', value: 'FLAGS' }], { event: 'return', instr: ins.text });
         break;
       }
+      case 'CLI':
+      case 'STI':
+        if (s.mode === 'user') {
+          // Privileged instruction in user mode: general-protection fault (#GP, vector 13).
+          push('execute', 'gp', { op: ins.op }, [{ from: 'IR', to: 'CU', value: '#GP' }], { event: 'exception', instr: ins.text });
+          kernelPushes(pc);
+          s.PC = VEC.divide;
+          push('event', 'enterGp', { ret: pc, vec: VEC.divide }, [{ from: 'PC', to: 'RAM', value: `ret ${pc}` }, { from: 'CU', to: 'PC', value: String(VEC.divide) }], { event: 'exception', instr: ins.text });
+          break;
+        }
+        s.ie = ins.op === 'STI';
+        push('execute', ins.op === 'CLI' ? 'cli' : 'sti', {}, [{ from: 'CU', to: 'FLAGS', value: `IF=${+s.ie}` }], { instr: ins.text });
+        break;
+      case 'DISKDONE':
+        s.mem[25] += 1;
+        push('execute', 'diskDone', { n: s.mem[25] }, [{ from: 'DISK', to: 'RAM', value: 'block read' }, { from: 'CU', to: 'PIC', value: 'EOI' }], { instr: ins.text });
+        break;
       case 'TICK':
         s.mem[26] += 1;
         push('execute', 'tick', { ticks: s.mem[26] }, [{ from: 'CU', to: 'PIC', value: 'EOI' }], { instr: ins.text });
         break;
       case 'HLT':
         s.halted = true;
-        push('execute', s.mode === 'kernel' ? 'kill' : 'hlt', {}, [], { instr: ins.text });
+        push('execute', s.mode === 'kernel' && !prog.startKernel ? 'kill' : 'hlt', {}, [], { instr: ins.text });
         break;
       case 'NOP':
         break;
@@ -383,6 +463,31 @@ export const CPU_PROGRAMS: CpuScenario[] = [
     id: 'switch',
     // Process A counts in R1; the timer interrupts it and the kernel switches to process B.
     program: { code: ['MOV R1, #10', 'ADD R1, #1', 'ADD R1, #1', 'ADD R1, #1', 'HLT', 'NOP', 'NOP', 'NOP', 'NOP', 'NOP', 'MOV R1, #500', 'MOV R2, #7', 'ADD R1, R2', 'STORE R1, [25]', 'HLT'], timerAfter: 3, switchTo: 10 },
+  },
+  {
+    id: 'masking',
+    // Kernel code disables interrupts around a critical section; the timer request waits until STI.
+    program: { code: ['CLI', 'ADD R1, #1', 'ADD R1, #1', 'STI', 'ADD R1, #1', 'HLT'], startKernel: true, irqs: [{ after: 1, src: 'TIMER' }] },
+  },
+  {
+    id: 'nested',
+    // The disk interrupts the program; inside the disk ISR the more urgent timer interrupts again.
+    program: { code: ['MOV R1, #1', 'ADD R1, #1', 'ADD R1, #1', 'ADD R1, #1', 'HLT'], irqs: [{ after: 1, src: 'DISK' }, { after: 2, src: 'TIMER' }] },
+  },
+  {
+    id: 'invalid',
+    // A jump into memory that holds no instruction.
+    program: { code: ['MOV R1, #5', 'JMP 15', 'HLT'] },
+  },
+  {
+    id: 'protection',
+    // A user program tries to disable interrupts.
+    program: { code: ['MOV R1, #5', 'CLI', 'ADD R1, #1', 'HLT'] },
+  },
+  {
+    id: 'overflow',
+    // 32767 + 1 does not fit in a signed 16-bit register: the result wraps and V is set.
+    program: { code: ['MOV R1, #32767', 'ADD R1, #1', 'STORE R1, [23]', 'HLT'] },
   },
   {
     id: 'syscall',

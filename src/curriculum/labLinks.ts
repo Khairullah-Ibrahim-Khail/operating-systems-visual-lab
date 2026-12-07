@@ -188,6 +188,10 @@ const DEADLOCK: Record<string, string> = {
 };
 
 const ARCH: Record<string, string> = {
+  "m01-system-calls": "scenario=syscall",
+  "m01-user-kernel-mode": "scenario=protection",
+  "m01-interrupts": "scenario=nested",
+  "m01-syscall-interface": "scenario=syscall",
   "m03-context-switching": "scenario=switch",
   "m02-pipelining": "scenario=raw",
   "m02-data-hazards": "scenario=loaduse",
@@ -203,15 +207,15 @@ const ARCH: Record<string, string> = {
   "m02-control-unit": "scenario=arith&step=3",
   "m02-fetch-decode-execute": "scenario=arith",
   "m02-machine-instructions": "scenario=loop",
-  "m02-interrupt-controller": "scenario=timer",
+  "m02-interrupt-controller": "scenario=nested",
   "m02-timer": "scenario=timer",
   "m02-cache": "scenario=arith",
   "m02-memory-bus": "scenario=arith&step=4",
   "m02-data-bus": "scenario=arith&step=4",
   "m02-address-bus": "scenario=arith&step=4",
   "m02-control-bus": "scenario=arith&step=4",
-  "m02-privileged-instructions": "scenario=syscall",
-  "m02-hardware-protection": "scenario=divzero",
+  "m02-privileged-instructions": "scenario=protection",
+  "m02-hardware-protection": "scenario=protection",
 };
 
 const THREADS: Record<string, string> = {

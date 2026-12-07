@@ -72,7 +72,7 @@ function CycleView({ id, setId }: { id: string; setId: (x: string) => void }) {
   const k = (key: string, p?: Record<string, string | number>) => t(`arch.${key}` as MessageKey, p);
   const st = step?.state;
   const labels = {
-    parts: Object.fromEntries(['PC', 'IR', 'MAR', 'MDR', 'SP', 'FLAGS', 'R0', 'R1', 'R2', 'R3', 'CU', 'ALU', 'L1I', 'L1D', 'RAM', 'PIC', 'TIMER'].map((x) => [x, k(`parts.${x}`)])),
+    parts: Object.fromEntries(['PC', 'IR', 'MAR', 'MDR', 'SP', 'FLAGS', 'R0', 'R1', 'R2', 'R3', 'CU', 'ALU', 'L1I', 'L1D', 'RAM', 'PIC', 'TIMER', 'DISK', 'CR3'].map((x) => [x, k(`parts.${x}`)])),
     bus: k('bus'),
     memBus: k('memBus'),
     die: k('die'),
@@ -88,7 +88,7 @@ function CycleView({ id, setId }: { id: string; setId: (x: string) => void }) {
     gridTemplateColumns: [panels.left && '15rem', 'minmax(0,1fr)', panels.right && '23rem'].filter(Boolean).join(' '),
     gridTemplateRows: panels.bottom ? 'minmax(0,1fr) 10rem' : 'minmax(0,1fr)',
   };
-  const regs = st ? [['PC', st.PC], ['IR', st.IR || '—'], ['MAR', st.MAR], ['MDR', st.MDR], ['SP', st.SP], ['R0', st.regs.R0], ['R1', st.regs.R1], ['R2', st.regs.R2], ['R3', st.regs.R3], ['FLAGS', `Z${+st.flags.Z} N${+st.flags.N} C${+st.flags.C} V${+st.flags.V}`]] : [];
+  const regs = st ? [['IF', st.ie ? 1 : 0], ['PC', st.PC], ['IR', st.IR || '—'], ['MAR', st.MAR], ['MDR', st.MDR], ['SP', st.SP], ['R0', st.regs.R0], ['R1', st.regs.R1], ['R2', st.regs.R2], ['R3', st.regs.R3], ['FLAGS', `Z${+st.flags.Z} N${+st.flags.N} C${+st.flags.C} V${+st.flags.V}`]] : [];
   const used = new Set((step?.transfers ?? []).flatMap((x) => [x.from, x.to]));
 
   return (
@@ -178,6 +178,12 @@ function CycleView({ id, setId }: { id: string; setId: (x: string) => void }) {
                 </div>
               ))}
             </div>
+            {st && (sc.program.irqs || st.isr.length > 0 || !st.ie) && (
+              <div className="mt-3 text-[12px] text-ink">
+                <h4 className="text-[11px] font-bold uppercase tracking-[0.1em]">{k('irqTitle')}</h4>
+                <p className="font-mono">{k('irqState', { ie: st.ie ? 1 : 0, pending: st.pending.join(', ') || '—', isr: st.isr.join(' → ') || '—' })}</p>
+              </div>
+            )}
             {st?.pcb && (
               <div className="mt-3 text-[12px] text-ink">
                 <h4 className="text-[11px] font-bold uppercase tracking-[0.1em]">{k('pcbTitle')}</h4>
