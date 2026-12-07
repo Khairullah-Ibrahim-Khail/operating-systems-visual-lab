@@ -20,6 +20,7 @@ import {
 import { PlaybackBar } from "../cpu-scheduling/explorer/PlaybackBar";
 import { FloatingPlayback } from "../cpu-scheduling/explorer/FloatingPlayback";
 import { BootScene } from "@/visualizations/three/BootScene";
+import { DiskView } from "./DiskView";
 import { MotionBudget, budgetFor } from "@/visualizations/three/motionBudget";
 import { canUseWebGL } from "@/visualizations/three/CpuMachine3D";
 
@@ -46,7 +47,14 @@ export default function BootLab() {
   );
   const sc = BOOT_SCENARIOS.find((s) => s.id === id)!;
   const webgl = useMemo(() => canUseWebGL(), []);
-  const [flat, setFlat] = useState(() => params.get("view") === "2d");
+  const VIEWS = ["3d", "2d", "disk"] as const;
+  type View = (typeof VIEWS)[number];
+  const [view, setView] = useState<View>(() =>
+    VIEWS.includes(params.get("view") as View)
+      ? (params.get("view") as View)
+      : "3d",
+  );
+  const flat = view === "2d";
   const [picked, setPicked] = useState<Loc | null>(() =>
     PARTS.includes(params.get("pick") as Loc)
       ? (params.get("pick") as Loc)
@@ -267,19 +275,27 @@ export default function BootLab() {
           style={{ gridArea: "center" }}
         >
           <div className="mb-2 flex shrink-0">
-            {[false, true].map((v) => (
+            {VIEWS.map((v) => (
               <button
-                key={String(v)}
-                onClick={() => setFlat(v)}
-                className={`border px-3 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${flat === v ? "border-play bg-play text-white" : "border-hair text-ink-soft hover:text-ink"}`}
+                key={v}
+                onClick={() => setView(v)}
+                className={`border px-3 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${view === v ? "border-play bg-play text-white" : "border-hair text-ink-soft hover:text-ink"}`}
               >
-                {v ? k("view2d") : k("view3d")}
+                {k(`views.${v}`)}
               </button>
             ))}
           </div>
           <div className="min-h-0 flex-1">
             <MotionBudget.Provider value={budgetFor(2200, player.speed)}>
-              {webgl ? (
+              {view === "disk" ? (
+                <DiskView
+                  key={`${sc.id}|${failure?.id ?? ""}|${player.index}`}
+                  sc={sc}
+                  step={step}
+                  failureId={failure?.id}
+                  k={k}
+                />
+              ) : webgl ? (
                 <BootScene
                   prev={steps[player.index - 1] ?? null}
                   failure={failure}

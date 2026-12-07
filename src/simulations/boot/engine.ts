@@ -349,6 +349,7 @@ const BASE: BootScenario[] = [
             "\\EFI\\Microsoft\\Boot\\BCD",
           ],
         },
+        { id: "msr", label: "Microsoft reserved (MSR, 16 MiB)", files: [] },
         {
           id: "c",
           label: "Windows C: (NTFS)",
@@ -358,6 +359,11 @@ const BASE: BootScenario[] = [
             "config\\SYSTEM (registry)",
             "smss.exe, wininit.exe, winlogon.exe",
           ],
+        },
+        {
+          id: "winre",
+          label: "Windows Recovery (WinRE)",
+          files: ["\\Recovery\\WindowsRE\\Winre.wim"],
         },
       ],
     },
