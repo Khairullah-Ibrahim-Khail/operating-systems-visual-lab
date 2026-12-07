@@ -39,7 +39,7 @@ const ORANGE = '#d97706';
 const procColor = (i: number) => new THREE.Color().setHSL(processHue(i) / 360, 0.62, 0.5);
 
 /** Desktop laser printer: body, paper cassette, output tray, a sheet that feeds out while printing. */
-function printer(kit: Kit) {
+export function printer(kit: Kit) {
   const g = new THREE.Group();
   const shell = new THREE.MeshLambertMaterial({ color: '#e5e7eb' });
   const dark = new THREE.MeshLambertMaterial({ color: '#4b5563' });
@@ -63,7 +63,7 @@ function printer(kit: Kit) {
 }
 
 /** Flatbed scanner: base, glass, lid, and the light bar that sweeps under the glass while scanning. */
-function scanner(kit: Kit) {
+export function scanner(kit: Kit) {
   const g = new THREE.Group();
   const shell = new THREE.MeshLambertMaterial({ color: '#d1d5db' });
   g.add(box(kit, 2.4, 0.34, 1.8, { mat: shell }));

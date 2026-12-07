@@ -11,6 +11,7 @@ import { PlaybackBar } from '../cpu-scheduling/explorer/PlaybackBar';
 import { FloatingPlayback } from '../cpu-scheduling/explorer/FloatingPlayback';
 import { DeadlockScene, instanceTimeline } from './DeadlockScene';
 import { DeadlockMachine3D } from '@/visualizations/three/DeadlockMachine3D';
+import { DeadlockDiagram } from '@/visualizations/three/DeadlockDiagram';
 import { MotionBudget } from '@/visualizations/three/motionBudget';
 import { budgetFor } from '@/visualizations/three/motionBudget';
 import { DL_SCENARIOS, bankerSteps, ragSteps, type BankerStep } from './scenarios';
@@ -21,7 +22,7 @@ export default function DeadlockLab() {
   const [params] = useSearchParams();
   const [id, setId] = useState(() => (DL_SCENARIOS.find((s) => s.id === params.get('scenario')) ?? DL_SCENARIOS[0]).id);
   const sc = DL_SCENARIOS.find((s) => s.id === id)!;
-  const [view3d, setView3d] = useState(true);
+  const [tab, setTab] = useState<'3d' | '2d' | 'graph'>('3d');
   const [panels, setPanels] = useState<Record<PanelKey, boolean>>({ left: true, right: true, bottom: false });
   const rag = useMemo(() => (sc.kind === 'rag' ? ragSteps(sc) : []), [sc]);
   const bank = useMemo(() => (sc.kind === 'banker' ? bankerSteps(sc) : []), [sc]);
@@ -70,6 +71,21 @@ export default function DeadlockLab() {
     }
     return { title: k(`bank.title.${sv.kind}`), body: [k(`bank.${sv.kind}`, { work: vec(sv.work), seq })] };
   })();
+  const machineLabels = {
+    device: { R1: k('scene.machine.device.R1'), R2: k('scene.machine.device.R2') },
+    kernel: k('scene.machine.kernel'),
+    usb: k('scene.machine.usb'),
+    cpu: k('scene.machine.cpu'),
+    ram: k('scene.machine.ram'),
+    uses: k('scene.machine.uses'),
+    free: k('scene.machine.free'),
+    queue: k('scene.machine.queue'),
+    state: { running: k('scene.state.running'), waiting: k('scene.state.waiting'), finished: k('scene.state.finished'), aborted: k('scene.state.aborted') },
+    hint: k('scene.machine.hint'),
+    zoomIn: k('scene.machine.zoomIn'),
+    zoomOut: k('scene.machine.zoomOut'),
+    resetView: k('scene.machine.resetView'),
+  };
   const gridStyle = {
     gridTemplateAreas: `"${[panels.left && 'left', 'center', panels.right && 'right'].filter(Boolean).join(' ')}"`,
     gridTemplateColumns: [panels.left && '16rem', 'minmax(0,1fr)', panels.right && '23rem'].filter(Boolean).join(' '),
@@ -103,14 +119,20 @@ export default function DeadlockLab() {
           {sc.kind === 'banker' && <div className="mb-1 text-[11px] text-ink-soft">{k('legend.banker')}</div>}
           {sc.kind === 'rag' && (
             <div className="mb-2 flex">
-              {[true, false].map((v) => (
-                <button key={String(v)} onClick={() => setView3d(v)} className={`border px-3 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${view3d === v ? 'border-play bg-play text-white' : 'border-hair text-ink-soft hover:text-ink'}`}>
-                  {v ? k('scene.view3d') : k('scene.viewGraph')}
+              {(['3d', '2d', 'graph'] as const).map((v) => (
+                <button key={v} onClick={() => setTab(v)} className={`border px-3 py-1.5 text-[12px] font-bold uppercase tracking-[0.08em] ${tab === v ? 'border-play bg-play text-white' : 'border-hair text-ink-soft hover:text-ink'}`}>
+                  {k(v === '3d' ? 'scene.view3d' : v === '2d' ? 'scene.view2d' : 'scene.viewGraph')}
                 </button>
               ))}
             </div>
           )}
-          {sc.kind === 'rag' && view3d ? (
+          {sc.kind === 'rag' && tab === '2d' ? (
+            <div className="min-h-0 flex-1">
+              <MotionBudget.Provider value={tr.duration * 1000}>
+                <DeadlockDiagram setup={sc.setup} step={ragStep} steps={rag} idx={idx} owners={owners[idx + 1] ?? owners[0]} labels={{ ...machineLabels, manager: k('scene.manager'), terminated: k('scene.terminated'), running: k('scene.running') }} />
+              </MotionBudget.Provider>
+            </div>
+          ) : sc.kind === 'rag' && tab === '3d' ? (
             <div className="min-h-0 flex-1">
               <MotionBudget.Provider value={tr.duration * 1000}>
                 <DeadlockMachine3D
@@ -119,21 +141,7 @@ export default function DeadlockLab() {
                   steps={rag}
                   idx={idx}
                   owners={owners[idx + 1] ?? owners[0]}
-                  labels={{
-                    device: { R1: k('scene.machine.device.R1'), R2: k('scene.machine.device.R2') },
-                    kernel: k('scene.machine.kernel'),
-                    usb: k('scene.machine.usb'),
-                    cpu: k('scene.machine.cpu'),
-                    ram: k('scene.machine.ram'),
-                    uses: k('scene.machine.uses'),
-                    free: k('scene.machine.free'),
-                    queue: k('scene.machine.queue'),
-                    state: { running: k('scene.state.running'), waiting: k('scene.state.waiting'), finished: k('scene.state.finished'), aborted: k('scene.state.aborted') },
-                    hint: k('scene.machine.hint'),
-                    zoomIn: k('scene.machine.zoomIn'),
-                    zoomOut: k('scene.machine.zoomOut'),
-                    resetView: k('scene.machine.resetView'),
-                  }}
+                  labels={machineLabels}
                 />
               </MotionBudget.Provider>
             </div>
