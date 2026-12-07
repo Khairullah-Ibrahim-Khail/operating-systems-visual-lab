@@ -240,6 +240,8 @@ export default function DeadlockLab() {
                   no: k('scene.no'),
                   broken: k('scene.broken'),
                   verdict: { deadlock: k('scene.verdict.deadlock'), cycle: k('scene.verdict.cycle'), none: k('scene.verdict.none') },
+                  allocKey: k('scene.holdsKey'),
+                  reqKey: k('scene.waitsKey'),
                 }}
               />
             </div>
