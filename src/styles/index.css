@@ -49,6 +49,12 @@
   --xbg: #f7f9fe;
   --select: #e11d48;
   --play: #1d3fbf;
+
+  /* Lab phases: one colour per phase, used in tabs, model, particles and the cycle strip */
+  --ph1: #0284c7;
+  --ph2: #d97706;
+  --ph3: #dc2626;
+  --ph4: #475569;
 }
 
 .dark {
@@ -83,6 +89,11 @@
   --xbg: #0b1020;
   --select: #fb7185;
   --play: #4f7cff;
+
+  --ph1: #38bdf8;
+  --ph2: #fbbf24;
+  --ph3: #f87171;
+  --ph4: #a5b4cf;
 }
 
 @theme inline {
@@ -192,4 +203,27 @@ body {
   background: var(--surface-2);
   padding: 0.1em 0.35em;
   border-radius: 4px;
+}
+
+/* Hover card on the 3D lab parts. */
+.xl-hover-head {
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+.xl-hover-busy,
+.xl-hover-idle {
+  margin-top: 5px;
+  font-weight: 600;
+}
+.xl-hover-busy {
+  color: var(--ph3);
+}
+.xl-hover-busy::before {
+  content: '● ';
+}
+.xl-hover-idle {
+  color: var(--ink-soft, #64748b);
+}
+.xl-hover-idle::before {
+  content: '○ ';
 }

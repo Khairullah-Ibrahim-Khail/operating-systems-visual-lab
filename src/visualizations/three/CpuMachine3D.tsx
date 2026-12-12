@@ -99,14 +99,25 @@ interface Props {
 }
 
 /** True when the browser can create a WebGL context. */
+let webglSupport: boolean | undefined;
+/**
+ * Whether this browser can draw WebGL. Checked once: every check opens a WebGL context, and a
+ * browser keeps only about 16 alive, dropping the oldest. Calling this on every render while a lab
+ * plays used to drop the 3D machine's own context, leaving a blank or black stage.
+ */
 export function canUseWebGL(): boolean {
   if (typeof window === 'undefined' || /jsdom/i.test(navigator.userAgent)) return false;
+  if (webglSupport !== undefined) return webglSupport;
   try {
     const c = document.createElement('canvas');
-    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+    const gl = (c.getContext('webgl2') || c.getContext('webgl')) as WebGLRenderingContext | null;
+    webglSupport = !!gl;
+    // Give the test context back at once.
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
   } catch {
-    return false;
+    webglSupport = false;
   }
+  return webglSupport;
 }
 
 // ---- Layout (world units; y is up). Components keep their size; the board gives them room. ----

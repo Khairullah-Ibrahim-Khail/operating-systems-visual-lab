@@ -32,6 +32,28 @@ describe('motion helpers', () => {
     expect(m.active).toBe(false);
   });
 
+  it('samples past and future positions for a trail without moving the object', () => {
+    const m = new Mover<string>();
+    m.go([{ path: [v(0), v(10)], data: 'out' }, { path: [v(10), v(0)], data: 'back' }], 1000, 0);
+    expect(m.totalMs).toBe(1000);
+    m.tick(250);
+    const head = m.pos.clone();
+    const p = new THREE.Vector3();
+    expect(m.sample(m.elapsed(250), p)?.data).toBe('out');
+    expect(p.distanceTo(head)).toBeLessThan(1e-9);
+    // A dot 100 ms behind is nearer the start; sampling did not move the object.
+    m.sample(150, p);
+    expect(p.x).toBeLessThan(head.x);
+    expect(m.pos.equals(head)).toBe(true);
+    // Before the start it waits at the start; after the end it rests at the end of the last leg.
+    m.sample(-50, p);
+    expect(p.x).toBe(0);
+    expect(m.sample(5000, p)?.data).toBe('back');
+    expect(p.x).toBeCloseTo(0);
+    expect(m.sample(750, p)?.data).toBe('back');
+    expect(m.elapsed(0, 0.5)).toBe(500);
+  });
+
   it('continues from where it is when a new step arrives mid-flight', () => {
     const m = new Mover<string>();
     m.go([{ path: [v(0), v(10)], data: 'a' }], 1000, 0);

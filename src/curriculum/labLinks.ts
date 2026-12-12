@@ -35,8 +35,6 @@ const MEMORY: Record<string, string> = {
   "m08-inverted-page-tables": "mode=ptables&sub=inverted",
   "m08-segmentation": "mode=binding&sub=segmentation",
   "m08-segmentation-paging": "mode=binding&sub=segmentation",
-  "m08-tlb": "mode=translate",
-  "m08-address-translation": "mode=translate",
   "m08-swapping": "mode=binding&sub=swapping",
   "m08-buddy-slab": "mode=kalloc",
   // Module 9 — virtual memory
@@ -268,11 +266,18 @@ const BOOT: Record<string, string> = {
   "m01-kernel-init": "scenario=uefi-linux&step=10",
 };
 
+/** Address-translation lab: the first page-table read, and the first TLB hit, of the default run. */
+const TRANSLATION: Record<string, string> = {
+  "m08-address-translation": "step=4",
+  "m08-tlb": "step=16",
+};
+
 const LINKS: Record<string, Record<string, string>> = {
   boot: BOOT,
   threads: THREADS,
   "cpu-architecture": ARCH,
   memory: MEMORY,
+  "address-translation": TRANSLATION,
   "cpu-scheduling": CPU,
   "realtime-scheduling": REALTIME,
   "process-lifecycle": PROCESS,

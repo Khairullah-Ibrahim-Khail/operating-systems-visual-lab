@@ -510,7 +510,7 @@ export default function MemoryLab() {
         ["fetch", "read", "write"].map((o) => [o, k(`vm.dia.op.${o}`)]),
       ),
       packet: Object.fromEntries(
-        ["pte", "fault", "newTable", "zeros", "map", "page", "drop"].map(
+        ["pte", "fault", "newTable", "zeros", "map", "page", "drop", "doorbell"].map(
           (o) => [o, k(`vm.dia.packet.${o}`)],
         ),
       ) as {
@@ -521,6 +521,7 @@ export default function MemoryLab() {
         map: string;
         page: string;
         drop: string;
+        doorbell: string;
       },
       hint: k("vm.dia.hint"),
       regs: k("vm.dia.regs"),
@@ -1060,6 +1061,8 @@ export default function MemoryLab() {
       offset: `0x${ts.offset.toString(16)}`,
       type: ts.data.type ? vk(`faultType.${ts.data.type}`) : "",
       cached: ts.data.cached ?? "",
+      tlb: ts.data.tlb ?? "",
+      reason: ts.data.reason ?? "",
     };
     const variant =
       ts.kind === "walk"
@@ -1070,7 +1073,11 @@ export default function MemoryLab() {
           : "missing"
         : ts.kind === "reclaim"
           ? String(ts.data.action)
-          : "body";
+          : ts.kind === "fault" && ts.data.type === "segv"
+            ? "segv"
+            : ts.kind === "nvmeSubmit" || ts.kind === "irq"
+              ? String(ts.data.op)
+              : "body";
     if (ts.kind === "reclaim") d.region = vk(`region.${ts.data.region}`);
     const body = [vk(`step.${ts.kind}.${variant}`, d)];
     // Where the read was found in the cache hierarchy (page-table entries, instructions and data all go through it).
@@ -1090,7 +1097,7 @@ export default function MemoryLab() {
       body.push(k("vm.cache.dma"));
     return {
       title: vk(
-        `kind.${ts.kind}${ts.kind === "fault" ? (ts.data.major ? "Major" : "Minor") : ""}`,
+        `kind.${ts.kind}${ts.kind === "fault" ? (ts.data.type === "segv" ? "Segv" : ts.data.major ? "Major" : "Minor") : ""}`,
       ),
       body,
     };

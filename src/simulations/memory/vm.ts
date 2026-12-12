@@ -13,6 +13,20 @@
  * When no frame is free the kernel reclaims the least recently used process page: a clean file
  * page is dropped (it can be re-read from its file), an anonymous page is written to swap. The TLB
  * entry of an evicted page is invalidated.
+ *
+ * TLBs: an L1 instruction TLB and an L1 data TLB sit in front of a unified second-level TLB (STLB).
+ * A walk fills the STLB and the L1 TLB of the access's kind; an STLB hit refills the L1 TLB.
+ *
+ * Entry bits: every entry has Present, Writable, User, No-execute, Accessed and Dirty. A leaf takes
+ * its rights from its region (r-x code, rw- heap). Before an access completes the CPU checks them:
+ * a write to a read-only page or an instruction fetch from a no-execute page is a protection
+ * fault, and the kernel ends the access (Linux: SIGSEGV; Windows: access violation). The first
+ * write to a clean page sets the Dirty bit in the page-table entry, even after a TLB hit.
+ *
+ * SSD transfers (NVMe): the kernel puts a command in the submission queue and writes the SSD's
+ * doorbell register; the SSD copies the 4 KiB page by DMA (through the PCIe root port and the
+ * memory controller, without the CPU); then it raises an MSI-X interrupt, and the kernel wakes the
+ * process that was sleeping on the page.
  */
 
 export type VmOs = "linux" | "windows";
@@ -47,12 +61,35 @@ export interface Pte {
   present: boolean;
   frame?: number;
   swapSlot?: number;
+  /** Writable, User, No-execute, Accessed, Dirty. */
+  w?: boolean;
+  u?: boolean;
+  nx?: boolean;
+  a?: boolean;
+  d?: boolean;
 }
+
+/** One cached translation, with the rights the CPU checks on a hit. */
+export interface TlbEntry {
+  vpn: number;
+  frame: number;
+  w: boolean;
+  nx: boolean;
+  d: boolean;
+}
+
+/** Entries per L1 TLB. Real CPUs: 64–128 (and 1,536–2,048 in the STLB); tiny here so misses show. */
+export const L1_TLB_SIZE = 1;
 
 export type VmKind =
   | "access"
   | "tlbHit"
   | "tlbMiss"
+  | "stlbHit"
+  | "stlbMiss"
+  | "adSet"
+  | "nvmeSubmit"
+  | "irq"
   | "walk"
   | "pwcHit"
   | "fault"
@@ -84,7 +121,11 @@ export interface VmStep {
   /** Fault type, reclaim action, region. */
   data: Record<string, string | number>;
   frames: Frame[];
-  tlb: Array<{ vpn: number; frame: number }>;
+  /** Second-level TLB (STLB), most recent first. */
+  tlb: TlbEntry[];
+  /** L1 instruction TLB and L1 data TLB, most recent first. */
+  itlb: TlbEntry[];
+  dtlb: TlbEntry[];
   /** Per page of every region: where it is now. */
   pages: Array<{
     region: string;
@@ -95,7 +136,11 @@ export interface VmStep {
   swap: number[];
   stats: {
     accesses: number;
+    /** All TLB hits (L1 or STLB). */
     tlbHits: number;
+    stlbHits: number;
+    /** Protection faults that ended an access. */
+    segv: number;
     minor: number;
     major: number;
     swapOuts: number;
@@ -202,11 +247,28 @@ export function runVm(setup: VmSetup): VmStep[] {
   }
   const tables: Record<number, Record<number, Pte>> = { [cr3]: {} };
   const swap: number[] = []; // vpn per swap slot
-  const tlb: Array<{ vpn: number; frame: number }> = [];
+  const tlb: TlbEntry[] = []; // STLB
+  const itlb: TlbEntry[] = [];
+  const dtlb: TlbEntry[] = [];
+  /** Puts an entry first in a TLB (LRU), dropping its old copy and the least recently used one. */
+  const putFirst = (list: TlbEntry[], e: TlbEntry, max: number) => {
+    const i = list.findIndex((x) => x.vpn === e.vpn);
+    if (i >= 0) list.splice(i, 1);
+    list.unshift(e);
+    if (list.length > max) list.pop();
+  };
+  const dropVpn = (vpn: number) => {
+    for (const list of [tlb, itlb, dtlb]) {
+      const i = list.findIndex((e) => e.vpn === vpn);
+      if (i >= 0) list.splice(i, 1);
+    }
+  };
   const touched = new Set<number>(); // anonymous pages that have contents (in RAM or swap)
   const stats = {
     accesses: 0,
     tlbHits: 0,
+    stlbHits: 0,
+    segv: 0,
     minor: 0,
     major: 0,
     swapOuts: 0,
@@ -262,6 +324,7 @@ export function runVm(setup: VmSetup): VmStep[] {
     `${level}:${idx.slice(0, 5 - level).join(".")}`;
   const steps: VmStep[] = [];
   let clock = 0;
+  const bits = (e: Pte) => ({ w: e.w ? 1 : 0, u: e.u ? 1 : 0, nx: e.nx ? 1 : 0, a: e.a ? 1 : 0, d: e.d ? 1 : 0 });
 
   const vmaOf = (vpn: number) =>
     setup.vmas.find(
@@ -337,6 +400,8 @@ export function runVm(setup: VmSetup): VmStep[] {
         data: {},
         frames: copy(frames),
         tlb: copy(tlb),
+        itlb: copy(itlb),
+        dtlb: copy(dtlb),
         pages: pagesView(),
         swap: [...swap],
         stats: { ...stats },
@@ -361,8 +426,7 @@ export function runVm(setup: VmSetup): VmStep[] {
       const pte = leafOf(v.vpn!)!;
       pte.present = false;
       delete pte.frame;
-      const ti = tlb.findIndex((e) => e.vpn === v.vpn);
-      if (ti >= 0) tlb.splice(ti, 1);
+      dropVpn(v.vpn!);
       // A dropped file page leaves the page cache too; it will be read from its file again.
       cached.delete(v.vpn!);
       let action: "drop" | "swapOut" = "drop";
@@ -371,6 +435,7 @@ export function runVm(setup: VmSetup): VmStep[] {
         swap.push(v.vpn!);
         pte.swapSlot = swap.length - 1;
         stats.swapOuts++;
+        push("nvmeSubmit", { frame: i, data: { op: "write", slot: pte.swapSlot } });
       }
       frames[i] = { kind: "free", lastUse: -1 };
       invalidate(i);
@@ -380,30 +445,72 @@ export function runVm(setup: VmSetup): VmStep[] {
         frame: i,
         data: { action, victim: v.vpn! * PAGE, region: vv.name },
       });
+      if (action === "swapOut") push("irq", { frame: i, data: { vector: "MSI-X", op: "write" } });
       f = i;
       return f;
     };
 
+    /** Rights check on a translation: a forbidden access is a protection fault (SIGSEGV). */
+    const denied = (w: boolean, nx: boolean): "write" | "nx" | null =>
+      op === "write" && !w ? "write" : op === "fetch" && nx ? "nx" : null;
+    const segv = (reason: string, level?: number) => {
+      stats.segv++;
+      cr2 = va;
+      push("fault", { level, data: { type: "segv", reason, major: 0, region: vma.name } });
+    };
+    /** The data access itself, after a translation was found. */
+    const finish = (frame: number) => {
+      const pa = frame * PAGE + offset;
+      push("physical", {
+        frame,
+        pa,
+        cache: lookup(pa, op === "fetch" ? "i" : "d", op === "fetch" ? "fetch" : "data"),
+      });
+    };
+    /** First write through a clean translation: the CPU sets the Dirty bit in the PTE. */
+    const markDirty = (e: TlbEntry) => {
+      if (op !== "write" || e.d) return;
+      const p = pathNow();
+      const pte = leafOf(vpn)!;
+      pte.d = true;
+      e.d = true;
+      push("adSet", {
+        frame: p[3] ?? undefined,
+        data: { a: 1, d: 1 },
+        cache: lookup(p[3]! * PAGE + idx[3] * 8, "d", "pte"),
+      });
+    };
+
     push("access", { data: { region: vma.name } });
-    const hit = tlb.find((e) => e.vpn === vpn);
-    if (hit) {
+    const l1 = op === "fetch" ? itlb : dtlb;
+    const l1Name = op === "fetch" ? "L1i" : "L1d";
+    const l1Hit = l1.find((e) => e.vpn === vpn);
+    const sHit = l1Hit ? undefined : tlb.find((e) => e.vpn === vpn);
+    const hit = l1Hit ?? sHit;
+    if (l1Hit) {
       stats.tlbHits++;
-      tlb.splice(tlb.indexOf(hit), 1);
-      tlb.unshift(hit);
-      frames[hit.frame].lastUse = clock;
-      push("tlbHit", { frame: hit.frame });
-      {
-        const pa = hit.frame * PAGE + offset;
-        const c = lookup(
-          pa,
-          op === "fetch" ? "i" : "d",
-          op === "fetch" ? "fetch" : "data",
-        );
-        push("physical", { frame: hit.frame, pa, cache: c });
+      putFirst(l1, l1Hit, L1_TLB_SIZE);
+      frames[l1Hit.frame].lastUse = clock;
+      push("tlbHit", { frame: l1Hit.frame, data: { tlb: l1Name } });
+    } else {
+      push("tlbMiss", { data: { tlb: l1Name } });
+      if (sHit) {
+        stats.tlbHits++;
+        stats.stlbHits++;
+        putFirst(tlb, sHit, setup.tlbSize);
+        putFirst(l1, sHit, L1_TLB_SIZE);
+        frames[sHit.frame].lastUse = clock;
+        push("stlbHit", { frame: sHit.frame, data: { tlb: "STLB" } });
       }
+    }
+    if (hit) {
+      const no = denied(hit.w, hit.nx);
+      if (no) return segv(no);
+      markDirty(hit);
+      finish(hit.frame);
       return;
     }
-    push("tlbMiss");
+    push("stlbMiss", { data: { tlb: "STLB" } });
 
     // Hardware page walk
     let t = cr3;
@@ -430,7 +537,7 @@ export function runVm(setup: VmSetup): VmStep[] {
       push("walk", {
         level,
         frame: t,
-        data: { index: idx[l], present: e?.present ? 1 : 0 },
+        data: { index: idx[l], present: e?.present ? 1 : 0, ...(e?.present ? bits(e) : {}) },
         cache: c,
       });
       if (!e?.present) {
@@ -442,7 +549,10 @@ export function runVm(setup: VmSetup): VmStep[] {
     }
 
     if (faultLevel) {
-      // Page fault: the kernel creates missing tables, then provides the page.
+      // Page fault. The kernel first checks the region allows this kind of access.
+      const allowed = op === "write" ? vma.perm[1] === "w" : op === "fetch" ? vma.perm[2] === "x" : vma.perm[0] === "r";
+      if (!allowed) return segv(op === "write" ? "write" : op === "fetch" ? "nx" : "read", faultLevel);
+      // Then it creates missing tables and provides the page.
       const pte = leafOf(vpn);
       const swapped = pte?.swapSlot !== undefined;
       const cacheFrame = vma.kind === "file" ? cached.get(vpn) : undefined;
@@ -472,7 +582,8 @@ export function runVm(setup: VmSetup): VmStep[] {
           frames[f] = { kind: "table", level: level - 1, lastUse: clock };
           tables[f] = {};
           invalidate(f);
-          e = { present: true, frame: f };
+          // Upper-level entries allow everything; the leaf decides (Linux _PAGE_TABLE: P, RW, US, A, D).
+          e = { present: true, frame: f, w: true, u: true, nx: false, a: true, d: true };
           tables[table][idx[l]] = e;
           push("allocTable", { level: level - 1, frame: f });
         }
@@ -496,50 +607,42 @@ export function runVm(setup: VmSetup): VmStep[] {
         if (type === "zeroFill") push("zeroFill", { frame });
         else if (type === "readFile") {
           cached.set(vpn, frame);
+          push("nvmeSubmit", { frame, data: { op: "read", file: vma.file ?? "" } });
           push("readFile", { frame, data: { file: vma.file ?? "" } });
+          push("irq", { frame, data: { vector: "MSI-X", op: "read" } });
         } else {
           const slot = tables[table][idx[3]]?.swapSlot ?? swap.indexOf(vpn);
+          push("nvmeSubmit", { frame, data: { op: "read", slot } });
           if (slot >= 0) swap[slot] = -1;
           push("swapIn", { frame, data: { slot } });
+          push("irq", { frame, data: { vector: "MSI-X", op: "read" } });
         }
       }
       if (vma.kind === "anon") touched.add(vpn);
-      tables[table][idx[3]] = { present: true, frame };
-      push("pteSet", { frame });
+      // The leaf takes its rights from the region; the access that faulted sets Accessed (and Dirty).
+      const leaf: Pte = { present: true, frame, w: vma.perm[1] === "w", u: true, nx: vma.perm[2] !== "x", a: true, d: op === "write" };
+      tables[table][idx[3]] = leaf;
+      push("pteSet", { frame, data: bits(leaf) });
       // The faulting instruction is restarted; this time the walk succeeds.
-      tlb.unshift({ vpn, frame });
-      if (tlb.length > setup.tlbSize) tlb.pop();
+      const entry: TlbEntry = { vpn, frame, w: !!leaf.w, nx: !!leaf.nx, d: !!leaf.d };
+      putFirst(tlb, entry, setup.tlbSize);
+      putFirst(l1, entry, L1_TLB_SIZE);
       push("tlbFill", { frame });
-      {
-        const pa = frame * PAGE + offset;
-        push("physical", {
-          frame,
-          pa,
-          cache: lookup(
-            pa,
-            op === "fetch" ? "i" : "d",
-            op === "fetch" ? "fetch" : "data",
-          ),
-        });
-      }
+      finish(frame);
       return;
     }
+    // The walk found the page. The MMU sets Accessed (and Dirty on a write) as it goes.
+    const leaf = leafOf(vpn)!;
+    const no = denied(!!leaf.w, !!leaf.nx);
+    if (no) return segv(no);
+    leaf.a = true;
+    if (op === "write") leaf.d = true;
     frames[t].lastUse = clock;
-    tlb.unshift({ vpn, frame: t });
-    if (tlb.length > setup.tlbSize) tlb.pop();
+    const entry: TlbEntry = { vpn, frame: t, w: !!leaf.w, nx: !!leaf.nx, d: !!leaf.d };
+    putFirst(tlb, entry, setup.tlbSize);
+    putFirst(l1, entry, L1_TLB_SIZE);
     push("tlbFill", { frame: t });
-    {
-      const pa = t * PAGE + offset;
-      push("physical", {
-        frame: t,
-        pa,
-        cache: lookup(
-          pa,
-          op === "fetch" ? "i" : "d",
-          op === "fetch" ? "fetch" : "data",
-        ),
-      });
-    }
+    finish(t);
   });
   return steps;
 }

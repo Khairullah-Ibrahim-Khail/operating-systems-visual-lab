@@ -18,7 +18,8 @@ describe("Memory lab", () => {
       target: { value: "translate" },
     });
     expect(screen.getByText("$ cat /proc/4242/maps")).toBeTruthy();
-    for (let i = 0; i < 4; i++)
+    // access → L1 TLB miss → second-level TLB miss → walk (PML4 not present) → page fault
+    for (let i = 0; i < 5; i++)
       fireEvent.click(screen.getByRole("button", { name: "Next step" }));
     expect(
       screen.getByRole("heading", { name: "Page fault (major)" }),

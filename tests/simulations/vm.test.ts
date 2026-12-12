@@ -30,20 +30,25 @@ describe("Linux virtual memory", () => {
   const at = (n: number) => st.filter((s) => s.n === n);
 
   it("first code fetch: TLB miss, walk stops at PML4, major fault reads the program file", () => {
+    // L1 iTLB miss, then the second-level TLB (STLB) misses too; the major fault is an NVMe read:
+    // the kernel rings the SSD's doorbell, the SSD copies the page by DMA, an MSI-X interrupt says done.
     expect(at(0).map((s) => s.kind)).toEqual([
       "access",
       "tlbMiss",
+      "stlbMiss",
       "walk",
       "fault",
       "allocTable",
       "allocTable",
       "allocTable",
+      "nvmeSubmit",
       "readFile",
+      "irq",
       "pteSet",
       "tlbFill",
       "physical",
     ]);
-    expect(at(0)[3].data).toMatchObject({ type: "readFile", major: 1 });
+    expect(at(0)[4].data).toMatchObject({ type: "readFile", major: 1 });
     expect(
       at(0)
         .filter((s) => s.kind === "allocTable")
@@ -91,6 +96,7 @@ describe("Linux virtual memory", () => {
     expect(st.at(-1)!.stats).toMatchObject({
       accesses: 9,
       tlbHits: 3,
+      stlbHits: 1,
       minor: 3,
       major: 3,
       swapOuts: 1,
@@ -183,5 +189,120 @@ describe("caches and registers", () => {
     const stack = steps.find((s) => s.data.region === "stack")!;
     expect(stack.regs.base.name).toBe("RSP");
     expect(stack.regs.insn).toBe("mov [rsp], rax");
+  });
+});
+
+describe("TLB levels: L1 iTLB, L1 dTLB, second-level STLB", () => {
+  // Hand trace of the Linux scenario with 1-entry L1 TLBs and a 4-entry STLB (LRU, filled on a walk
+  // into the STLB and the L1 of the access's kind; an STLB hit refills the L1):
+  //   0 code p0 fetch  iTLB miss, STLB miss → walk           iTLB [c0]    STLB [c0]
+  //   1 code p0 fetch  iTLB hit
+  //   2 heap p0 write  dTLB miss, STLB miss → walk           dTLB [h0]    STLB [h0 c0]
+  //   3 libc    fetch  iTLB miss, STLB miss → walk           iTLB [lib]   STLB [lib h0 c0]
+  //   4 stack   write  dTLB miss, STLB miss → walk           dTLB [st]    STLB [st lib h0 c0]
+  //   5 code p0 fetch  iTLB miss (holds lib), STLB HIT → no walk; iTLB [c0]
+  //   6 code p1 fetch  miss, miss; heap p0 is swapped out → invalidated everywhere
+  //   7 stack   write  dTLB hit
+  //   8 heap p0 read   dTLB miss, STLB miss → walk → swap-in
+  const st = run("linux");
+  const at = (n: number) => st.filter((s) => s.n === n);
+
+  it("an STLB hit skips the walk and refills the L1 TLB", () => {
+    expect(at(5).map((s) => s.kind)).toEqual(["access", "tlbMiss", "stlbHit", "physical"]);
+    expect(at(5)[1].data.tlb).toBe("L1i");
+    const hit = at(5)[2];
+    expect(hit.itlb.map((e) => e.vpn)).toEqual([0x555555554]);
+  });
+
+  it("L1 hits use the TLB of the access's kind", () => {
+    expect(at(1)[1]).toMatchObject({ kind: "tlbHit", data: { tlb: "L1i" } });
+    expect(at(7)[1]).toMatchObject({ kind: "tlbHit", data: { tlb: "L1d" } });
+  });
+
+  it("sizes are kept and an evicted page is gone from every TLB", () => {
+    for (const s of st) {
+      expect(s.itlb.length).toBeLessThanOrEqual(1);
+      expect(s.dtlb.length).toBeLessThanOrEqual(1);
+      expect(s.tlb.length).toBeLessThanOrEqual(4);
+    }
+    const r = at(6).find((s) => s.kind === "reclaim")!;
+    const victim = Number(r.data.victim) / 4096;
+    for (const t of [r.itlb, r.dtlb, r.tlb]) expect(t.some((e) => e.vpn === victim)).toBe(false);
+  });
+});
+
+describe("NVMe read and write: doorbell, DMA, interrupt", () => {
+  const st = run("linux");
+  it("every SSD transfer is submitted, done by DMA and completed by an interrupt", () => {
+    st.forEach((s, i) => {
+      const dma = s.kind === "readFile" || s.kind === "swapIn" || (s.kind === "reclaim" && s.data.action === "swapOut");
+      if (!dma) return;
+      expect(st[i - 1]).toMatchObject({ kind: "nvmeSubmit", frame: s.frame, data: { op: s.kind === "reclaim" ? "write" : "read" } });
+      expect(st[i + 1]).toMatchObject({ kind: "irq", frame: s.frame, data: { vector: "MSI-X" } });
+    });
+    // 3 major faults read the SSD, 1 swap-out writes it.
+    expect(st.filter((s) => s.kind === "nvmeSubmit")).toHaveLength(4);
+    expect(st.filter((s) => s.kind === "irq")).toHaveLength(4);
+  });
+  it("a dropped clean page needs no I/O", () => {
+    const i = st.findIndex((s) => s.kind === "reclaim" && s.data.action === "drop");
+    expect(st[i - 1].kind).not.toBe("nvmeSubmit");
+    expect(st[i + 1].kind).not.toBe("irq");
+  });
+});
+
+describe("page-table entry bits and permission checks", () => {
+  const heap = { name: "heap", start: 0x555555559000, pages: 1, kind: "anon" as const, perm: "rw-" };
+  const code = { name: "code", start: 0x555555554000, pages: 1, kind: "file" as const, file: "/usr/bin/app", perm: "r-x" };
+  const go = (accesses: Array<{ va: number; op: "fetch" | "read" | "write" }>) =>
+    runVm({ os: "linux", vmas: [code, heap], frames: 12, tlbSize: 4, accesses });
+
+  it("the leaf entry takes its rights from the region: code is read-only and executable, heap is writable and no-execute", () => {
+    const st = go([
+      { va: 0x555555554000, op: "fetch" },
+      { va: 0x555555559000, op: "read" },
+    ]);
+    const pte = (n: number) => st.filter((s) => s.n === n && s.kind === "pteSet")[0].data;
+    expect(pte(0)).toMatchObject({ w: 0, u: 1, nx: 0, a: 1, d: 0 });
+    expect(pte(1)).toMatchObject({ w: 1, u: 1, nx: 1, a: 1, d: 0 });
+  });
+
+  it("the first write to a clean page sets the Dirty bit, even on a TLB hit", () => {
+    const st = go([
+      { va: 0x555555559000, op: "read" },
+      { va: 0x555555559008, op: "write" },
+      { va: 0x555555559010, op: "write" },
+    ]);
+    expect(st.filter((s) => s.n === 1).map((s) => s.kind)).toEqual(["access", "tlbHit", "adSet", "physical"]);
+    expect(st.find((s) => s.kind === "adSet")!.data).toMatchObject({ d: 1 });
+    // Once dirty, a later write needs nothing extra.
+    expect(st.filter((s) => s.n === 2).map((s) => s.kind)).toEqual(["access", "tlbHit", "physical"]);
+  });
+
+  it("writing to read-only code is a protection fault that ends the access (SIGSEGV)", () => {
+    const st = go([
+      { va: 0x555555554000, op: "fetch" },
+      { va: 0x555555554010, op: "write" },
+    ]);
+    const a1 = st.filter((s) => s.n === 1);
+    expect(a1.map((s) => s.kind)).toEqual(["access", "tlbMiss", "stlbHit", "fault"]);
+    expect(a1[3].data).toMatchObject({ type: "segv", reason: "write" });
+    expect(a1.some((s) => s.kind === "physical")).toBe(false);
+    expect(st.at(-1)!.stats.segv).toBe(1);
+  });
+
+  it("executing the no-execute heap is a protection fault too", () => {
+    const st = go([
+      { va: 0x555555559000, op: "write" },
+      { va: 0x555555559000, op: "fetch" },
+    ]);
+    const f = st.filter((s) => s.n === 1 && s.kind === "fault")[0];
+    expect(f.data).toMatchObject({ type: "segv", reason: "nx" });
+  });
+
+  it("a page never mapped with that right fails before any page is brought in", () => {
+    const st = go([{ va: 0x555555554000, op: "write" }]);
+    expect(st.map((s) => s.kind)).toEqual(["access", "tlbMiss", "stlbMiss", "walk", "fault"]);
+    expect(st.at(-1)!.data).toMatchObject({ type: "segv", reason: "write" });
   });
 });

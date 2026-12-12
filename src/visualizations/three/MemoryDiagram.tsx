@@ -61,6 +61,7 @@ export interface MemoryDiagramLabels extends Pick<
     map: string;
     page: string;
     drop: string;
+    doorbell: string;
   };
   regs: string;
   hit: string;
@@ -122,6 +123,11 @@ function eventOf(s: VmStep): EventKind {
     tlbHit: "run",
     physical: "run",
     tlbMiss: "decision",
+    stlbHit: "run",
+    stlbMiss: "decision",
+    adSet: "decision",
+    nvmeSubmit: "io",
+    irq: "interrupt",
     walk: "decision",
     pwcHit: "decision",
     tlbFill: "decision",
@@ -727,7 +733,20 @@ export function MemoryDiagram({ step, frameCount, labels, freeze }: Props) {
             break;
           case "tlbHit":
           case "tlbMiss":
+          case "stlbHit":
+          case "stlbMiss":
+          case "adSet":
             lit.add("mmu");
+            break;
+          case "nvmeSubmit":
+            // The kernel writes the SSD's doorbell register over PCIe.
+            lit.add("handler").add("imc").add("link:pcie").add("ssd");
+            path = [node("imc"), ...lift("pcie"), node("ssd")];
+            ptext = Lc.packet.doorbell;
+            break;
+          case "irq":
+            // The SSD's MSI-X interrupt tells the CPU the transfer is done.
+            lit.add("ssd").add("link:irq").add("cpu").add("handler");
             break;
           case "walk": {
             // The MMU reads one 8-byte entry of this table; the read goes through the data caches.
@@ -773,16 +792,14 @@ export function MemoryDiagram({ step, frameCount, labels, freeze }: Props) {
             break;
           case "readFile":
           case "swapIn":
-            // DMA into the frame, then the NVMe controller's completion interrupt to the CPU.
+            // DMA into the frame; the completion interrupt is its own step.
             lit
               .add("handler")
               .add("ssd")
               .add("link:pcie")
               .add("imc")
               .add("link:mem")
-              .add("ram")
-              .add("link:irq")
-              .add("cpu");
+              .add("ram");
             path = [
               node("ssd"),
               ...lift("pcie"),

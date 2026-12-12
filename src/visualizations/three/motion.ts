@@ -96,6 +96,35 @@ export class Mover<T> {
     this.pos.copy(this.legs[0].path[0]);
   }
 
+  /** Total time of the current chain in ms (0 when idle). */
+  get totalMs() {
+    return this.legs.reduce((a, l) => a + l.ms, 0);
+  }
+
+  /** Time into the chain at `now` (or at fraction `freeze`), without changing any state. */
+  elapsed(now = performance.now(), freeze?: number) {
+    return freeze !== undefined ? freeze * this.totalMs : now - this.start;
+  }
+
+  /**
+   * Where the object was (or will be) at time `t` into the chain, clamped to the chain's ends,
+   * and which leg that is. Used to draw a trail of dots behind the moving object.
+   */
+  sample(t: number, out: THREE.Vector3): Leg<T> | null {
+    if (!this.legs.length) return null;
+    let r = Math.max(0, t);
+    for (const leg of this.legs) {
+      if (r <= leg.ms) {
+        out.copy(along(leg.path, easeInOut(r / leg.ms)));
+        return leg;
+      }
+      r -= leg.ms;
+    }
+    const last = this.legs[this.legs.length - 1];
+    out.copy(last.path[last.path.length - 1]);
+    return last;
+  }
+
   /**
    * Advances to time `now` (or to the fixed fraction `freeze` of the whole chain, for screenshots).
    * Returns the current leg, or null when the chain is finished.
