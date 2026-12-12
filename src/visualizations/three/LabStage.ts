@@ -137,6 +137,8 @@ export class LabStage {
   private stepAt = performance.now();
   private fitLater = false;
   private userMoved = false;
+  /** Set after the first fit: later fits glide instead of jumping. */
+  private fittedOnce = false;
   private introT0 = -1;
   private labelW = 150;
   /** Width of each label (by callout id), and of each label column as last laid out. */
@@ -174,6 +176,8 @@ export class LabStage {
     this.dom = dom;
     this.get = get;
     this.dark = config.dark;
+    // Development only: lets the screenshot probe read the camera (never in the built site).
+    if (import.meta.env.DEV) (window as unknown as { __osvlStage?: LabStage }).__osvlStage = this;
     this.flat = config.flat;
     this.palette = PALETTES[config.dark ? 'dark' : 'light'];
     this.rk = makeRealKit(config.dark);
@@ -359,6 +363,17 @@ export class LabStage {
     this.fitLater = true;
   }
 
+  /**
+   * The camera shows the whole machine and is not moving. While it follows the data, labels change
+   * sides as parts move on screen; re-fitting for that would make the view hunt in and out.
+   */
+  private atRest() {
+    const { camera, controls, fitted } = this;
+    if (!this.fittedOnce || this.userMoved) return true;
+    const d = camera.position.distanceTo(controls.target);
+    return controls.target.distanceTo(fitted.target) < fitted.dist * 0.01 && Math.abs(d - fitted.dist) < fitted.dist * 0.01;
+  }
+
   /** Called by the view on every input change, before the lab's own update. */
   sync() {
     this.measureLabels();
@@ -506,7 +521,7 @@ export class LabStage {
       colL = Math.min(widest('left') + 6, w * 0.32);
       colR = Math.min(widest('right') + 6, w * 0.32);
       const prev = this.sideW;
-      if (layers.labels && (!prev || Math.abs(prev.l - colL) > 4 || Math.abs(prev.r - colR) > 4)) {
+      if (layers.labels && this.atRest() && (!prev || Math.abs(prev.l - colL) > 4 || Math.abs(prev.r - colR) > 4)) {
         this.sideW = { l: colL, r: colR };
         this.fitLater = true;
       }
@@ -625,9 +640,14 @@ export class LabStage {
     const cyN = 1 - (2 * (top + 8 + freeH / 2)) / h;
     const pts = this.bounds();
     const v = new THREE.Vector3();
-    // Keep the current viewing direction; only the distance and the centre change.
-    const dir = camera.position.clone().sub(controls.target).normalize();
-    const target = controls.target.clone();
+    // Fit from the resting view, not from wherever the follow camera has glided to: otherwise every
+    // refit during play starts somewhere else and the framing creeps in and out. After the first fit,
+    // the camera is put back and the loop glides to the new framing instead of jumping there.
+    const fromRest = this.fittedOnce && !this.userMoved;
+    const keepPos = camera.position.clone();
+    const keepTarget = controls.target.clone();
+    const dir = fromRest ? fitted.dir.clone() : camera.position.clone().sub(controls.target).normalize();
+    const target = fromRest ? fitted.target.clone() : controls.target.clone();
     // Screen extents of the model with the camera `d` away, or null if any corner is not in view.
     const extents = (d: number) => {
       camera.position.copy(target).addScaledVector(dir, d);
@@ -680,6 +700,14 @@ export class LabStage {
     fitted.dir.copy(dir);
     // The orbit limits must follow the fitted distance, or controls.update() pulls the camera back in.
     controls.minDistance = dist * 0.35;
+    const { freeze, layers } = this.get();
+    if (fromRest && freeze === undefined && !layers.orbit) {
+      camera.position.copy(keepPos);
+      controls.target.copy(keepTarget);
+      camera.lookAt(keepTarget);
+      camera.updateMatrixWorld();
+    }
+    this.fittedOnce = true;
     controls.maxDistance = dist * 1.8;
     if (![camera.position.x, camera.position.y, camera.position.z, target.x, target.y, target.z].every(Number.isFinite)) {
       camera.position.copy(this.home);
