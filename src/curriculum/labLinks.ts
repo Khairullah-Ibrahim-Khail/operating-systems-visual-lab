@@ -54,14 +54,6 @@ const MEMORY: Record<string, string> = {
   "m09-mfu": "mode=replace&rc=theory&algo=mfu",
   "m09-beladys-anomaly":
     "mode=replace&rc=theory&algo=fifo&preset=belady&frames=4",
-  "m09-working-sets": "mode=ws&sub=wset",
-  "m09-locality": "mode=ws&sub=locality",
-  "m09-thrashing": "mode=ws&sub=thrashing&n=8",
-  "m09-pff": "mode=ws&sub=pff",
-  "m09-frame-allocation": "mode=ws&sub=thrashing&policy=proportional",
-  "m09-global-replacement": "mode=ws&sub=thrashing&policy=global",
-  "m09-local-replacement": "mode=ws&sub=thrashing&policy=equal",
-  "m09-prepaging": "mode=ws&sub=prepage",
 };
 
 const CPU: Record<string, string> = {
@@ -276,6 +268,17 @@ const TRANSLATION: Record<string, string> = {
  * Paging lab: each subtopic opens its algorithm at the moment that shows it (`at` = the first
  * step of that kind in the run), so the links stay right when the run changes.
  */
+const THRASHING: Record<string, string> = {
+  "m09-locality": "policy=global&n=1&frames=6",
+  "m09-working-sets": "policy=ws&n=4&at=trim",
+  "m09-thrashing": "policy=global&n=6&at=idle",
+  "m09-pff": "policy=pff&n=4&at=grow",
+  "m09-frame-allocation": "policy=proportional&n=4&at=fault",
+  "m09-global-replacement": "policy=global&n=4&at=fault",
+  "m09-local-replacement": "policy=equal&n=4&at=fault",
+  "m09-prepaging": "policy=global&n=2&prepage=1&at=readStart",
+};
+
 const PAGING: Record<string, string> = {
   "m09-demand-paging": "algo=fifo&step=1",
   "m09-page-faults": "algo=fifo&at=fault",
@@ -298,6 +301,7 @@ const LINKS: Record<string, Record<string, string>> = {
   memory: MEMORY,
   "address-translation": TRANSLATION,
   paging: PAGING,
+  thrashing: THRASHING,
   "cpu-scheduling": CPU,
   "realtime-scheduling": REALTIME,
   "process-lifecycle": PROCESS,
