@@ -268,6 +268,11 @@ const TRANSLATION: Record<string, string> = {
  * Paging lab: each subtopic opens its algorithm at the moment that shows it (`at` = the first
  * step of that kind in the run), so the links stay right when the run changes.
  */
+const SHARING: Record<string, string> = {
+  "m09-copy-on-write": "scenario=fork&at=protFault",
+  "m09-memory-mapped-files": "scenario=mmap&at=majorFault",
+};
+
 const THRASHING: Record<string, string> = {
   "m09-locality": "policy=global&n=1&frames=6",
   "m09-working-sets": "policy=ws&n=4&at=trim",
@@ -280,6 +285,7 @@ const THRASHING: Record<string, string> = {
 };
 
 const PAGING: Record<string, string> = {
+  "m09-fundamentals": "algo=lru&step=1",
   "m09-demand-paging": "algo=fifo&step=1",
   "m09-page-faults": "algo=fifo&at=fault",
   "m09-page-fault-handling": "algo=fifo&at=readSubmit",
@@ -302,6 +308,7 @@ const LINKS: Record<string, Record<string, string>> = {
   "address-translation": TRANSLATION,
   paging: PAGING,
   thrashing: THRASHING,
+  sharing: SHARING,
   "cpu-scheduling": CPU,
   "realtime-scheduling": REALTIME,
   "process-lifecycle": PROCESS,
