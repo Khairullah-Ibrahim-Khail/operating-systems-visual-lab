@@ -81,6 +81,11 @@ export const LABS: readonly LabDefinition[] = [
     messages: 'lab.sh',
     component: lazy(() => import('@/labs/sharing/SharingLab')),
   },
+  {
+    id: 'contiguous',
+    messages: 'lab.ct',
+    component: lazy(() => import('@/labs/contiguous/ContiguousLab')),
+  },
 ];
 
 export const IMPLEMENTED_LAB_IDS: ReadonlySet<string> = new Set(LABS.map((l) => l.id));

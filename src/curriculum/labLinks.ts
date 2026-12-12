@@ -18,16 +18,6 @@ const MEMORY: Record<string, string> = {
   "m08-execution-time-binding": "mode=binding&sub=binding&step=5",
   "m08-relocation": "mode=binding&sub=protection",
   "m08-protection": "mode=binding&sub=protection",
-  "m08-contiguous": "mode=allocate",
-  "m08-fixed-partitioning": "mode=allocate&part=fixed",
-  "m08-variable-partitioning": "mode=allocate&part=variable",
-  "m08-first-fit": "mode=allocate&fit=first",
-  "m08-best-fit": "mode=allocate&fit=best",
-  "m08-worst-fit": "mode=allocate&fit=worst",
-  "m08-next-fit": "mode=allocate&fit=next",
-  "m08-internal-fragmentation": "mode=allocate&part=fixed",
-  "m08-external-fragmentation": "mode=allocate&set=fragmentation",
-  "m08-compaction": "mode=allocate&set=fragmentation",
   "m08-paging": "mode=translate",
   "m08-page-tables": "mode=translate",
   "m08-multilevel-page-tables": "mode=ptables&sub=multilevel",
@@ -268,6 +258,19 @@ const TRANSLATION: Record<string, string> = {
  * Paging lab: each subtopic opens its algorithm at the moment that shows it (`at` = the first
  * step of that kind in the run), so the links stay right when the run changes.
  */
+const CONTIGUOUS: Record<string, string> = {
+  "m08-contiguous": "scenario=textbook&fit=first&at=examine",
+  "m08-fixed-partitioning": "scenario=fixed&fit=best&at=place",
+  "m08-variable-partitioning": "scenario=textbook&fit=first&at=place",
+  "m08-first-fit": "scenario=textbook&fit=first&at=examine",
+  "m08-best-fit": "scenario=textbook&fit=best&at=examine",
+  "m08-worst-fit": "scenario=textbook&fit=worst&at=examine",
+  "m08-next-fit": "scenario=textbook&fit=next&at=examine&p=P3",
+  "m08-internal-fragmentation": "scenario=fixed&fit=best&at=fail",
+  "m08-external-fragmentation": "scenario=fragmentation&fit=first&at=fail",
+  "m08-compaction": "scenario=fragmentation&fit=first&at=move",
+};
+
 const SHARING: Record<string, string> = {
   "m09-copy-on-write": "scenario=fork&at=protFault",
   "m09-memory-mapped-files": "scenario=mmap&at=majorFault",
@@ -309,6 +312,7 @@ const LINKS: Record<string, Record<string, string>> = {
   paging: PAGING,
   thrashing: THRASHING,
   sharing: SHARING,
+  contiguous: CONTIGUOUS,
   "cpu-scheduling": CPU,
   "realtime-scheduling": REALTIME,
   "process-lifecycle": PROCESS,
