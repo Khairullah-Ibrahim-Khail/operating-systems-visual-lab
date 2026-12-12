@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { LabShell, PRESENT_RESTART_MS, type LabShellProps } from '@/labs/shell/LabShell';
+import { LabShell, PRESENT_OPENING_MS, PRESENT_RESTART_MS, type LabShellProps } from '@/labs/shell/LabShell';
 
 function props(over: Partial<LabShellProps> = {}): LabShellProps {
   return {
@@ -98,6 +98,31 @@ describe('LabShell', () => {
         vi.advanceTimersByTime(PRESENT_RESTART_MS + 10);
       });
       expect(player.play).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Present opens with the dedication card, which goes after a few seconds', () => {
+    vi.useFakeTimers();
+    try {
+      const player = { playing: true, atEnd: false, play: vi.fn(), pause: vi.fn() };
+      const present = {
+        start: 'Present',
+        stop: 'Exit',
+        play: 'Play',
+        pause: 'Pause',
+        player,
+        caption: { badge: 'a', badgeColor: 'red', heading: 'h', counter: 'c', body: 'b' },
+      };
+      wrap(props({ present }));
+      expect(screen.queryByText('Khairullah Ibrahim Khail')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: /Present/ }));
+      expect(screen.getByText('Khairullah Ibrahim Khail')).toBeTruthy();
+      act(() => {
+        vi.advanceTimersByTime(PRESENT_OPENING_MS + 10);
+      });
+      expect(screen.queryByText('Khairullah Ibrahim Khail')).toBeNull();
     } finally {
       vi.useRealTimers();
     }

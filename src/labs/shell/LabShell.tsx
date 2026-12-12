@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, Cpu, Moon, Pause, Play, Presentation, Sun, X } from "lucide-react";
 import { useTheme } from "@/shared/hooks/useTheme";
 import { LayerToggle } from "@/visualizations/sheet/Card";
+import { DedicationCard, DedicationToggle } from "@/shared/components/Dedication";
 
 /** True on phone-sized screens, where every lab switches to one column. */
 export function useNarrow() {
@@ -87,6 +88,8 @@ export interface LabShellProps {
 
 /** Wait before presenter mode starts the story again from the beginning. */
 export const PRESENT_RESTART_MS = 4000;
+/** How long the dedication card shows when a presentation starts. */
+export const PRESENT_OPENING_MS = 4000;
 
 /**
  * The page every lab shares: header, figure bar, and the grid with card A on the left,
@@ -140,14 +143,23 @@ export function LabShell(p: LabShellProps) {
     const id = setTimeout(play, PRESENT_RESTART_MS);
     return () => clearTimeout(id);
   }, [presenting, playing, atEnd, play]);
+  // The dedication opens the presentation and closes each run of the story.
+  const [opening, setOpening] = useState(false);
+  useEffect(() => {
+    if (!opening) return;
+    const id = setTimeout(() => setOpening(false), PRESENT_OPENING_MS);
+    return () => clearTimeout(id);
+  }, [opening]);
   const startPresenting = () => {
     setPresenting(true);
+    setOpening(true);
     player?.play();
     // Full screen where the browser allows it; otherwise the stage still shows the captions.
     stageRef.current?.requestFullscreen?.().catch(() => undefined);
   };
   const stopPresenting = () => {
     setPresenting(false);
+    setOpening(false);
     player?.pause();
     if (document.fullscreenElement) void document.exitFullscreen();
   };
@@ -165,6 +177,7 @@ export function LabShell(p: LabShellProps) {
         <span className="font-semibold text-ink">{p.crumbs[2]}</span>
       </nav>
       <div className="ml-auto flex items-center gap-2">
+        <DedicationToggle label="Prayer message" className="mr-1 text-ink-soft" />
         <button
           onClick={toggle}
           className="rounded-md border border-hair p-2 text-ink hover:bg-hair/40"
@@ -304,6 +317,11 @@ export function LabShell(p: LabShellProps) {
               </div>
             )}
             {caption}
+            {presenting && (opening || (atEnd && !playing)) && (
+              <div className="pointer-events-none absolute inset-x-0 top-1/2 z-20 flex -translate-y-1/2 justify-center">
+                <DedicationCard />
+              </div>
+            )}
           </div>
           <div className="min-h-0 overflow-y-auto" style={{ gridArea: "right" }}>
             {p.cardB}

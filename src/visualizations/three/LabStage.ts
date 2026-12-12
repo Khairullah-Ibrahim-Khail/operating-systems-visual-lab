@@ -139,8 +139,12 @@ export class LabStage {
   private userMoved = false;
   private introT0 = -1;
   private labelW = 150;
+  /** Width of each label (by callout id), and of each label column as last laid out. */
+  private readonly labelWidths = new Map<string, number>();
+  private sideW: { l: number; r: number } | null = null;
   private lastTop = 0;
   private lastBottom = 0;
+  private lastLabels = true;
   private tagBand = { l: 0, r: 1e9 };
   private readonly fitted = { target: new THREE.Vector3(), center: new THREE.Vector3(), offset: new THREE.Vector3(), dist: 30, dir: new THREE.Vector3(0, 1, 0) };
   private readonly focus = { point: new THREE.Vector3(), zoom: 1 };
@@ -358,10 +362,11 @@ export class LabStage {
   /** Called by the view on every input change, before the lab's own update. */
   sync() {
     this.measureLabels();
-    const { topInset = 0, bottomInset = 0 } = this.get();
-    if (topInset !== this.lastTop || bottomInset !== this.lastBottom) {
+    const { topInset = 0, bottomInset = 0, layers } = this.get();
+    if (topInset !== this.lastTop || bottomInset !== this.lastBottom || layers.labels !== this.lastLabels) {
       this.lastTop = topInset;
       this.lastBottom = bottomInset;
+      this.lastLabels = layers.labels;
       this.fitLater = true;
     }
     this.renderer.shadowMap.needsUpdate = true;
@@ -438,6 +443,7 @@ export class LabStage {
       k.style.display = '';
       k.style.width = 'auto';
       m = Math.max(m, k.offsetWidth);
+      if (k.dataset.id) this.labelWidths.set(k.dataset.id, k.offsetWidth);
       k.style.display = d;
       k.style.width = wd;
     }
@@ -449,6 +455,18 @@ export class LabStage {
 
   private colWidth() {
     return this.get().compact ? 24 : Math.min(this.labelW + 6, this.w * 0.32);
+  }
+
+  /**
+   * Room to keep free for the label columns on each side. Each side only needs its own widest
+   * label, so a side with a few short labels gives the model more room. No labels, no columns.
+   */
+  private sideWidths() {
+    const inp = this.get();
+    if (!inp.layers.labels) return { l: 0, r: 0 };
+    if (inp.compact) return { l: 24, r: 24 };
+    const full = this.colWidth();
+    return this.sideW ?? { l: full, r: full };
   }
 
   private drawCallouts() {
@@ -475,13 +493,26 @@ export class LabStage {
       mR = Math.max(mR, x);
     }
     const mid = (mL + mR) / 2;
-    const leftX = Math.max(0, Math.min(mL - 14, mid) - colW);
-    const rightX = Math.min(w - colW, Math.max(mR + 14, mid));
+    // Each column is as wide as its own widest label (decided after the sides are balanced below).
+    let colL = colW;
+    let colR = colW;
     const top = this.get().topInset ?? 0;
     const sides = balanceSides(
       pts.map((p) => ({ id: p.c.id, x: p.x, y: p.y, side: p.x < mid ? ('left' as const) : ('right' as const) })),
       columnCapacity(h - this.bottomBar(), 24, 8, top + 8),
     );
+    if (!compact) {
+      const widest = (side: 'left' | 'right') => Math.max(0, ...sides.filter((x) => x.side === side).map((x) => this.labelWidths.get(x.id) ?? this.labelW));
+      colL = Math.min(widest('left') + 6, w * 0.32);
+      colR = Math.min(widest('right') + 6, w * 0.32);
+      const prev = this.sideW;
+      if (layers.labels && (!prev || Math.abs(prev.l - colL) > 4 || Math.abs(prev.r - colR) > 4)) {
+        this.sideW = { l: colL, r: colR };
+        this.fitLater = true;
+      }
+    }
+    const leftX = Math.max(0, Math.min(mL - 14, mid) - colL);
+    const rightX = Math.min(w - colR, Math.max(mR + 14, mid));
     const placed = layoutCallouts(
       sides,
       h - this.bottomBar(),
@@ -491,7 +522,7 @@ export class LabStage {
       top + 8,
     );
     // The travelling tag must stay between the two label columns.
-    this.tagBand = layers.labels ? { l: compact ? 26 : leftX + colW + 4, r: compact ? w - 26 : rightX - 4 } : { l: 4, r: w - 4 };
+    this.tagBand = layers.labels ? { l: compact ? 26 : leftX + colL + 4, r: compact ? w - 26 : rightX - 4 } : { l: 4, r: w - 4 };
     let lines = '';
     const kids = Array.from(box.children) as HTMLElement[];
     for (const p of pts) {
@@ -509,10 +540,10 @@ export class LabStage {
       // columns with leader lines so that they never pile up on small parts.
       el.dataset.compact = compact ? '1' : '';
       const left = pl.side === 'left';
-      const lx = left ? leftX + colW : rightX;
+      const lx = left ? leftX + colL : rightX;
       el.style.top = `${pl.y - 11}px`;
       el.style.left = `${left ? leftX : rightX}px`;
-      el.style.width = `${colW}px`;
+      el.style.width = `${left ? colL : colR}px`;
       el.style.textAlign = left ? 'right' : 'left';
       el.style.flexDirection = left ? 'row-reverse' : 'row';
       const bx = left ? lx + 4 : lx - 4;
@@ -580,8 +611,12 @@ export class LabStage {
   /** Frame the model so it fills the space between the two callout columns, never under them. */
   private fit() {
     const { w, h, camera, controls, fitted } = this;
-    const colW = this.colWidth();
-    const allowX = Math.max(0.3, 1 - (2 * (colW + 16)) / w);
+    const side = this.sideWidths();
+    // Free band between the two label columns, in NDC x, and its middle.
+    const xL = -1 + (2 * (side.l ? side.l + 16 : 8)) / w;
+    const xR = 1 - (2 * (side.r ? side.r + 16 : 8)) / w;
+    const allowX = Math.max(0.3, (xR - xL) / 2);
+    const cxN = (xL + xR) / 2;
     // Free area: below the panel drawn over the top of the view, above the zoom buttons.
     const top = this.get().topInset ?? 0;
     const freeH = Math.max(80, h - top - this.bottomBar() - 16);
@@ -628,7 +663,7 @@ export class LabStage {
       if (!e) break;
       // Move the orbit centre to the middle of the model as seen on screen.
       const depth = v.copy(target).project(camera).z;
-      target.copy(v.set((e.minX + e.maxX) / 2, (e.minY + e.maxY) / 2 - cyN, depth).unproject(camera));
+      target.copy(v.set((e.minX + e.maxX) / 2 - cxN, (e.minY + e.maxY) / 2 - cyN, depth).unproject(camera));
     }
     camera.position.copy(target).addScaledVector(dir, dist);
     controls.target.copy(target);
@@ -637,7 +672,7 @@ export class LabStage {
       camera.lookAt(target);
       camera.updateMatrixWorld();
       const depth = v.copy(target).project(camera).z;
-      fitted.center.copy(v.set(0, cyN, depth).unproject(camera));
+      fitted.center.copy(v.set(cxN, cyN, depth).unproject(camera));
       fitted.offset.copy(target).sub(fitted.center);
     }
     fitted.target.copy(target);

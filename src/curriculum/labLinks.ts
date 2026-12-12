@@ -272,12 +272,32 @@ const TRANSLATION: Record<string, string> = {
   "m08-tlb": "step=16",
 };
 
+/**
+ * Paging lab: each subtopic opens its algorithm at the moment that shows it (`at` = the first
+ * step of that kind in the run), so the links stay right when the run changes.
+ */
+const PAGING: Record<string, string> = {
+  "m09-demand-paging": "algo=fifo&step=1",
+  "m09-page-faults": "algo=fifo&at=fault",
+  "m09-page-fault-handling": "algo=fifo&at=readSubmit",
+  "m09-page-replacement": "algo=fifo&at=writeBack",
+  "m09-fifo": "algo=fifo&at=victim",
+  "m09-optimal": "algo=opt&at=victim",
+  "m09-lru": "algo=lru&at=victim",
+  "m09-second-chance": "algo=second&at=scan",
+  "m09-clock": "algo=clock&at=scan",
+  "m09-lfu": "algo=lfu&at=victim",
+  "m09-mfu": "algo=mfu&at=victim",
+  "m09-beladys-anomaly": "algo=fifo&frames=4&refs=1+2+3+4+1+2+5+1+2+3+4+5&at=victim",
+};
+
 const LINKS: Record<string, Record<string, string>> = {
   boot: BOOT,
   threads: THREADS,
   "cpu-architecture": ARCH,
   memory: MEMORY,
   "address-translation": TRANSLATION,
+  paging: PAGING,
   "cpu-scheduling": CPU,
   "realtime-scheduling": REALTIME,
   "process-lifecycle": PROCESS,

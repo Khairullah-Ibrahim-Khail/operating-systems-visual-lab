@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Cpu, LayoutDashboard, Languages, Menu, Moon, Sun, X } from 'lucide-react';
+import { DedicationToggle } from '@/shared/components/Dedication';
 import { useI18n } from '@/i18n/I18nProvider';
 import { useTheme } from '@/shared/hooks/useTheme';
 import { CurriculumSidebar } from '../navigation/CurriculumSidebar';
@@ -74,6 +75,7 @@ export function AppLayout() {
                 </select>
               </label>
             )}
+            <DedicationToggle label={t('nav.prayer')} className="text-muted" />
             <button onClick={toggle} className="rounded-lg p-2 hover:bg-surface-2" aria-label={t('nav.theme')} title={t('nav.theme')}>
               {dark ? <Sun size={18} /> : <Moon size={18} />}
             </button>
