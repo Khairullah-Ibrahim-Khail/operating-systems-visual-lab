@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutCallouts, type Anchor } from '@/visualizations/sheet/calloutLayout';
+import { balanceSides, columnCapacity, layoutCallouts, type Anchor } from '@/visualizations/sheet/calloutLayout';
 
 const W = 800;
 const H = 500;
@@ -48,5 +48,35 @@ describe('callout layout', () => {
   it('respects a preferred side', () => {
     const [p] = check([{ id: 'a', x: 10, y: 100, side: 'right' }]);
     expect(p.side).toBe('right');
+  });
+});
+
+describe('balanceSides', () => {
+  const right = (id: string, x: number, y: number) => ({ id, x, y, side: 'right' as const });
+  it('moves extra labels from a full column to the one with room, nearest parts first', () => {
+    const a = [right('a', 500, 10), right('b', 300, 20), right('c', 400, 30), right('d', 600, 40)];
+    const out = balanceSides(a, 3);
+    expect(out.filter((x) => x.side === 'right')).toHaveLength(3);
+    // b has the smallest x, so it is nearest the left column.
+    expect(out.find((x) => x.id === 'b')!.side).toBe('left');
+  });
+  it('leaves the sides alone when they fit, and never overfills the other column', () => {
+    const a = [right('a', 500, 10), right('b', 300, 20)];
+    expect(balanceSides(a, 3).every((x) => x.side === 'right')).toBe(true);
+    const full = [...[1, 2].map((i) => ({ id: 'l' + i, x: 10, y: i, side: 'left' as const })), ...[1, 2, 3, 4].map((i) => right('r' + i, 400 + i, i))];
+    const out = balanceSides(full, 2);
+    expect(out.filter((x) => x.side === 'left')).toHaveLength(2);
+  });
+  it('labels placed after balancing never overlap when both columns have room', () => {
+    const many = Array.from({ length: 15 }, (_, i) => right('p' + i, 300 + i * 10, 300 + i * 4));
+    const height = 520;
+    const top = 300;
+    const cap = columnCapacity(height, 24, 8, top + 8);
+    expect(cap * 2).toBeGreaterThanOrEqual(15);
+    const placed = layoutCallouts(balanceSides(many, cap), height, 800, 24, 8, top + 8);
+    for (const side of ['left', 'right'] as const) {
+      const ys = placed.filter((p) => p.side === side).map((p) => p.y).sort((x, y) => x - y);
+      for (let i = 1; i < ys.length; i++) expect(ys[i] - ys[i - 1]).toBeGreaterThanOrEqual(24 - 1e-9);
+    }
   });
 });

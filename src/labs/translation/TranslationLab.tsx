@@ -1,21 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
-  ArrowLeft,
-  Cpu,
-  Moon,
   Pause,
   Play,
-  Presentation,
   RotateCcw,
   SkipBack,
   SkipForward,
-  Sun,
-  X,
 } from "lucide-react";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { MessageKey } from "@/i18n/translate";
-import { useTheme } from "@/shared/hooks/useTheme";
 import { useStepPlayer } from "@/animations/hooks/useStepPlayer";
 import { usePlaybackKeys } from "@/animations/hooks/usePlaybackKeys";
 import { MotionBudget, budgetFor } from "@/visualizations/three/motionBudget";
@@ -42,13 +35,14 @@ import {
   stepNs,
   summarize,
 } from "@/simulations/memory/translationStory";
-import { LayerToggle, Segmented, SheetCard } from "@/visualizations/sheet/Card";
+import { Segmented, SheetCard } from "@/visualizations/sheet/Card";
 import { Gauge } from "@/visualizations/sheet/Gauge";
 import { LiveChart } from "@/visualizations/sheet/LiveChart";
 import { CycleStrip, formatNs } from "@/visualizations/sheet/CycleStrip";
 import { PhaseCard } from "@/visualizations/sheet/PhaseCard";
 import { RichText } from "@/learning/lessons/LessonView";
 import { DetailWalk } from "./DetailWalk";
+import { LabShell, useNarrow } from "@/labs/shell/LabShell";
 
 const INTERVAL = 1100;
 const hex = (n: number) => "0x" + n.toString(16);
@@ -71,27 +65,11 @@ const CALLOUTS: PartId[] = [
   "spreader",
 ];
 
-function useNarrow() {
-  const q = "(max-width: 900px)";
-  const [narrow, setNarrow] = useState(
-    () => typeof window !== "undefined" && !!window.matchMedia?.(q).matches,
-  );
-  useEffect(() => {
-    const mq = window.matchMedia?.(q);
-    if (!mq) return;
-    const on = () => setNarrow(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  return narrow;
-}
-
 /** Address translation lab: follow one virtual address to RAM (Module 8, TLB and address translation). */
 export default function TranslationLab() {
   const { t } = useI18n();
   const k = (key: string, p?: Record<string, string | number>) =>
     t(`xlat.${key}` as MessageKey, p);
-  const { dark, toggle } = useTheme();
   const narrow = useNarrow();
   const [params] = useSearchParams();
   const [os, setOs] = useState<VmOs>(() =>
@@ -101,39 +79,6 @@ export default function TranslationLab() {
     Math.min(8, Math.max(1, Number(params.get("tlb")) || 4)),
   );
   const [lessRam, setLessRam] = useState(params.get("ram") === "less");
-  // Height of Detail A, which floats over the top of the stage.
-  const detailBox = useRef<HTMLDivElement>(null);
-  const [detailH, setDetailH] = useState(0);
-  useEffect(() => {
-    const el = detailBox.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => setDetailH(el.offsetHeight));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [narrow]);
-  // Presenter mode: the stage fills the screen, plays by itself and shows large captions.
-  const stageRef = useRef<HTMLDivElement>(null);
-  const captionBox = useRef<HTMLDivElement>(null);
-  const [presenting, setPresenting] = useState(false);
-  const [captionH, setCaptionH] = useState(0);
-  useEffect(() => {
-    const el = captionBox.current;
-    if (!presenting || !el || typeof ResizeObserver === "undefined") {
-      setCaptionH(0);
-      return;
-    }
-    const ro = new ResizeObserver(() => setCaptionH(el.offsetHeight + 12));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [presenting]);
-  useEffect(() => {
-    // Leaving full screen (Esc, or the browser's own control) ends presenter mode.
-    const on = () => {
-      if (!document.fullscreenElement) setPresenting(false);
-    };
-    document.addEventListener("fullscreenchange", on);
-    return () => document.removeEventListener("fullscreenchange", on);
-  }, []);
   // The same machine as a 3D cutaway or as a flat 2D plan seen from straight above.
   const [view, setView] = useState<"3d" | "2d">(() => (params.get("view") === "2d" ? "2d" : "3d"));
   const [layers, setLayers] = useState({
@@ -172,24 +117,6 @@ export default function TranslationLab() {
     `${os}|${tlbSize}|${lessRam}`,
   );
   usePlaybackKeys(player);
-  // While presenting, start again from the first access a few seconds after the last step.
-  useEffect(() => {
-    if (!presenting || player.playing || !player.atEnd) return;
-    const id = setTimeout(player.play, 4000);
-    return () => clearTimeout(id);
-  }, [presenting, player.playing, player.atEnd, player.play]);
-  const startPresenting = () => {
-    setPresenting(true);
-    player.play();
-    const el = stageRef.current;
-    // Full screen where the browser allows it; otherwise the stage still shows the captions.
-    el?.requestFullscreen?.().catch(() => undefined);
-  };
-  const stopPresenting = () => {
-    setPresenting(false);
-    player.pause();
-    if (document.fullscreenElement) void document.exitFullscreen();
-  };
   useEffect(() => {
     const s = Number(params.get("step"));
     if (s > 0) player.seek(s - 1);
@@ -331,81 +258,6 @@ export default function TranslationLab() {
   );
 
   // ---- Pieces --------------------------------------------------------------------------------
-  const header = (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-hair bg-panel px-4 py-2.5">
-      <Link to="/" className="flex items-center gap-2 text-ink">
-        <span className="grid h-7 w-7 place-items-center rounded-sm bg-ink text-panel">
-          <Cpu size={16} />
-        </span>
-        <span className="text-[14px] font-bold tracking-[0.08em]">
-          OS VISUAL LAB
-        </span>
-      </Link>
-      <nav aria-label="breadcrumb" className="text-[13px] text-ink-soft">
-        {k("crumbs.tech")} / {k("crumbs.topic")} /{" "}
-        <span className="font-semibold text-ink">{k("crumbs.lab")}</span>
-      </nav>
-      <div className="ml-auto flex items-center gap-2">
-        <button
-          onClick={toggle}
-          className="rounded-md border border-hair p-2 text-ink hover:bg-hair/40"
-          aria-label={dark ? "Light theme" : "Dark theme"}
-        >
-          {dark ? <Sun size={15} /> : <Moon size={15} />}
-        </button>
-        <Link
-          to="/topic/m08-tlb"
-          className="inline-flex items-center gap-1.5 rounded-md bg-ink px-3 py-2 text-[13px] font-semibold text-panel"
-        >
-          <ArrowLeft size={14} /> {k("lesson")}
-        </Link>
-      </div>
-    </header>
-  );
-
-  const figBar = (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-hair bg-panel px-3 py-2">
-      <span className="rounded-sm bg-ink px-2 py-0.5 text-[11px] font-bold text-panel">
-        {k("fig")}
-      </span>
-      <span className="text-[13px] text-ink">{k("figText")}</span>
-      <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
-        <div role="radiogroup" aria-label={k("view.label")} className="flex overflow-hidden rounded-md border border-ink">
-          {(["3d", "2d"] as const).map((v) => (
-            <button
-              key={v}
-              role="radio"
-              aria-checked={view === v}
-              onClick={() => setView(v)}
-              className={`px-2.5 py-0.5 text-[12px] font-semibold ${view === v ? "bg-ink text-panel" : "text-ink hover:bg-hair/40"}`}
-            >
-              {k(`view.${v}`)}
-            </button>
-          ))}
-        </div>
-        {!narrow && (
-          <button
-            onClick={startPresenting}
-            className="inline-flex items-center gap-1.5 rounded-md border border-ink px-2.5 py-0.5 text-[12px] font-semibold text-ink hover:bg-hair/40"
-          >
-            <Presentation size={14} /> {k("present.start")}
-          </button>
-        )}
-        <span className="text-[11px] font-bold tracking-[0.12em] text-ink-soft">
-          {k("show").toUpperCase()}
-        </span>
-        {(["spreader", "flow", "labels", "follow", "orbit"] as const).filter((l) => view === "3d" || (l !== "spreader" && l !== "orbit")).map((l) => (
-          <LayerToggle
-            key={l}
-            label={k(`layer.${l}`)}
-            on={layers[l]}
-            onChange={(v) => setLayers((x) => ({ ...x, [l]: v }))}
-          />
-        ))}
-      </div>
-    </div>
-  );
-
   const title = (
     <div>
       <h1 className="font-[Georgia,serif] text-[27px] font-semibold leading-[1.1] text-ink">
@@ -741,7 +593,7 @@ export default function TranslationLab() {
     }
   };
 
-  const machine = webgl ? (
+  const machine = (ins: { top: number; bottom: number }) => webgl ? (
     <TranslationMachine3D
       step={step}
       tlbSize={tlbSize}
@@ -756,8 +608,8 @@ export default function TranslationLab() {
       flat={view === "2d"}
       freeze={freeze}
       compact={narrow}
-      topInset={narrow ? 0 : detailH + 8}
-      bottomInset={presenting ? captionH : 0}
+      topInset={ins.top}
+      bottomInset={ins.bottom}
       partInfo={{
         names: Object.fromEntries(
           (["core", "regs", "mmu", "pwc", "l1i", "l1d", "l2", "l3", "imc", "io", "ring", "bus", "ram", "frames", "ssd", "pcie", "spreader"] as PartId[]).map((id) => [id, k(`callout.${id}`)]),
@@ -792,112 +644,51 @@ export default function TranslationLab() {
     </ol>
   );
 
+  const layerIds = (["spreader", "flow", "labels", "follow", "orbit"] as const).filter(
+    (l) => view === "3d" || (l !== "spreader" && l !== "orbit"),
+  );
+
   return (
     <MotionBudget.Provider value={budgetFor(INTERVAL, player.speed)}>
-      <div
-        className="min-h-dvh bg-xbg"
-        style={{
-          fontFamily: "var(--font-tech)",
-          backgroundImage:
-            "linear-gradient(var(--hair) 1px, transparent 1px), linear-gradient(90deg, var(--hair) 1px, transparent 1px)",
-          backgroundSize: "96px 96px",
-          backgroundPosition: "-1px -1px",
+      <LabShell
+        crumbs={[k("crumbs.tech"), k("crumbs.topic"), k("crumbs.lab")]}
+        lessonTo="/topic/m08-tlb"
+        lessonLabel={k("lesson")}
+        fig={k("fig")}
+        figText={k("figText")}
+        views={{
+          label: k("view.label"),
+          value: view,
+          options: (["3d", "2d"] as const).map((v) => ({ id: v, label: k(`view.${v}`) })),
+          onChange: (v) => setView(v as "3d" | "2d"),
         }}
-      >
-        {header}
-        {narrow ? (
-          <main className="flex flex-col gap-3 p-3">
-            {figBar}
-            {title}
-            {cardA}
-            <div className="overflow-x-auto rounded-md">{detail}</div>
-            <div className="relative h-[360px] rounded-md border border-hair bg-panel/60">
-              {machine}
-            </div>
-            {controls}
-            {legend}
-            {cardB}
-            {cardC}
-          </main>
-        ) : (
-          <main
-            className="grid gap-3 p-3"
-            style={{
-              gridTemplateColumns: "300px minmax(0,1fr) 280px",
-              gridTemplateRows: "auto minmax(0,1fr) auto",
-              gridTemplateAreas:
-                '"bar bar bar" "left center right" "strip strip right"',
-              height: "calc(100dvh - 53px)",
-              minHeight: 760,
-            }}
-          >
-            <div style={{ gridArea: "bar" }}>{figBar}</div>
-            <div
-              className="flex min-h-0 flex-col gap-3 overflow-y-auto pr-1"
-              style={{ gridArea: "left" }}
-            >
-              {title}
-              {cardA}
-            </div>
-            {/* The stage: Detail A floats over the top, the machine fills the rest. */}
-            <div
-              ref={stageRef}
-              className={`relative min-h-0 min-w-0 ${presenting ? "bg-xbg p-3" : ""}`}
-              style={{ gridArea: "center" }}
-            >
-              {machine}
-              <div ref={detailBox} className={`absolute top-0 z-10 ${presenting ? "inset-x-3 top-3" : "inset-x-0"}`}>
-                {detail}
-              </div>
-              {presenting && (
-                <div
-                  ref={captionBox}
-                  className="absolute inset-x-3 bottom-3 z-10 rounded-md border border-hair bg-panel/95 px-5 py-4 shadow-md"
-                  aria-live="polite"
-                >
-                  <div className="flex items-center gap-3">
-                    <span
-                      className="rounded-sm px-2 py-0.5 text-[13px] font-bold text-panel"
-                      style={{ background: `var(--ph${phIdx + 1})` }}
-                    >
-                      {phaseNames[phIdx].toUpperCase()}
-                    </span>
-                    <span className="text-[14px] font-semibold tracking-[0.06em] text-ink-soft">
-                      {k("cardA", { n: story.n + 1, total: stories.length }).toUpperCase()}
-                    </span>
-                    <span className="ml-auto text-[13px] text-ink-soft">
-                      {idx + 1} / {steps.length}
-                    </span>
-                    <button
-                      onClick={player.playing ? player.pause : player.play}
-                      className="rounded-md border border-hair p-1.5 text-ink hover:bg-hair/40"
-                      aria-label={player.playing ? k("pause") : k("play")}
-                    >
-                      {player.playing ? <Pause size={16} /> : <Play size={16} />}
-                    </button>
-                    <button
-                      onClick={stopPresenting}
-                      className="inline-flex items-center gap-1 rounded-md border border-hair px-2 py-1 text-[13px] text-ink hover:bg-hair/40"
-                    >
-                      <X size={14} /> {k("present.stop")}
-                    </button>
-                  </div>
-                  <div className="mt-2 text-[21px] leading-[1.45] text-ink">
-                    <RichText text={bodyText} />
-                  </div>
-                </div>
-              )}
-            </div>
-            <div
-              className="min-h-0 overflow-y-auto"
-              style={{ gridArea: "right" }}
-            >
-              {cardB}
-            </div>
-            <div style={{ gridArea: "strip" }}>{cardC}</div>
-          </main>
-        )}
-      </div>
+        showLabel={k("show")}
+        toggles={layerIds.map((l) => ({ id: l, label: k(`layer.${l}`), on: layers[l] }))}
+        onToggle={(id, on) => setLayers((x) => ({ ...x, [id]: on }))}
+        narrow={narrow}
+        title={title}
+        cardA={cardA}
+        cardB={cardB}
+        cardC={cardC}
+        detail={detail}
+        controls={controls}
+        legend={legend}
+        stage={machine}
+        present={{
+          start: k("present.start"),
+          stop: k("present.stop"),
+          play: k("play"),
+          pause: k("pause"),
+          player,
+          caption: {
+            badge: phaseNames[phIdx],
+            badgeColor: `var(--ph${phIdx + 1})`,
+            heading: k("cardA", { n: story.n + 1, total: stories.length }),
+            counter: `${idx + 1} / ${steps.length}`,
+            body: <RichText text={bodyText} />,
+          },
+        }}
+      />
     </MotionBudget.Provider>
   );
 }

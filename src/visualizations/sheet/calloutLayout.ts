@@ -43,3 +43,28 @@ export function layoutCallouts(anchors: Anchor[], height: number, width: number,
   }
   return out;
 }
+
+/**
+ * When one column has more labels than fit at full spacing, moves the extra labels to the
+ * other column if it has room, starting with the parts nearest that side. Spacing only has
+ * to shrink when both columns are truly full. `capacity` is how many labels one column holds.
+ */
+export function balanceSides(anchors: Array<Anchor & { side: 'left' | 'right' }>, capacity: number): Array<Anchor & { side: 'left' | 'right' }> {
+  const out = anchors.map((a) => ({ ...a }));
+  const cap = Math.max(1, capacity);
+  for (const [from, to] of [['right', 'left'], ['left', 'right']] as const) {
+    const src = out.filter((a) => a.side === from);
+    let room = cap - out.filter((a) => a.side === to).length;
+    if (src.length <= cap || room <= 0) continue;
+    // Nearest the other side first: smallest x moves left, largest x moves right.
+    src.sort((a, b) => (from === 'right' ? a.x - b.x : b.x - a.x));
+    for (let i = 0; i < src.length - cap && room > 0; i++, room--) src[i].side = to;
+  }
+  return out;
+}
+
+/** How many labels one column of `layoutCallouts` holds at full spacing (same arguments). */
+export function columnCapacity(height: number, rowHeight = 22, pad = 8, top0 = pad): number {
+  const span = height - pad - rowHeight / 2 - (top0 + rowHeight / 2);
+  return Math.max(1, Math.floor(span / rowHeight + 1e-9) + 1);
+}
