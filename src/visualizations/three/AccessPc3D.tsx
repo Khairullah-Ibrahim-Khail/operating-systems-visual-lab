@@ -31,6 +31,8 @@ export interface AccessMachineProps {
   check: AccessTile[];
   obj: AccessTile[];
   flowTag?: { out: string; back?: string } | null;
+  /** The part on the right of the board: an M.2 SSD (default) or a network card with its RJ45 jack and cable. */
+  device?: 'ssd' | 'nic';
   callouts: Array<{ id: AccessPartId; n: number; label: string }>;
   layers: { labels: boolean; flow: boolean; orbit: boolean; follow?: boolean };
   flat?: boolean;
@@ -184,12 +186,43 @@ function buildAccessScene(stage: LabStage, get: () => AccessMachineProps): Stage
       c.position.set(x, 0.47, SSD.z);
       ssdG.add(c);
     };
-    chip(1.7, 1.7, SSD.x0 + 1.6, ['CTRL']);
-    chip(2.2, 1.9, SSD.x0 + 4.0, ['NAND']);
-    chip(2.2, 1.9, SSD.x0 + 6.5, ['NAND']);
-    const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.16, 20), rk.m.nickel);
-    screw.position.set(SSD.x0 + SSD.len - 0.25, 0.52, SSD.z);
-    ssdG.add(screw);
+    if (first.device === 'nic') {
+      // A PCIe network card: the Ethernet controller, the magnetics (LAN transformer), and the RJ45 jack at
+      // the card's bracket end, with the cable that leads out to the network.
+      chip(1.9, 1.9, SSD.x0 + 2.0, ['ETHERNET', 'CTRL']);
+      chip(1.3, 1.1, SSD.x0 + 4.3, ['LAN', 'XFMR']);
+      const jackX = SSD.x0 + SSD.len - 1.3;
+      const jack = solid(rk, 2.0, 1.4, 1.7, rk.m.nickel);
+      jack.position.set(jackX, 0.41, SSD.z);
+      ssdG.add(jack);
+      const holeMat = own(std('#0b0f17', 0.8));
+      const hole = solid(rk, 0.06, 0.8, 1.1, holeMat, null);
+      hole.position.set(jackX + 1.01, 0.62, SSD.z);
+      ssdG.add(hole);
+      for (const [dz, c] of [[-0.6, '#22c55e'], [0.6, '#f59e0b']] as const) {
+        const led = solid(rk, 0.05, 0.18, 0.22, own(new THREE.MeshBasicMaterial({ color: c })), null);
+        led.position.set(jackX + 1.02, 1.55, SSD.z + dz);
+        ssdG.add(led);
+      }
+      const plug = solid(rk, 0.9, 0.7, 0.95, own(std('#2563eb', 0.4)));
+      plug.position.set(jackX + 1.4, 0.66, SSD.z);
+      ssdG.add(plug);
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(jackX + 1.85, 1.0, SSD.z),
+        new THREE.Vector3(jackX + 3.0, 1.0, SSD.z - 0.4),
+        new THREE.Vector3(jackX + 3.6, 0.6, SSD.z - 2.4),
+        new THREE.Vector3(jackX + 3.8, 0.4, SSD.z - 5.5),
+      ]);
+      const cable = new THREE.Mesh(own(new THREE.TubeGeometry(curve, 40, 0.16, 10, false)), own(std('#2563eb', 0.5)));
+      ssdG.add(cable);
+    } else {
+      chip(1.7, 1.7, SSD.x0 + 1.6, ['CTRL']);
+      chip(2.2, 1.9, SSD.x0 + 4.0, ['NAND']);
+      chip(2.2, 1.9, SSD.x0 + 6.5, ['NAND']);
+      const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.16, 20), rk.m.nickel);
+      screw.position.set(SSD.x0 + SSD.len - 0.25, 0.52, SSD.z);
+      ssdG.add(screw);
+    }
   }
 
   /** A standing panel in 3D; lying flat (pointing back) in the 2D plan. */
