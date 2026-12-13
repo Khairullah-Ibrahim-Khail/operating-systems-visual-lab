@@ -314,7 +314,7 @@ export default function AllocLab3D() {
       <div className="flex flex-wrap items-end gap-px" role="group" aria-label={k("cardC")}>
         {steps.map((s, i) => {
           if (!s) return null;
-          const c = s.io === "read" ? "#dc2626" : s.io === "write" ? "#2563eb" : s.kind === "noSpace" ? "#111827" : null;
+          const c = s.io === "read" ? "#dc2626" : s.io === "write" ? "#2563eb" : s.kind === "noSpace" ? "#c026d3" : null;
           const label = `${i + 1}: ${k(`title.${s.kind}`)}${s.block !== null ? ` · b${s.block}` : ""}`;
           return (
             <button
