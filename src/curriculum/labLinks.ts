@@ -151,6 +151,10 @@ const SYNC: Record<string, string> = {
   "m06-sleeping-barber": "scenario=barber",
 };
 
+const ACCESS: Record<string, string> = {
+  "m10-indexed-access": "method=index&at=searchIndex",
+};
+
 const BACKUP: Record<string, string> = {
   "m10-recovery": "scheme=incremental&at=restoreSet",
 };
@@ -398,6 +402,7 @@ const LINKS: Record<string, Record<string, string>> = {
   "crash-recovery": CRASH,
   names: NAMES,
   backup: BACKUP,
+  "access-methods": ACCESS,
 };
 
 /** All deep links of a lab (for tests). */
