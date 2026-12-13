@@ -151,6 +151,14 @@ const SYNC: Record<string, string> = {
   "m06-sleeping-barber": "scenario=barber",
 };
 
+const NAMES: Record<string, string> = {
+  "m10-directory-structures": "scenario=tree&at=readDir",
+  "m10-single-level": "scenario=single&at=clash",
+  "m10-two-level": "scenario=two&at=found",
+  "m10-general-graph": "scenario=gc&at=gcFree",
+  "m10-mounting": "scenario=mount&at=mountCross",
+};
+
 const CRASH: Record<string, string> = {
   "m10-journaling": "mode=ordered&cut=5&at=replay",
   "m10-consistency": "mode=none&cut=2&at=fsckFix",
@@ -384,6 +392,7 @@ const LINKS: Record<string, Record<string, string>> = {
   "file-system": FILESYS,
   allocation: ALLOC,
   "crash-recovery": CRASH,
+  names: NAMES,
 };
 
 /** All deep links of a lab (for tests). */
