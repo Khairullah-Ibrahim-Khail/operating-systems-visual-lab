@@ -263,6 +263,14 @@ const ENCRYPTION: Record<string, string> = {
   "m13-encryption": "story=disk&at=round",
 };
 
+const HYPERVISOR: Record<string, string> = {
+  "m14-fundamentals": "tech=trap&at=silent",
+  "m14-hypervisors": "tech=hw&at=exit",
+  "m14-full-virtualization": "tech=bt&at=translate",
+  "m14-paravirtualization": "tech=para&at=hypercall",
+  "m14-hardware-assisted": "tech=hw&at=exit",
+};
+
 const MALWARE: Record<string, string> = {
   "m13-malware": "story=virus&at=check",
   "m13-threats": "story=worm&at=tick",
@@ -532,6 +540,7 @@ const LINKS: Record<string, Record<string, string>> = {
   privesc: PRIVESC,
   encryption: ENCRYPTION,
   malware: MALWARE,
+  hypervisor: HYPERVISOR,
 };
 
 /** All deep links of a lab (for tests). */
