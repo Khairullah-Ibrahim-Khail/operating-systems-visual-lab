@@ -295,6 +295,10 @@ const HVTYPES: Record<string, string> = {
   "m14-type2": "hv=vbox&at=emulate",
 };
 
+const VMCT: Record<string, string> = {
+  "m14-vm-vs-container": "os=linux&at=exec",
+};
+
 const MALWARE: Record<string, string> = {
   "m13-malware": "story=virus&at=check",
   "m13-threats": "story=worm&at=tick",
@@ -570,6 +574,7 @@ const LINKS: Record<string, Record<string, string>> = {
   vnet: VNET,
   vmlife: VMLIFE,
   hvtypes: HVTYPES,
+  vmct: VMCT,
 };
 
 /** All deep links of a lab (for tests). */
