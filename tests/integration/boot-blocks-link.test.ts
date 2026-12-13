@@ -21,3 +21,14 @@ describe('Secure Boot topic (Module 13)', () => {
     expect(st.baseKey ?? st.key).toBe('sbVerifyShim');
   });
 });
+
+describe('Trusted execution topic (Module 13)', () => {
+  it('opens the config view at the step where the firmware measures shim into the TPM PCRs', () => {
+    const q = new URLSearchParams(labLink('boot', 'm13-trusted-execution').split('?')[1]);
+    expect(q.get('view')).toBe('config');
+    const sc = BOOT_SCENARIOS.find((s) => s.id === q.get('scenario'))!;
+    const st = sc.steps[Number(q.get('step')) - 1];
+    expect(st.baseKey ?? st.key).toBe('sbVerifyShim');
+    expect(st.measure?.some((m) => m.startsWith('PCR 4'))).toBe(true);
+  });
+});

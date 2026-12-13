@@ -384,6 +384,7 @@ const BOOT: Record<string, string> = {
   "m01-kernel-init": "scenario=uefi-linux&step=10",
   "m12-boot-blocks": "scenario=bios-mbr&step=4&view=disk",
   "m13-secure-boot": "scenario=secure-boot&step=6",
+  "m13-trusted-execution": "scenario=secure-boot&step=6&view=config",
 };
 
 /** Address-translation lab: the first page-table read, and the first TLB hit, of the default run. */
