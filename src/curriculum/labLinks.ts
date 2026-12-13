@@ -223,6 +223,11 @@ const RAID: Record<string, string> = {
   "m12-reliability": "level=raid5&story=two&at=lost",
 };
 
+/** SSD lab: the SSD topic opens at the first garbage collection, without TRIM, where the hidden writes show. */
+const SSD: Record<string, string> = {
+  "m12-ssds": "trim=0&at=gcStart",
+};
+
 const IOM: Record<string, string> = {
   "m11-io-hardware": "mode=interrupt&at=command",
   "m11-io-software": "mode=interrupt&at=request",
@@ -465,6 +470,7 @@ const LINKS: Record<string, Record<string, string>> = {
   spooling: SPOOL,
   disk: DISK,
   raid: RAID,
+  ssd: SSD,
 };
 
 /** All deep links of a lab (for tests). */

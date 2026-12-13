@@ -78,6 +78,11 @@ export const LABS: readonly LabDefinition[] = [
     component: lazy(() => import('@/labs/disk/RaidLab3D')),
   },
   {
+    id: 'ssd',
+    messages: 'lab.ssd',
+    component: lazy(() => import('@/labs/disk/SsdLab3D')),
+  },
+  {
     id: 'spooling',
     messages: 'lab.spooling',
     component: lazy(() => import('@/labs/io/SpoolLab3D')),
