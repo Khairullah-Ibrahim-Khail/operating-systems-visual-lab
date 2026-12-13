@@ -35,7 +35,7 @@ export const LABS: readonly LabDefinition[] = [
   {
     id: 'process-lifecycle',
     messages: 'lab.proc',
-    component: lazy(() => import('@/labs/process/ProcessLab')),
+    component: lazy(() => import('@/labs/process/ProcLab3D')),
   },
   {
     id: 'ipc',

@@ -11,10 +11,14 @@ export interface Scenario {
   lines: number[];
 }
 
-// Linux: PID 1 is init (systemd); the shell (bash) is its child.
-const linuxStart = () => [proc(1, 0, 'systemd', 'ready', 0), proc(100, 1, 'bash', 'running', 1)];
-// Windows: no PID 1 / init; explorer starts cmd. PIDs are multiples of 4.
-const winStart = () => [proc(1000, 4, 'explorer.exe', 'ready', 0), proc(1200, 1000, 'cmd.exe', 'running', 1)];
+// Linux: PID 1 is init (systemd); the shell (bash) is its child. An idle systemd sleeps in
+// epoll_wait() (ps shows S) until an event, such as a child's SIGCHLD, wakes it.
+const linuxStart = () => [proc(1, 0, 'systemd', 'waiting', 0), proc(100, 1, 'bash', 'running', 1)];
+// Windows: no PID 1 / init; explorer starts cmd. PIDs are multiples of 4. explorer.exe's parent is
+// userinit.exe, which exits right after starting it, so explorer's parent id names a process that is
+// gone (as Task Manager and Process Explorer show). It is not 4: PID 4 is the System process.
+// An idle explorer.exe waits for window messages, so its thread is Waiting.
+const winStart = () => [proc(1000, 872, 'explorer.exe', 'waiting', 0), proc(1200, 1000, 'cmd.exe', 'running', 1)];
 
 /** Scenarios, one idea each (names and descriptions come from `proc.scenario.<id>`). */
 export const SCENARIOS: Scenario[] = [

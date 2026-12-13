@@ -97,23 +97,24 @@ const REALTIME: Record<string, string> = {
   "m16-response-time-analysis": "algo=rms&preset=rms-ok",
 };
 
+/** Process lab: each topic opens its scenario at the event that shows it (`at` = first step of that kind). */
 const PROCESS: Record<string, string> = {
-  "m03-program-vs-process": "scenario=fork-twice",
-  "m03-process-states": "scenario=five-state",
+  "m03-program-vs-process": "scenario=fork-exec-wait&at=exec",
+  "m03-process-states": "scenario=five-state&at=block",
   "m03-five-state-model": "scenario=five-state",
-  "m03-seven-state-model": "scenario=seven-state",
-  "m03-creation": "scenario=create-wait",
-  "m03-termination": "scenario=fork-exec-wait",
-  "m03-suspension": "scenario=seven-state",
-  "m03-resumption": "scenario=seven-state",
-  "m03-pcb": "scenario=fork-exec-wait",
-  "m03-long-term-scheduler": "scenario=five-state",
-  "m03-medium-term-scheduler": "scenario=seven-state",
+  "m03-seven-state-model": "scenario=seven-state&at=swapOut",
+  "m03-creation": "scenario=create-wait&at=create",
+  "m03-termination": "scenario=fork-exec-wait&at=exit",
+  "m03-suspension": "scenario=seven-state&at=swapOut",
+  "m03-resumption": "scenario=seven-state&at=swapIn",
+  "m03-pcb": "scenario=fork-exec-wait&at=fork",
+  "m03-long-term-scheduler": "scenario=five-state&at=admit",
+  "m03-medium-term-scheduler": "scenario=seven-state&at=swapOut",
   "m03-process-hierarchy": "scenario=fork-twice",
-  "m03-parent-child": "scenario=fork-twice",
-  "m03-fork-exec": "scenario=fork-exec-wait",
-  "m03-zombie": "scenario=zombie",
-  "m03-orphan": "scenario=orphan",
+  "m03-parent-child": "scenario=fork-exec-wait&at=wait",
+  "m03-fork-exec": "scenario=fork-exec-wait&at=fork",
+  "m03-zombie": "scenario=zombie&at=exit",
+  "m03-orphan": "scenario=orphan&at=reparent",
 };
 
 const IPC: Record<string, string> = {
