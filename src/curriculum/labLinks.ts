@@ -278,6 +278,10 @@ const CONTAINERS: Record<string, string> = {
   "m14-cgroups": "scen=cpu&at=throttle",
 };
 
+const VDISK: Record<string, string> = {
+  "m14-virtual-storage": "format=qcow2&scen=snapshot&at=cow",
+};
+
 const MALWARE: Record<string, string> = {
   "m13-malware": "story=virus&at=check",
   "m13-threats": "story=worm&at=tick",
@@ -549,6 +553,7 @@ const LINKS: Record<string, Record<string, string>> = {
   malware: MALWARE,
   hypervisor: HYPERVISOR,
   containers: CONTAINERS,
+  vdisk: VDISK,
 };
 
 /** All deep links of a lab (for tests). */
