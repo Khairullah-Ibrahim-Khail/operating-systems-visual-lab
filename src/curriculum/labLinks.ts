@@ -46,13 +46,6 @@ const MEMORY: Record<string, string> = {
 };
 
 const CPU: Record<string, string> = {
-  "m03-ready-queue": "os=textbook&algo=fcfs&preset=stallings",
-  "m03-process-queues": "os=textbook&algo=rr&preset=io-mix",
-  "m03-waiting-queue": "os=textbook&algo=rr&preset=io-mix",
-  "m03-process-scheduling": "os=textbook&algo=rr&preset=io-mix",
-  "m03-device-queues": "os=textbook&algo=rr&preset=io-mix",
-  "m03-short-term-scheduler": "os=textbook&algo=rr&preset=rr-textbook",
-  "m04-fundamentals": "os=textbook&algo=fcfs&preset=stallings",
   "m04-criteria":
     "os=textbook&algo=sjf&preset=sjf-textbook&metric=waiting&step=99",
   "m04-cpu-utilization":
@@ -71,25 +64,35 @@ const CPU: Record<string, string> = {
     "os=textbook&algo=sjf&preset=sjf-textbook&metric=burst&step=99",
   "m04-completion-time":
     "os=textbook&algo=fcfs&preset=stallings&metric=completion&step=99",
-  "m04-preemptive": "os=textbook&algo=srtf&preset=srtf-textbook",
-  "m04-non-preemptive": "os=textbook&algo=sjf&preset=srtf-textbook",
-  "m04-fcfs": "os=textbook&algo=fcfs&preset=convoy",
-  "m04-sjf": "os=textbook&algo=sjf&preset=sjf-textbook",
-  "m04-srtf": "os=textbook&algo=srtf&preset=srtf-textbook",
-  "m04-priority": "os=textbook&algo=priority-np&preset=priority-textbook",
-  "m04-round-robin": "os=textbook&algo=rr&preset=rr-textbook",
-  "m04-mlq": "os=textbook&algo=mlq&preset=mlq",
-  "m04-mlfq": "os=textbook&algo=mlfq&preset=mlfq",
-  "m04-hrrn": "os=textbook&algo=hrrn&preset=stallings",
-  "m04-dispatcher": "os=textbook&algo=rr&preset=rr-textbook",
   "m04-dispatch-latency":
     "os=textbook&algo=rr&preset=switch-cost&metric=latency&step=99",
-  "m04-starvation": "os=textbook&algo=priority-p&preset=starvation",
-  "m04-aging": "os=textbook&algo=priority-p&preset=starvation&aging=2",
   "m04-multiprocessor-scheduling":
     "os=linux&algo=cfs&preset=linux-desktop&cpus=4",
+};
+
+const SCHEDULING: Record<string, string> = {
+  "m03-ready-queue": "os=textbook&algo=fcfs&preset=stallings&at=arrival",
+  "m03-process-queues": "os=textbook&algo=rr&preset=io-mix&at=block",
+  "m03-waiting-queue": "os=textbook&algo=rr&preset=io-mix&at=block",
+  "m03-process-scheduling": "os=textbook&algo=rr&preset=io-mix",
+  "m03-device-queues": "os=textbook&algo=rr&preset=io-mix&at=block",
+  "m03-short-term-scheduler": "os=textbook&algo=rr&preset=rr-textbook&at=select",
+  "m04-fundamentals": "os=textbook&algo=fcfs&preset=stallings",
+  "m04-preemptive": "os=textbook&algo=srtf&preset=srtf-textbook&at=preempt",
+  "m04-non-preemptive": "os=textbook&algo=sjf&preset=srtf-textbook&at=select",
+  "m04-fcfs": "os=textbook&algo=fcfs&preset=convoy",
+  "m04-sjf": "os=textbook&algo=sjf&preset=sjf-textbook&at=select",
+  "m04-srtf": "os=textbook&algo=srtf&preset=srtf-textbook&at=preempt",
+  "m04-priority": "os=textbook&algo=priority-np&preset=priority-textbook&at=select",
+  "m04-round-robin": "os=textbook&algo=rr&preset=rr-textbook&at=timer",
+  "m04-mlq": "os=textbook&algo=mlq&preset=mlq",
+  "m04-mlfq": "os=textbook&algo=mlfq&preset=mlfq",
+  "m04-hrrn": "os=textbook&algo=hrrn&preset=stallings&at=select",
+  "m04-dispatcher": "os=textbook&algo=rr&preset=switch-cost&at=switch",
+  "m04-starvation": "os=textbook&algo=priority-p&preset=starvation",
+  "m04-aging": "os=textbook&algo=priority-p&preset=starvation&aging=2",
   "m04-fair-share": "os=textbook&algo=lottery&preset=lottery",
-  "m17-scheduling": "os=linux&algo=eevdf&preset=linux-desktop",
+  "m17-scheduling": "os=linux&algo=eevdf&preset=linux-desktop&at=select",
 };
 
 const REALTIME: Record<string, string> = {
@@ -350,6 +353,7 @@ const LINKS: Record<string, Record<string, string>> = {
   segmentation: SEGMENTATION,
   "kernel-alloc": KERNEL_ALLOC,
   "cpu-scheduling": CPU,
+  scheduling: SCHEDULING,
   "realtime-scheduling": REALTIME,
   "process-lifecycle": PROCESS,
   ipc: IPC,

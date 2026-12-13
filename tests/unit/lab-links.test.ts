@@ -50,9 +50,9 @@ describe("topic → lab deep links", () => {
     expect(labLink("memory", "m08-buddy-slab")).not.toBe(
       labLink("memory", "m09-working-sets"),
     );
-    expect(labLink("cpu-scheduling", "m04-mlfq")).not.toBe(
-      labLink("cpu-scheduling", "m04-fcfs"),
+    expect(labLink("scheduling", "m04-mlfq")).not.toBe(
+      labLink("scheduling", "m04-fcfs"),
     );
-    expect(labLink("cpu-scheduling", "m04-aging")).toContain("aging=");
+    expect(labLink("scheduling", "m04-aging")).toContain("aging=");
   });
 });
