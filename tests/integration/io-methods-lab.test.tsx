@@ -19,7 +19,7 @@ const renderLab = (q = '') =>
 describe('I/O methods lab (3D)', () => {
   it('the comparison table is the engine’s totals for 4 sectors at 60 µs', async () => {
     renderLab('?mode=interrupt');
-    const t = await screen.findByRole('table', { name: 'The same read, three ways (µs)' });
+    const t = await screen.findByRole('table', { name: 'The same read, three ways (in microseconds)' });
     const rows = within(t).getAllByRole('row').slice(1).map((r) => r.textContent);
     // Hand-worked in tests/simulations/io-methods.test.ts.
     expect(rows).toEqual(['Polling364.2364.20%0', 'Interrupts371.72131.7265%4', 'DMA263.83.3299%1']);

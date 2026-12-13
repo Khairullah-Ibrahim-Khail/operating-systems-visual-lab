@@ -63,6 +63,11 @@ export const LABS: readonly LabDefinition[] = [
     component: lazy(() => import('@/labs/fs/AllocLab3D')),
   },
   {
+    id: 'buffering',
+    messages: 'lab.buffering',
+    component: lazy(() => import('@/labs/io/BufLab3D')),
+  },
+  {
     id: 'io-calls',
     messages: 'lab.iocalls',
     component: lazy(() => import('@/labs/io/CallsLab3D')),

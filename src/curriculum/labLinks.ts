@@ -185,6 +185,11 @@ const IOC: Record<string, string> = {
   "m11-asynchronous-io": "mode=async&at=kcopy",
 };
 
+const BUF: Record<string, string> = {
+  "m11-buffering": "mode=double&at=read",
+  "m11-caching": "mode=cached&at=hit",
+};
+
 const IOM: Record<string, string> = {
   "m11-io-hardware": "mode=interrupt&at=command",
   "m11-io-software": "mode=interrupt&at=request",
@@ -423,6 +428,7 @@ const LINKS: Record<string, Record<string, string>> = {
   "access-methods": ACCESS,
   "io-methods": IOM,
   "io-calls": IOC,
+  buffering: BUF,
 };
 
 /** All deep links of a lab (for tests). */
