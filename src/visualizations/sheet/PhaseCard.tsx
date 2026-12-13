@@ -18,10 +18,14 @@ export interface PhaseCardProps {
   onPhase: (i: number) => void;
   /** Phases that do not happen in this story (e.g. no walk on a TLB hit). */
   skipped?: boolean[];
+  /** Own phase colours (CSS colours) when the lab has a different number of phases than four. */
+  colors?: string[];
 }
 
-export function PhaseCard({ letter = 'A', title, phase, names, tags, body, alert, rows, onPhase, skipped = [] }: PhaseCardProps) {
-  const color = PHASE_VARS[phase];
+export function PhaseCard({ letter = 'A', title, phase, names, tags, body, alert, rows, onPhase, skipped = [], colors }: PhaseCardProps) {
+  const palette: readonly string[] = colors ?? PHASE_VARS;
+  const color = palette[phase];
+  const crowded = names.length > 4;
   return (
     <SheetCard letter={letter} title={title}>
       <div className="flex items-start gap-3">
@@ -43,9 +47,17 @@ export function PhaseCard({ letter = 'A', title, phase, names, tags, body, alert
       <div className="mt-3 text-[13px] leading-relaxed text-ink" aria-live="polite">
         {body}
       </div>
-      <div className="mt-3 grid grid-cols-4 overflow-hidden rounded-md border border-hair" role="tablist" aria-label={title}>
+      <div
+        className="mt-3 grid overflow-hidden rounded-md border border-hair"
+        style={{ gridTemplateColumns: names.map((_, i) => (crowded && i === phase ? 'minmax(0, 2.6fr)' : 'minmax(0, 1fr)')).join(' ') }}
+        role="tablist"
+        aria-label={title}
+      >
         {names.map((n, i) => {
           const on = i === phase;
+          // With more than four phases the names do not all fit: the current
+          // phase keeps its full name, the others show their number.
+          const short = crowded && !on;
           return (
             <button
               key={n}
@@ -53,10 +65,12 @@ export function PhaseCard({ letter = 'A', title, phase, names, tags, body, alert
               aria-selected={on}
               disabled={skipped[i]}
               onClick={() => onPhase(i)}
+              title={n}
+              aria-label={n}
               className={`flex items-center justify-center gap-1.5 border-r border-hair px-1 py-1.5 text-[11.5px] last:border-r-0 disabled:opacity-35 ${on ? 'bg-ink font-semibold text-panel' : 'text-ink hover:bg-hair/40'}`}
             >
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: PHASE_VARS[i] }} aria-hidden />
-              <span className="truncate">{n}</span>
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: palette[i] }} aria-hidden />
+              <span className="truncate">{short ? i + 1 : n}</span>
             </button>
           );
         })}

@@ -39,7 +39,7 @@ export interface RealKit {
   dispose: () => void;
 }
 
-const std = (color: string, roughness: number, metalness = 0, extra: THREE.MeshStandardMaterialParameters = {}) =>
+export const std = (color: string, roughness: number, metalness = 0, extra: THREE.MeshStandardMaterialParameters = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...extra });
 
 /** A grid of gold dots on black: the LGA socket's pin field. */
@@ -67,20 +67,20 @@ function rng(seed: number) {
   };
 }
 
-function canvasTex(c: HTMLCanvasElement, srgb = true) {
+export function canvasTex(c: HTMLCanvasElement, srgb = true) {
   const t = new THREE.CanvasTexture(c);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   return t;
 }
 
-const MONO = '"IBM Plex Mono", Consolas, "Courier New", monospace';
+export const MONO = '"IBM Plex Mono", Consolas, "Courier New", monospace';
 
 /**
  * The printing on a chip package: light grey laser marking on black epoxy and the pin-1 dot.
  * Size in world units, so the text keeps its shape on any chip.
  */
-function chipMarkTexture(lines: string[], w: number, h: number, base: string) {
+export function chipMarkTexture(lines: string[], w: number, h: number, base: string) {
   const W = 256;
   const H = Math.max(32, Math.round((W * h) / w));
   const c = document.createElement('canvas');
@@ -237,7 +237,7 @@ export function solid(rk: RealKit, w: number, h: number, d: number, mat: THREE.M
   return g;
 }
 
-function cyl(rk: RealKit, r: number, h: number, mat: THREE.Material, seg = 20) {
+export function cyl(rk: RealKit, r: number, h: number, mat: THREE.Material, seg = 20) {
   const g = new THREE.Group();
   const geo = new THREE.CylinderGeometry(r, r, h, seg);
   const mesh = new THREE.Mesh(geo, mat);
@@ -251,7 +251,7 @@ function cyl(rk: RealKit, r: number, h: number, mat: THREE.Material, seg = 20) {
 }
 
 /** Many small identical boxes in one draw call (pins, contacts, SMD parts). */
-function many(w: number, h: number, d: number, mat: THREE.Material, at: Array<[number, number, number]>) {
+export function many(w: number, h: number, d: number, mat: THREE.Material, at: Array<[number, number, number]>) {
   const geo = new THREE.BoxGeometry(w, h, d);
   geo.translate(0, h / 2, 0);
   const im = new THREE.InstancedMesh(geo, mat, at.length);

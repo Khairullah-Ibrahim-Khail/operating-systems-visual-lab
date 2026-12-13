@@ -55,7 +55,7 @@ export const LABS: readonly LabDefinition[] = [
   {
     id: 'boot',
     messages: 'lab.boot',
-    component: lazy(() => import('@/labs/boot/BootLab')),
+    component: lazy(() => import('@/labs/boot/BootLab3D')),
   },
   {
     id: 'memory',

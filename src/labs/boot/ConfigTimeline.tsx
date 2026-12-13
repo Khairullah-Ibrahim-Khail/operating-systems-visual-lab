@@ -2,7 +2,7 @@ import type { BootScenario, BootStep } from "@/simulations/boot/engine";
 import { DURATION, configsOf } from "@/simulations/boot/configs";
 
 type K = (key: string, p?: Record<string, string | number>) => string;
-const keyOf = (s: BootStep) => s.baseKey ?? s.key;
+export const keyOf = (s: BootStep) => s.baseKey ?? s.key;
 
 /** The configuration files and command outputs of this boot path; the ones this step uses come first, outlined. */
 export function ConfigView({
