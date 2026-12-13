@@ -263,6 +263,12 @@ const ENCRYPTION: Record<string, string> = {
   "m13-encryption": "story=disk&at=round",
 };
 
+const MALWARE: Record<string, string> = {
+  "m13-malware": "story=virus&at=check",
+  "m13-threats": "story=worm&at=tick",
+  "m13-fundamentals": "story=ransom&at=note",
+};
+
 const ACCESS_CONTROL: Record<string, string> = {
   "m13-access-control": "story=perm&at=decide",
   "m13-file-permissions": "story=perm&step=5",
@@ -525,6 +531,7 @@ const LINKS: Record<string, Record<string, string>> = {
   auth: AUTH,
   privesc: PRIVESC,
   encryption: ENCRYPTION,
+  malware: MALWARE,
 };
 
 /** All deep links of a lab (for tests). */

@@ -123,6 +123,11 @@ export const LABS: readonly LabDefinition[] = [
     component: lazy(() => import('@/labs/security/EncryptionLab3D')),
   },
   {
+    id: 'malware',
+    messages: 'lab.malwareLab',
+    component: lazy(() => import('@/labs/security/MalwareLab3D')),
+  },
+  {
     id: 'spooling',
     messages: 'lab.spooling',
     component: lazy(() => import('@/labs/io/SpoolLab3D')),
