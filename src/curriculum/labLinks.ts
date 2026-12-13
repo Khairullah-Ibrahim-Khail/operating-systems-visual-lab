@@ -190,6 +190,12 @@ const BUF: Record<string, string> = {
   "m11-caching": "mode=cached&at=hit",
 };
 
+const SPOOL: Record<string, string> = {
+  "m11-spooling": "scenario=three&mode=spooled&at=jobStart",
+  "m11-device-allocation": "scenario=three&mode=dedicated&at=openWait",
+  "m11-device-reservation": "scenario=deadlock&mode=dedicated&at=deadlock",
+};
+
 const IOM: Record<string, string> = {
   "m11-io-hardware": "mode=interrupt&at=command",
   "m11-io-software": "mode=interrupt&at=request",
@@ -429,6 +435,7 @@ const LINKS: Record<string, Record<string, string>> = {
   "io-methods": IOM,
   "io-calls": IOC,
   buffering: BUF,
+  spooling: SPOOL,
 };
 
 /** All deep links of a lab (for tests). */
