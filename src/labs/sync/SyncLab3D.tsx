@@ -290,7 +290,9 @@ export default function SyncLab3D() {
       body={
         <div className="space-y-2">
           {text.body.map((b, i) => (
-            <RichText key={i} text={b} />
+            <p key={i}>
+              <RichText text={b} />
+            </p>
           ))}
           {text.note && (
             <p className="border-l-2 border-hair pl-2 text-[12px] text-ink-soft">

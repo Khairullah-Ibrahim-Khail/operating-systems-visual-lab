@@ -50,7 +50,7 @@ export const LABS: readonly LabDefinition[] = [
   {
     id: 'deadlocks',
     messages: 'lab.dl',
-    component: lazy(() => import('@/labs/deadlock/DeadlockLab')),
+    component: lazy(() => import('@/labs/deadlock/DeadlockLab3D')),
   },
   {
     id: 'boot',
