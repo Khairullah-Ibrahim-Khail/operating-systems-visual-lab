@@ -213,6 +213,16 @@ const DISK: Record<string, string> = {
   "m11-io-scheduling": "algo=sstf",
 };
 
+const RAID: Record<string, string> = {
+  "m12-raid": "level=raid5&at=writeStripe",
+  "m12-raid0": "level=raid0&at=lost",
+  "m12-raid1": "level=raid1&at=degraded",
+  "m12-raid5": "level=raid5&at=updWrite",
+  "m12-raid6": "level=raid6&story=two&at=rebuild",
+  "m12-raid10": "level=raid10&story=two&at=survive",
+  "m12-reliability": "level=raid5&story=two&at=lost",
+};
+
 const IOM: Record<string, string> = {
   "m11-io-hardware": "mode=interrupt&at=command",
   "m11-io-software": "mode=interrupt&at=request",
@@ -454,6 +464,7 @@ const LINKS: Record<string, Record<string, string>> = {
   buffering: BUF,
   spooling: SPOOL,
   disk: DISK,
+  raid: RAID,
 };
 
 /** All deep links of a lab (for tests). */
