@@ -74,7 +74,7 @@ describe('Address binding lab', () => {
 
   it('every binding subtopic opens a step that exists', () => {
     const links = linksOf('binding');
-    expect(Object.keys(links)).toHaveLength(9);
+    expect(Object.keys(links)).toHaveLength(10);
     for (const [topic, q] of Object.entries(links)) {
       expect(labLink('binding', topic)).toBe(`/lab/binding?${q}`);
       const p = new URLSearchParams(q);

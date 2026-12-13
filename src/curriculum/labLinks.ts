@@ -9,7 +9,6 @@ const MEMORY: Record<string, string> = {
   "m02-ram-rom": "mode=basics&sub=hierarchy",
   "m02-secondary-storage": "mode=basics&sub=hierarchy",
   // Module 8 — memory management
-  "m08-fundamentals": "mode=basics&sub=hierarchy",
   "m08-logical-addresses": "mode=basics&sub=vmbasics",
   "m08-physical-addresses": "mode=translate",
   "m08-address-binding": "mode=binding&sub=binding",
@@ -276,6 +275,8 @@ const CONTIGUOUS: Record<string, string> = {
 
 /** Binding lab: each subtopic opens the binding time and the moment that shows it. */
 const BINDING: Record<string, string> = {
+  // The goals of a memory manager in action: relocation (base register) and protection (limit check).
+  "m08-fundamentals": "mode=exec&at=setRegs",
   "m08-logical-addresses": "mode=exec&at=exec",
   "m08-physical-addresses": "mode=compile&at=exec",
   "m08-address-binding": "mode=exec&at=compile",
