@@ -290,6 +290,11 @@ const VMLIFE: Record<string, string> = {
   "m14-virtual-machines": "os=linux&scen=migrate&dirty=200&at=round",
 };
 
+const HVTYPES: Record<string, string> = {
+  "m14-type1": "hv=hyperv&at=serve",
+  "m14-type2": "hv=vbox&at=emulate",
+};
+
 const MALWARE: Record<string, string> = {
   "m13-malware": "story=virus&at=check",
   "m13-threats": "story=worm&at=tick",
@@ -564,6 +569,7 @@ const LINKS: Record<string, Record<string, string>> = {
   vdisk: VDISK,
   vnet: VNET,
   vmlife: VMLIFE,
+  hvtypes: HVTYPES,
 };
 
 /** All deep links of a lab (for tests). */
