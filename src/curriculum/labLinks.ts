@@ -45,12 +45,12 @@ const MEMORY: Record<string, string> = {
     "mode=replace&rc=theory&algo=fifo&preset=belady&frames=4",
 };
 
-const CPU: Record<string, string> = {
-  "m04-multiprocessor-scheduling":
-    "os=linux&algo=cfs&preset=linux-desktop&cpus=4",
-};
+/** Every CPU-scheduling topic now opens the 3D scheduling lab (SCHEDULING below). */
+const CPU: Record<string, string> = {};
 
 const SCHEDULING: Record<string, string> = {
+  // Two cores, per-core run queues: an idle core pulls a waiting process from the busy one.
+  "m04-multiprocessor-scheduling": "os=textbook&algo=rr&preset=convoy&cpus=2&at=migrate",
   "m03-ready-queue": "os=textbook&algo=fcfs&preset=stallings&at=arrival",
   "m03-process-queues": "os=textbook&algo=rr&preset=io-mix&at=block",
   "m03-waiting-queue": "os=textbook&algo=rr&preset=io-mix&at=block",

@@ -12,7 +12,7 @@ import { canUseWebGL } from "@/visualizations/three/CpuMachine3D";
 import { RunqMachine3D, type RunqPartId } from "@/visualizations/three/RunqMachine3D";
 import { simulateCpu } from "@/simulations/cpu-scheduling/engine";
 import { validateCpuInput } from "@/simulations/cpu-scheduling/validate";
-import { DEFAULT_CONFIG, OS_ALGORITHMS, PREEMPTIVE, osOf, type CpuAlgorithm, type OsModel, type SchedulerConfig, type TraceKind, type TraceStep } from "@/simulations/cpu-scheduling/types";
+import { DEFAULT_CONFIG, OS_ALGORITHMS, PREEMPTIVE, osOf, priorityKind, type CpuAlgorithm, type OsModel, type SchedulerConfig, type TraceKind, type TraceStep } from "@/simulations/cpu-scheduling/types";
 import { CPU_PRESETS, OS_PRESET, getPreset } from "@/labs/cpu-scheduling/presets";
 import { buildStepView } from "@/labs/cpu-scheduling/explorer/stepView";
 import { GanttChart } from "@/visualizations/charts/GanttChart";
@@ -39,6 +39,24 @@ export const LAB_ALGOS: Record<OsModel, CpuAlgorithm[]> = {
 /** Workloads offered for each system. */
 const presetsFor = (os: OsModel) =>
   CPU_PRESETS.filter((p) => (os === "textbook" ? !p.id.startsWith("linux") && !p.id.startsWith("windows") && !p.id.startsWith("rms") : p.id.startsWith(os)));
+
+/** The workload to use for this algorithm: the chosen one if its values fit the algorithm (nice, real-time
+ *  priority, deadline…), otherwise the first workload of this system whose values do. */
+export function fitPreset(os: OsModel, algo: CpuAlgorithm, current: string): string {
+  // The priority column means different things: a nice value, a real-time priority, a deadline, a Windows
+  // priority. A workload written for one of these must not be read as another, even if the numbers fit.
+  const OS_KINDS = ["nice", "rt", "deadline", "win"];
+  const want = priorityKind(algo);
+  const fits = (id: string) => {
+    const p = getPreset(id);
+    if (!p) return false;
+    const has = p.config?.algorithm ? priorityKind(p.config.algorithm) : null;
+    if (want && has && want !== has && OS_KINDS.includes(want) && OS_KINDS.includes(has)) return false;
+    return validateCpuInput(p.processes.map((x) => ({ ...x })), { ...DEFAULT_CONFIG, ...p.config, algorithm: algo }).ok;
+  };
+  if (fits(current)) return current;
+  return presetsFor(os).find((p) => fits(p.id))?.id ?? current;
+}
 
 /** One "round" of the scheduler: the events up to and including the next run (or idle) span. */
 export function roundsOf(steps: TraceStep[]): number[] {
@@ -72,9 +90,12 @@ export default function SchedulingLab() {
   });
   const [presetId, setPresetId] = useState<string>(() => {
     const p = getPreset(params.get("preset"));
-    return p && presetsFor(os).some((x) => x.id === p.id) ? p.id : OS_PRESET[os];
+    return fitPreset(os, algo, p && presetsFor(os).some((x) => x.id === p.id) ? p.id : OS_PRESET[os]);
   });
   const [quantum, setQuantum] = useState<number>(() => Number(params.get("q")) || 0);
+  const [cpus, setCpus] = useState<number>(() => ([2, 4].includes(Number(params.get("cpus"))) ? Number(params.get("cpus")) : 1));
+  /** Multilevel queues use their lanes for the levels, so the engine runs them on one CPU only. */
+  const multilevel = (a: CpuAlgorithm) => a === "mlq" || a === "mlfq";
   type View = "3d" | "2d" | "measures";
   const [view, setView] = useState<View>(() => {
     const v = params.get("view");
@@ -95,7 +116,7 @@ export default function SchedulingLab() {
   const changeOs = (o: OsModel) => {
     setOs(o);
     setAlgo(LAB_ALGOS[o][0]);
-    setPresetId(OS_PRESET[o]);
+    setPresetId(fitPreset(o, LAB_ALGOS[o][0], OS_PRESET[o]));
     setQuantum(0);
   };
 
@@ -103,12 +124,13 @@ export default function SchedulingLab() {
   const input = useMemo(() => {
     const config: SchedulerConfig = { ...DEFAULT_CONFIG, ...preset.config, algorithm: algo };
     if (quantum > 0) config.quantum = quantum;
+    if (cpus > 1 && !multilevel(algo)) config.cpus = cpus;
     const aging = Number(params.get("aging"));
     if (aging > 0) config.agingInterval = aging;
     const v = validateCpuInput(preset.processes.map((p) => ({ ...p })), config);
     return v.ok ? v.value : { processes: preset.processes.map((p) => ({ ...p, queue: Math.min(Math.max(0, p.queue || 0), config.mlqQueues.length - 1) })), config };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preset, algo, quantum]);
+  }, [preset, algo, quantum, cpus]);
   const sim = useMemo(() => simulateCpu(input.processes, input.config), [input]);
   const steps = sim.trace;
   const rounds = useMemo(() => roundsOf(steps), [steps]);
@@ -140,8 +162,9 @@ export default function SchedulingLab() {
   const pid = (step.data.pid as string | undefined) ?? null;
 
   const st = step.state;
+  const nCpu = input.config.cpus ?? 1;
   const fairKey = (id: string) => (st.fair ? (st.fair.keyedBy === "deadline" ? st.fair.deadline[id] : st.fair.vruntime[id]) : 0);
-  const levelName = (lv: number) => k("detail.level", { n: lv });
+  const levelName = (lv: number) => (nCpu > 1 ? `CPU${lv}` : k("detail.level", { n: lv }));
   /** Policies that pick by a priority number: show each chip's current (effective) priority. */
   const byPrio = algo === "win-priority" || algo === "linux-fifo" || algo === "linux-rr" || algo === "priority-np" || algo === "priority-p";
   const stateOf = (id: string) =>
@@ -178,7 +201,11 @@ export default function SchedulingLab() {
     }
   };
 
-  const callouts = PARTS.map((id, i) => ({ id, n: i + 1, label: k(`callout.${id}`) }));
+  // With several cores the core, timer and register callouts name all of them.
+  const partName = (id: RunqPartId) =>
+    nCpu > 1 && (id === "core" || id === "apic" || id === "regs") ? k(`callout.${id === "core" ? "cores" : id}N`, { n: nCpu }) : k(`callout.${id}`);
+  const partAbout = (id: RunqPartId) => (nCpu > 1 && id === "core" ? k("partAbout.coresN") : k(`partAbout.${id}`));
+  const callouts = PARTS.map((id, i) => ({ id, n: i + 1, label: partName(id) }));
   const jumpToPhase = (i: number) => {
     const target = round.find((s) => phaseOfKind(s.kind) === PHASES[i]);
     if (target) player.seek(steps.indexOf(target));
@@ -189,7 +216,7 @@ export default function SchedulingLab() {
       <h1 className="font-[Georgia,serif] text-[27px] font-semibold leading-[1.1] text-ink">
         {k("titleA")} <span style={{ color: "var(--ph2)" }}>{k("titleB")}</span>
       </h1>
-      <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">{k("story")}</p>
+      <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">{nCpu > 1 ? k("storyMulti", { n: nCpu }) : k("story")}</p>
     </div>
   );
 
@@ -205,9 +232,32 @@ export default function SchedulingLab() {
       skipped={PHASES.map((p) => !round.some((s) => phaseOfKind(s.kind) === p))}
       rows={[
         { label: k("row.algo"), value: t(`sim.cpu.algo.${algo}` as MessageKey) },
-        { label: k("row.cpu"), value: st.cpu.pid ? <span style={{ color: colours[st.cpu.pid] }}>{st.cpu.pid}</span> : k("row.idle") },
-        { label: k("row.mode"), value: k(`mode.${st.cpu.mode}`) },
-        { label: k("row.ready"), value: st.readyQueues.flat().join(" → ") || "—" },
+        nCpu > 1
+          ? {
+              label: k("row.cores"),
+              value: (st.cores ?? []).map((c, i) => {
+                const on = typeof step.data.on === "string" ? (step.data.on as string).split("|")[i] : (c.pid ?? "-");
+                return (
+                  <span key={i} className="block">
+                    CPU{i}{" "}
+                    <span style={{ color: on && on !== "-" ? colours[on] : undefined }}>{on && on !== "-" ? on : k("row.coreIdle")}</span>
+                  </span>
+                );
+              }),
+            }
+          : { label: k("row.cpu"), value: st.cpu.pid ? <span style={{ color: colours[st.cpu.pid] }}>{st.cpu.pid}</span> : k("row.idle") },
+        ...(nCpu > 1 ? [] : [{ label: k("row.mode"), value: k(`mode.${st.cpu.mode}`) }]),
+        {
+          label: k("row.ready"),
+          value:
+            nCpu > 1
+              ? st.readyQueues.map((q, i) => (
+                  <span key={i} className="block">
+                    {k("row.readyPer", { i, list: q.join(" → ") || "—" })}
+                  </span>
+                ))
+              : st.readyQueues.flat().join(" → ") || "—",
+        },
         { label: k("row.io"), value: st.deviceQueue.join(" → ") || "—" },
         { label: k("row.done"), value: `${st.completed.length} / ${ids.length}` },
       ]}
@@ -251,7 +301,11 @@ export default function SchedulingLab() {
           <label className="mb-1 block text-[13px] text-ink" htmlFor="sx-algo">
             {k("algo")}
           </label>
-          <select id="sx-algo" value={algo} onChange={(e) => setAlgo(e.target.value as CpuAlgorithm)} className="w-full rounded-md border border-hair bg-panel px-2 py-1.5 text-[13px] text-ink">
+          <select id="sx-algo" value={algo} onChange={(e) => {
+              const a = e.target.value as CpuAlgorithm;
+              setAlgo(a);
+              setPresetId((cur) => fitPreset(os, a, cur));
+            }} className="w-full rounded-md border border-hair bg-panel px-2 py-1.5 text-[13px] text-ink">
             {LAB_ALGOS[os].map((a) => (
               <option key={a} value={a}>
                 {t(`sim.cpu.algo.${a}` as MessageKey)}
@@ -266,7 +320,7 @@ export default function SchedulingLab() {
           </label>
           <select id="sx-preset" value={presetId} onChange={(e) => setPresetId(e.target.value)} className="w-full rounded-md border border-hair bg-panel px-2 py-1.5 text-[13px] text-ink">
             {presetsFor(os).map((p) => (
-              <option key={p.id} value={p.id}>
+              <option key={p.id} value={p.id} disabled={fitPreset(os, algo, p.id) !== p.id}>
                 {p.label}
               </option>
             ))}
@@ -281,6 +335,11 @@ export default function SchedulingLab() {
             <input type="range" min={1} max={8} value={input.config.quantum} onChange={(e) => setQuantum(Number(e.target.value))} className="w-full" aria-label={k("quantum")} />
           </div>
         )}
+        <div>
+          <div className="mb-1 text-[13px] text-ink">{k("cpus")}</div>
+          <Segmented label={k("cpus")} value={multilevel(algo) ? 1 : cpus} onChange={(v: number) => setCpus(v)} options={[1, 2, 4].map((n) => ({ value: n, label: String(n) }))} />
+          <p className="mt-1 text-[11.5px] leading-snug text-ink-soft">{multilevel(algo) ? k("cpusMultilevel") : nCpu > 1 ? k("cpusNote", { n: nCpu, m: sim.result.migrations }) : k("cpusOne")}</p>
+        </div>
         <div>
           <div className="mb-1 text-[13px] text-ink">{k("results")}</div>
           <table className="w-full text-[12px] text-ink" aria-label={k("results")}>
@@ -365,6 +424,7 @@ export default function SchedulingLab() {
     <SheetCard letter="C" title={k("cardC").toUpperCase()}>
       <GanttChart
         segments={sim.result.gantt}
+        rows={sim.result.cpuGantt?.map((segments, i) => ({ label: `CPU${i}`, segments }))}
         colors={cmap}
         total={sim.result.makespan}
         upTo={step.end ?? step.time}
@@ -405,7 +465,7 @@ export default function SchedulingLab() {
           )}
           {sv.facts.length > 0 && (
             <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-2 text-[11px]">
-              {sv.facts.slice(0, 3).map(([a, b]) => (
+              {sv.facts.slice(0, Math.max(3, nCpu + 1)).map(([a, b]) => (
                 <div key={a} className="contents">
                   <dt className="text-ink-soft">{a}</dt>
                   <dd className="font-mono text-ink">{b}</dd>
@@ -454,6 +514,7 @@ export default function SchedulingLab() {
     webgl ? (
       <RunqMachine3D
         step={step}
+        cores={nCpu}
         ids={ids}
         colours={colours}
         pcbLabel={pcbLabel}
@@ -467,8 +528,8 @@ export default function SchedulingLab() {
         topInset={ins.top}
         bottomInset={ins.bottom}
         partInfo={{
-          names: Object.fromEntries(PARTS.map((id) => [id, k(`callout.${id}`)])),
-          about: Object.fromEntries(PARTS.map((id) => [id, k(`partAbout.${id}`)])),
+          names: Object.fromEntries(PARTS.map((id) => [id, partName(id)])),
+          about: Object.fromEntries(PARTS.map((id) => [id, partAbout(id)])),
           busy: k("hover.busy"),
           idle: k("hover.idle"),
         }}
@@ -503,7 +564,7 @@ export default function SchedulingLab() {
         lessonTo="/topic/m04-fundamentals"
         lessonLabel={k("lesson")}
         fig={k("fig")}
-        figText={k("figText")}
+        figText={nCpu > 1 ? k("figTextMulti", { n: nCpu }) : k("figText")}
         views={{
           label: k("view.label"),
           value: view,

@@ -2,7 +2,6 @@ import type { CurriculumModule } from '../curriculum.types';
 import { FULLY_IMPLEMENTED, makeTopicFactory, status } from '../registry/builders';
 
 const t = makeTopicFactory('m04');
-const LAB = 'cpu-scheduling';
 /** The 3D scheduler lab: algorithms, queues, dispatcher, Linux and Windows. */
 const SCHED_LAB = 'scheduling';
 /** The 3D real-time lab (periodic tasks, RMS and EDF on the PC). */
@@ -179,7 +178,7 @@ export const module04: CurriculumModule = {
     t('multiprocessor-scheduling', 'Multiprocessor Scheduling', 'Scheduling across several CPUs: per-CPU vs shared queues, load balancing, processor affinity.', [
       'Compare a shared ready queue with per-processor queues.',
       'Explain push and pull migration and their conflict with processor affinity.',
-    ], { prerequisites: ['m04-round-robin', 'm02-multicore-architecture'], visualizations: ['architecture', 'queue', 'gantt'], labId: LAB, contentInLab: true, status: TESTED }),
+    ], { prerequisites: ['m04-round-robin', 'm02-multicore-architecture'], visualizations: ['architecture', 'queue', 'gantt'], labId: SCHED_LAB, contentInLab: true, status: TESTED }),
     t('fair-share', 'Lottery and Fair-Share Scheduling', 'Proportional-share schedulers that allocate CPU time by tickets or by group.', [
       'Simulate lottery scheduling and compare expected with observed shares.',
       'Explain how fair-share scheduling groups processes by user.',

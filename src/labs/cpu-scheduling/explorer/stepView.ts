@@ -440,6 +440,30 @@ function buildStepViewCore(step: ExplorerStep, c: Ctx): StepView {
         highlight: ["dispatcher", "dispatch", "cpu"],
       };
     case "run": {
+      if (typeof d.on === "string" && String(d.on).includes("|")) {
+        const on = String(d.on).split("|");
+        const usedOf = (id: string) => {
+          const pr = processes.find((p) => p.id === id);
+          if (!pr) return "";
+          const tot = pr.bursts?.length ? pr.bursts.filter((_, i) => i % 2 === 0).reduce((a, b) => a + b, 0) : pr.burst;
+          return `${tot - (step.state.cpuLeft?.[id] ?? 0)} / ${tot}`;
+        };
+        const busy = on.map((p, i) => (p === "-" ? "" : `CPU${i} ${p}`)).filter(Boolean);
+        const idleCores = on.map((p, i) => (p === "-" ? `CPU${i}` : "")).filter(Boolean);
+        return {
+          title: k("explorer.step.run.title"),
+          subtitle: k("explorer.step.run.subtitleMulti", { n: busy.length }),
+          body: [
+            k("explorer.step.run.bodyMulti", { time: step.time, end: step.end!, list: busy.join(", ") }),
+            ...(idleCores.length ? [k("explorer.step.run.idleCores", { list: idleCores.join(", ") })] : []),
+          ],
+          facts: [
+            [k("explorer.fact.interval"), `t = ${step.time} → ${step.end}`],
+            ...on.map((p, i): [string, string] => [`CPU${i}`, p === "-" ? k("explorer.val.idleLoop") : `${p} · ${usedOf(p)}`]),
+          ],
+          highlight: ["cpu"],
+        };
+      }
       const others = step.state.readyQueues.flat().length;
       const total = proc
         ? proc.bursts?.length
@@ -474,7 +498,7 @@ function buildStepViewCore(step: ExplorerStep, c: Ctx): StepView {
         title: k("explorer.step.idle.title"),
         subtitle: k("explorer.step.idle.subtitle"),
         body: [
-          k("explorer.step.idle.body", { time: step.time, end: step.end! }),
+          k((config.cpus ?? 1) > 1 ? "explorer.step.idle.bodyMulti" : "explorer.step.idle.body", { time: step.time, end: step.end! }),
         ],
         facts: [
           [k("explorer.fact.interval"), `t = ${step.time} → ${step.end}`],

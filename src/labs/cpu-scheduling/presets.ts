@@ -101,6 +101,31 @@ export const CPU_PRESETS: CpuPreset[] = [
     config: { algorithm: 'eevdf' },
   },
   {
+    id: 'linux-rt',
+    label: 'Linux real-time: SCHED_FIFO / SCHED_RR priorities',
+    // Priority column = real-time priority sched_priority (1–99); a higher number runs first.
+    // MOTOR and SENSOR share priority 50, so FIFO and RR treat them differently.
+    processes: [
+      { id: 'LOGGER', arrival: 0, burst: 5, priority: 10, queue: 0 },
+      { id: 'MOTOR', arrival: 0, burst: 4, priority: 50, queue: 0 },
+      { id: 'SENSOR', arrival: 1, burst: 3, priority: 50, queue: 0 },
+      { id: 'AUDIO', arrival: 2, burst: 2, priority: 80, queue: 0, bursts: [2, 2, 2] },
+    ],
+    config: { algorithm: 'linux-fifo', quantum: 2 },
+  },
+  {
+    id: 'linux-deadline',
+    label: 'Linux SCHED_DEADLINE: relative deadlines',
+    // Priority column = relative deadline of each job (time units after it becomes ready).
+    processes: [
+      { id: 'BATCH', arrival: 0, burst: 6, priority: 20, queue: 0 },
+      { id: 'VIDEO', arrival: 0, burst: 3, priority: 6, queue: 0 },
+      { id: 'AUDIO', arrival: 1, burst: 1, priority: 3, queue: 0, bursts: [1, 3, 1, 3, 1] },
+      { id: 'CONTROL', arrival: 2, burst: 2, priority: 4, queue: 0 },
+    ],
+    config: { algorithm: 'linux-deadline' },
+  },
+  {
     id: 'windows-desktop',
     label: 'Windows desktop: I/O priority boost',
     // Priority column = Windows thread priority (1–31); 8 is "normal".

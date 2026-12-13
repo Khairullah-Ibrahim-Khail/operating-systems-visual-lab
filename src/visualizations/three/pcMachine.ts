@@ -51,6 +51,33 @@ export type PcPart = BlockId | 'ring' | 'bus' | 'ram' | 'ssd' | 'pcie' | 'spread
 /** Real-looking colours of the die's units when idle (silicon tones, cache arrays slightly warmer). */
 export const BLOCK_BASE: Record<string, string> = { core: '#7684a8', regs: '#5f6f9c', io: '#71806c', mmu: '#8a9bc2', pwc: '#9aa8c6', l1i: '#a99568', l1d: '#a99568', l2: '#8f8160', l3: '#6f7c66', imc: '#7d7290' };
 
+type Block = [number, number, number, number, number];
+/** The kind of unit a block id is (multi-core ids: core0…, l2c0… = that core's private L1/L2, l3s = an L3 slice). */
+export const unitOf = (id: string): string => (/^core\d+$/.test(id) ? 'core' : /^l2c\d+$/.test(id) ? 'l2' : id === 'l3s' ? 'l3' : id);
+/** x (relative to the CPU centre) of core i's tile on an n-core die. */
+export const coreX = (n: number, i: number) => {
+  const w = (3.4 - (n - 1) * 0.1) / n;
+  return -1.7 + w / 2 + i * (w + 0.1);
+};
+/**
+ * Die with n cores, as on real multi-core chips: each core has its own logic (with its registers,
+ * MMU and local APIC) and its own L1/L2 caches; the L3 slices, the memory controller and the PCIe
+ * root port are shared by all cores and joined to them by the ring.
+ */
+export function multiCoreBlocks(n: number): Record<string, Block> {
+  const out: Record<string, Block> = {};
+  const w = (3.4 - (n - 1) * 0.1) / n;
+  for (let i = 0; i < n; i++) {
+    out[`core${i}`] = [coreX(n, i), -1.05, w, 1.2, 0.22];
+    out[`l2c${i}`] = [coreX(n, i), -0.12, w, 0.46, 0.14];
+  }
+  out.l3s = [-0.95, 0.55, 1.5, 0.66, 0.1];
+  out.imc = [...BLOCKS.imc];
+  out.l3 = [...BLOCKS.l3];
+  out.io = [...BLOCKS.io];
+  return out;
+}
+
 
 /**
  * True when `b` follows from `a` by one TLB operation of the engine: an entry put first (a fill,
@@ -118,6 +145,8 @@ export interface PcMachineOptions {
   spreader: boolean;
   /** Colour of lit wires before the first step sets it. */
   litColor: string;
+  /** Number of cores on the die (1 = the detailed single-core die with MMU, TLB and registers). */
+  cores?: number;
 }
 
 /** Builds the PC into the stage's scene. Call `finalize` with `machine.dynamic` among the kept objects. */
@@ -178,18 +207,26 @@ export function buildPcMachine(stage: LabStage, opts: PcMachineOptions) {
   die.position.copy(CPU_C).setY(0.34);
   scene.add(socket, pkg, pads, die);
   const blockMats: Record<string, THREE.MeshStandardMaterial> = {};
+  const nCores = Math.max(1, Math.min(4, Math.floor(opts.cores ?? 1)));
+  const multi = nCores > 1;
+  const blocks: Record<string, Block> = multi ? multiCoreBlocks(nCores) : BLOCKS;
+  const topOf = (id: string) => {
+    const [x, z, , , h] = blocks[id];
+    return new THREE.Vector3(CPU_C.x + x, DIE_Y + h + 0.02, CPU_C.z + z);
+  };
   // Caches and the page-walk cache are memory arrays; the core, registers, MMU logic, memory
   // controller and root port are logic. Each gets the matching die-photo pattern.
   const SRAM = new Set(['l1i', 'l1d', 'l2', 'l3', 'pwc']);
   const dieTex: THREE.Texture[] = [];
-  for (const [id, [x, z, w, d, h]] of Object.entries(BLOCKS)) {
-    const map = dieTexture(SRAM.has(id) ? 'sram' : 'logic', w, d);
+  for (const [id, [x, z, w, d, h]] of Object.entries(blocks)) {
+    const unit = unitOf(id);
+    const map = dieTexture(SRAM.has(unit) ? 'sram' : 'logic', w, d);
     dieTex.push(map);
-    const m = new THREE.MeshStandardMaterial({ color: BLOCK_BASE[id], map, roughness: 0.42, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    const m = new THREE.MeshStandardMaterial({ color: BLOCK_BASE[unit], map, roughness: 0.42, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     blockMats[id] = m;
     const b = solid(rk, w, h, d, m);
     b.position.set(CPU_C.x + x, DIE_Y, CPU_C.z + z);
-    b.userData.part = id;
+    b.userData.part = unit;
     scene.add(b);
   }
   // The ring: two lanes (one each way) joining the core, the L3 slices, the memory controller and
@@ -204,23 +241,27 @@ export function buildPcMachine(stage: LabStage, opts: PcMachineOptions) {
       ringParts.push(m);
     }
   }
-  for (const k of Object.keys(RING_STOP) as Array<keyof typeof RING_STOP>) {
+  /** Where core i joins the ring (multi-core: under its own tile). */
+  const coreStop = (i: number) => (multi ? new THREE.Vector3(CPU_C.x + coreX(nCores, i), DIE_Y + 0.03, CPU_C.z + RING_Z) : ringAt('core'));
+  const stops = [...(Object.keys(RING_STOP) as Array<keyof typeof RING_STOP>).filter((k) => !multi || k !== 'core').map((k) => ringAt(k)), ...(multi ? Array.from({ length: nCores }, (_, i) => coreStop(i)) : [])];
+  for (const at of stops) {
     const stop = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.16), ringMat);
-    stop.position.copy(ringAt(k)).setY(DIE_Y + 0.03);
+    stop.position.copy(at).setY(DIE_Y + 0.03);
     scene.add(stop);
     stop.userData.part = 'ring';
     ringParts.push(stop);
   }
   // Register file and ALU lanes etched on the core, ways etched on the L3.
   const etch = (x0: number, z0: number, x1: number, z1: number, y: number) => scene.add(polyline([new THREE.Vector3(x0, y, z0), new THREE.Vector3(x1, y, z1)], kit.faint));
-  for (let i = 1; i < 6; i++) etch(CPU_C.x - 1.68, CPU_C.z - 1.62 + i * 0.19, CPU_C.x - 0.67, CPU_C.z - 1.62 + i * 0.19, DIE_Y + 0.225);
+  if (!multi) for (let i = 1; i < 6; i++) etch(CPU_C.x - 1.68, CPU_C.z - 1.62 + i * 0.19, CPU_C.x - 0.67, CPU_C.z - 1.62 + i * 0.19, DIE_Y + 0.225);
   for (let i = 1; i < 8; i++) etch(CPU_C.x - 1.7 + i * 0.2875, CPU_C.z + 1.22, CPU_C.x - 1.7 + i * 0.2875, CPU_C.z + 1.78, DIE_Y + 0.105);
   // The two control registers as two cells on their block.
-  for (const dz of [-0.28, 0.28]) {
-    const cell = solid(rk, 0.28, 0.05, 0.46, rk.m.silicon);
-    cell.position.set(CPU_C.x + BLOCKS.regs[0], DIE_Y + BLOCKS.regs[4], CPU_C.z + BLOCKS.regs[1] + dz);
-    scene.add(cell);
-  }
+  if (!multi)
+    for (const dz of [-0.28, 0.28]) {
+      const cell = solid(rk, 0.28, 0.05, 0.46, rk.m.silicon);
+      cell.position.set(CPU_C.x + BLOCKS.regs[0], DIE_Y + BLOCKS.regs[4], CPU_C.z + BLOCKS.regs[1] + dz);
+      scene.add(cell);
+    }
   // TLB entries as cells on the MMU.
   const tlbCells: THREE.Mesh[] = [];
   const tlbMats: THREE.MeshStandardMaterial[] = [];
@@ -235,6 +276,7 @@ export function buildPcMachine(stage: LabStage, opts: PcMachineOptions) {
     return out.set(CPU_C.x + x - w / 2 + 0.15 + cw / 2 + i * cw, DIE_Y + h + 0.08, CPU_C.z + z + 0.25);
   };
   const makeTlb = (n: number) => {
+    if (multi) return; // the multi-core die is drawn without the per-core TLB detail
     for (const c of tlbCells) scene.remove(c.parent!);
     for (const c of tlbChips) {
       scene.remove(c.mesh);
@@ -328,7 +370,16 @@ export function buildPcMachine(stage: LabStage, opts: PcMachineOptions) {
   }
 
   // ---- Points the data passes -----------------------------------------------------------------
-  const P = Object.fromEntries((Object.keys(BLOCKS) as BlockId[]).map((id) => [id, blockTop(id)])) as Record<BlockId, THREE.Vector3>;
+  const P = Object.fromEntries(Object.keys(blocks).map((id) => [id, topOf(id)])) as Record<BlockId, THREE.Vector3> & Record<string, THREE.Vector3>;
+  if (multi) {
+    // Code written for the one-core die addresses "the core": that is core 0 here.
+    P.core = P.core0;
+    P.regs = P.core0;
+    P.l2 = P.l2c0;
+  }
+  /** Top of core i's tile and of its private caches. */
+  const coreTop = (i: number) => (multi ? P[`core${i}`] : P.core);
+  const cacheTop = (i: number) => (multi ? P[`l2c${i}`] : P.l2);
   const busOut = new THREE.Vector3(CPU_C.x - 2.6, 0.3, CPU_C.z + 0.4);
   const busIn = new THREE.Vector3(RAM_X[1] + 0.35, 0.3, CPU_C.z + 0.4);
   const dimmTop = new THREE.Vector3(RAM_X[1], 1.75, CPU_C.z + 0.4);
@@ -336,18 +387,18 @@ export function buildPcMachine(stage: LabStage, opts: PcMachineOptions) {
   const pcieBend = new THREE.Vector3(CPU_C.x + 1.2, 0.3, SSD_C.z);
   const ssdTop = new THREE.Vector3(SSD_C.x + 1.4, 0.5, SSD_C.z);
   /** From the core's side of the ring to unit `to`, along the ring. */
-  const ring = (to: keyof typeof RING_STOP) => [ringAt('core'), ringAt(to)];
+  const ring = (to: keyof typeof RING_STOP, core = 0) => [coreStop(core), ringAt(to)];
   const paths = {
     P,
     ring,
     /** Core → L2 → ring → memory controller → memory bus → RAM stick → `at` (a point on an enlarged view). */
-    coreToRam: (at: THREE.Vector3) => [P.l2, ...ring('imc'), P.imc, busOut, busIn, dimmTop, at],
+    coreToRam: (at: THREE.Vector3, core = 0) => [cacheTop(core), ...ring('imc', core), P.imc, busOut, busIn, dimmTop, at],
     /** SSD → PCIe lanes → root port → ring → memory controller → memory bus → `at` (DMA). */
     ssdToRam: (at: THREE.Vector3) => [ssdTop, pcieBend, pcieCpu, P.io, ringAt('io'), ringAt('imc'), P.imc, busOut, busIn, dimmTop, at],
     /** The core writes the SSD's doorbell register (MMIO over PCIe). */
-    doorbell: () => [P.core, P.l2, ...ring('io'), P.io, pcieCpu, pcieBend, ssdTop],
+    doorbell: (core = 0) => [coreTop(core), cacheTop(core), ...ring('io', core), P.io, pcieCpu, pcieBend, ssdTop],
     /** The SSD's MSI-X message back up the link to the core. */
-    msix: () => [ssdTop, pcieBend, pcieCpu, P.io, ...ring('io').reverse(), P.l2, P.core],
+    msix: (core = 0) => [ssdTop, pcieBend, pcieCpu, P.io, ...ring('io', core).reverse(), cacheTop(core), coreTop(core)],
   };
 
   // Light over the SSD and the RAM sticks while they work.
@@ -370,7 +421,7 @@ export function buildPcMachine(stage: LabStage, opts: PcMachineOptions) {
       case 'spreader':
         return new THREE.Vector3(CPU_C.x + 2.05, 2.75, CPU_C.z);
       default:
-        return blockTop(id);
+        return multi ? (P[id] ?? P.core0).clone() : blockTop(id);
     }
   };
   /** Corners of the board, for fitting the camera. */
@@ -416,6 +467,8 @@ export function buildPcMachine(stage: LabStage, opts: PcMachineOptions) {
   };
 
   return {
+    cores: nCores,
+    coreTop,
     blockMats,
     ringParts,
     ringMat,
