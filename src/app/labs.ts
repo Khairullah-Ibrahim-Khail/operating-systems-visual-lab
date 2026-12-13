@@ -53,6 +53,11 @@ export const LABS: readonly LabDefinition[] = [
     component: lazy(() => import('@/labs/deadlock/DeadlockLab3D')),
   },
   {
+    id: 'file-system',
+    messages: 'lab.fsys',
+    component: lazy(() => import('@/labs/fs/FsLab3D')),
+  },
+  {
     id: 'boot',
     messages: 'lab.boot',
     component: lazy(() => import('@/labs/boot/BootLab3D')),

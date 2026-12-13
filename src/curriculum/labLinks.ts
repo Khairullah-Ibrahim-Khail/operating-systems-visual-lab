@@ -151,6 +151,26 @@ const SYNC: Record<string, string> = {
   "m06-sleeping-barber": "scenario=barber",
 };
 
+const FILESYS: Record<string, string> = {
+  "m10-file-concepts": "scenario=read",
+  "m10-file-attributes": "scenario=read&at=inodeRead",
+  "m10-file-operations": "scenario=read&at=fdOpen",
+  "m10-access-methods": "scenario=direct",
+  "m10-sequential-access": "scenario=read&at=dataRead",
+  "m10-direct-access": "scenario=direct&at=mapBlock",
+  "m10-tree": "scenario=read&at=dirScan",
+  "m10-acyclic-graph": "scenario=hardlink&at=dirAdd",
+  "m10-indexed-allocation": "scenario=direct&at=mapBlock",
+  "m10-free-space": "scenario=create&at=allocBlock",
+  "m10-bitmaps": "scenario=create&at=allocBlock",
+  "m10-fcb": "scenario=read&at=inodeRead",
+  "m10-inodes": "scenario=direct&at=mapBlock",
+  "m10-permissions": "scenario=perm&at=denied",
+  "m10-protection": "scenario=perm&at=denied",
+  "m10-hard-links": "scenario=hardlink&at=linkCount",
+  "m10-symbolic-links": "scenario=symlink&at=followLink",
+};
+
 const DEADLOCK: Record<string, string> = {
   "m07-definition": "scenario=deadlock",
   "m07-necessary-conditions": "scenario=deadlock&at=stall",
@@ -350,6 +370,7 @@ const LINKS: Record<string, Record<string, string>> = {
   ipc: IPC,
   synchronization: SYNC,
   deadlocks: DEADLOCK,
+  "file-system": FILESYS,
 };
 
 /** All deep links of a lab (for tests). */
