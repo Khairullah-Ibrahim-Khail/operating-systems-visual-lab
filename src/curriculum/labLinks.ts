@@ -178,6 +178,17 @@ const ALLOC: Record<string, string> = {
   "m10-free-lists": "scenario=churn&method=linked&free=list&at=takeHead",
 };
 
+const IOM: Record<string, string> = {
+  "m11-io-hardware": "mode=interrupt&at=command",
+  "m11-io-software": "mode=interrupt&at=request",
+  "m11-device-controllers": "mode=polling&at=ready",
+  "m11-device-drivers": "mode=dma&at=command",
+  "m11-polling": "mode=polling&at=spin",
+  "m11-interrupt-driven-io": "mode=interrupt&at=irq",
+  "m11-dma": "mode=dma&at=dmaMove",
+  "m11-interrupt-handling": "mode=interrupt&at=irq",
+};
+
 const FILESYS: Record<string, string> = {
   "m10-file-concepts": "scenario=read",
   "m10-file-attributes": "scenario=read&at=inodeRead",
@@ -403,6 +414,7 @@ const LINKS: Record<string, Record<string, string>> = {
   names: NAMES,
   backup: BACKUP,
   "access-methods": ACCESS,
+  "io-methods": IOM,
 };
 
 /** All deep links of a lab (for tests). */
