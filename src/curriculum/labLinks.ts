@@ -251,6 +251,10 @@ const SANDBOX: Record<string, string> = {
   "m13-os-security-mechanisms": "sandbox=1&lsm=selinux&at=log",
 };
 
+const AUTH: Record<string, string> = {
+  "m13-authentication": "at=compare",
+};
+
 const ACCESS_CONTROL: Record<string, string> = {
   "m13-access-control": "story=perm&at=decide",
   "m13-file-permissions": "story=perm&step=5",
@@ -509,6 +513,7 @@ const LINKS: Record<string, Record<string, string>> = {
   rings: RINGS,
   overflow: OVERFLOW,
   sandbox: SANDBOX,
+  auth: AUTH,
 };
 
 /** All deep links of a lab (for tests). */
