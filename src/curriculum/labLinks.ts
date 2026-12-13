@@ -287,6 +287,12 @@ const BINDING: Record<string, string> = {
   "m08-swapping": "mode=exec&at=swapOut",
 };
 
+/** Page-table structures lab: each structure at its most telling lookup. */
+const PT_STRUCTURES: Record<string, string> = {
+  "m08-hashed-page-tables": "table=hashed&at=read&lookup=1",
+  "m08-inverted-page-tables": "table=inverted&at=read&lookup=2",
+};
+
 const SHARING: Record<string, string> = {
   "m09-copy-on-write": "scenario=fork&at=protFault",
   "m09-memory-mapped-files": "scenario=mmap&at=majorFault",
@@ -330,6 +336,7 @@ const LINKS: Record<string, Record<string, string>> = {
   sharing: SHARING,
   contiguous: CONTIGUOUS,
   binding: BINDING,
+  "pt-structures": PT_STRUCTURES,
   "cpu-scheduling": CPU,
   "realtime-scheduling": REALTIME,
   "process-lifecycle": PROCESS,

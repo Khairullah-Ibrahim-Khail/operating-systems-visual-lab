@@ -91,6 +91,11 @@ export const LABS: readonly LabDefinition[] = [
     messages: 'lab.bd',
     component: lazy(() => import('@/labs/binding/BindingLab')),
   },
+  {
+    id: 'pt-structures',
+    messages: 'lab.ps',
+    component: lazy(() => import('@/labs/ptstruct/PtStructLab')),
+  },
 ];
 
 export const IMPLEMENTED_LAB_IDS: ReadonlySet<string> = new Set(LABS.map((l) => l.id));
