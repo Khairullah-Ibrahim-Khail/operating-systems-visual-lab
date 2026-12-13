@@ -235,6 +235,13 @@ const PREP: Record<string, string> = {
   "m12-swap-space": "story=swap&swap=part&at=pageOut",
 };
 
+const RINGS: Record<string, string> = {
+  "m13-user-kernel-mode": "story=syscall&at=trap",
+  "m13-privilege-levels": "story=priv&at=trap",
+  "m13-memory-protection": "story=pages&at=fault",
+  "m13-process-isolation": "story=isolation&at=switch",
+};
+
 const ACCESS_CONTROL: Record<string, string> = {
   "m13-access-control": "story=perm&at=decide",
   "m13-file-permissions": "story=perm&step=5",
@@ -490,6 +497,7 @@ const LINKS: Record<string, Record<string, string>> = {
   ssd: SSD,
   prep: PREP,
   "access-control": ACCESS_CONTROL,
+  rings: RINGS,
 };
 
 /** All deep links of a lab (for tests). */
