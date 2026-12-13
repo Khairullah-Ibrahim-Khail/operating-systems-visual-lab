@@ -9,13 +9,22 @@ export type MessageKey<T = UIMessages> = {
 
 export type MessageParams = Record<string, string | number>;
 
+/**
+ * Finds a message by its dotted path. A key may itself contain dots, such as 'start.three' in
+ * step: { 'start.three': '…' }, so at each level the path is also tried as one longer key.
+ */
 function lookup(obj: unknown, path: string): string | undefined {
-  let cur: unknown = obj;
-  for (const part of path.split('.')) {
-    if (cur == null || typeof cur !== 'object') return undefined;
-    cur = (cur as Record<string, unknown>)[part];
+  if (obj == null || typeof obj !== 'object') return undefined;
+  const rec = obj as Record<string, unknown>;
+  if (typeof rec[path] === 'string') return rec[path] as string;
+  const parts = path.split('.');
+  for (let j = 1; j < parts.length; j++) {
+    const head = parts.slice(0, j).join('.');
+    if (!(head in rec)) continue;
+    const found = lookup(rec[head], parts.slice(j).join('.'));
+    if (found !== undefined) return found;
   }
-  return typeof cur === 'string' ? cur : undefined;
+  return undefined;
 }
 
 export function interpolate(template: string, params?: MessageParams): string {

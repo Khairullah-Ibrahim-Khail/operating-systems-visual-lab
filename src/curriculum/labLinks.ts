@@ -196,6 +196,23 @@ const SPOOL: Record<string, string> = {
   "m11-device-reservation": "scenario=deadlock&mode=dedicated&at=deadlock",
 };
 
+const DISK: Record<string, string> = {
+  "m12-magnetic-disks": "algo=fcfs&at=start",
+  "m12-disk-architecture": "algo=fcfs&at=pick",
+  "m12-access-time": "algo=fcfs&at=seek",
+  "m12-seek-time": "algo=fcfs&at=seek",
+  "m12-rotational-latency": "algo=fcfs&at=rotate",
+  "m12-transfer-time": "algo=fcfs&at=transfer",
+  "m12-disk-scheduling": "algo=sstf",
+  "m12-fcfs": "algo=fcfs",
+  "m12-sstf": "algo=sstf",
+  "m12-scan": "algo=scan&dir=down",
+  "m12-c-scan": "algo=cscan&dir=up",
+  "m12-look": "algo=look&dir=down",
+  "m12-c-look": "algo=clook&dir=up",
+  "m11-io-scheduling": "algo=sstf",
+};
+
 const IOM: Record<string, string> = {
   "m11-io-hardware": "mode=interrupt&at=command",
   "m11-io-software": "mode=interrupt&at=request",
@@ -436,6 +453,7 @@ const LINKS: Record<string, Record<string, string>> = {
   "io-calls": IOC,
   buffering: BUF,
   spooling: SPOOL,
+  disk: DISK,
 };
 
 /** All deep links of a lab (for tests). */
