@@ -15,7 +15,8 @@ import { labelTexture, rowLabelTexture } from './ProcMachine3D';
  * sync writes it back down to its block. Everything comes from the engine step.
  */
 export type FsPartId = PcPart | 'kmem' | 'pcache' | 'disk';
-export type FsRowId = 'fd' | 'of' | 'dcache' | 'icache';
+/** A kernel-table row in RAM (each lab names its own rows). */
+export type FsRowId = string;
 export type FsFlow = 'diskRead' | 'cacheHit' | 'dirty' | 'diskWrite' | 'cpu' | null;
 
 export interface FsTile {

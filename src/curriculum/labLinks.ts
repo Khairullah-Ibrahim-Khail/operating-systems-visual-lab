@@ -151,6 +151,12 @@ const SYNC: Record<string, string> = {
   "m06-sleeping-barber": "scenario=barber",
 };
 
+const ALLOC: Record<string, string> = {
+  "m10-contiguous-allocation": "scenario=holes&method=contiguous&at=noSpace",
+  "m10-linked-allocation": "scenario=reach&method=linked&at=readPointer",
+  "m10-free-lists": "scenario=churn&method=linked&free=list&at=takeHead",
+};
+
 const FILESYS: Record<string, string> = {
   "m10-file-concepts": "scenario=read",
   "m10-file-attributes": "scenario=read&at=inodeRead",
@@ -371,6 +377,7 @@ const LINKS: Record<string, Record<string, string>> = {
   synchronization: SYNC,
   deadlocks: DEADLOCK,
   "file-system": FILESYS,
+  allocation: ALLOC,
 };
 
 /** All deep links of a lab (for tests). */
