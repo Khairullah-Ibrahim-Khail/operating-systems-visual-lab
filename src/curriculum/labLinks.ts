@@ -298,6 +298,10 @@ const SEGMENTATION: Record<string, string> = {
   "m08-segmentation-paging": "os=linux&at=add&lookup=1",
 };
 
+const KERNEL_ALLOC: Record<string, string> = {
+  "m08-buddy-slab": "os=linux&at=split",
+};
+
 const SHARING: Record<string, string> = {
   "m09-copy-on-write": "scenario=fork&at=protFault",
   "m09-memory-mapped-files": "scenario=mmap&at=majorFault",
@@ -343,6 +347,7 @@ const LINKS: Record<string, Record<string, string>> = {
   binding: BINDING,
   "pt-structures": PT_STRUCTURES,
   segmentation: SEGMENTATION,
+  "kernel-alloc": KERNEL_ALLOC,
   "cpu-scheduling": CPU,
   "realtime-scheduling": REALTIME,
   "process-lifecycle": PROCESS,

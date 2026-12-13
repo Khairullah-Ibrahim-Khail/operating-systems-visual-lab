@@ -768,15 +768,19 @@ export default function MemoryLab() {
         o.op === "pages"
           ? kaOs === "linux"
             ? `alloc_pages(order ${Math.ceil(Math.log2(o.n))})`
-            : `${o.contiguous ? "MmAllocateContiguousMemory" : "MmAllocatePages"}(${o.n} pages)`
+            : o.contiguous
+              ? `MmAllocateContiguousMemory(${o.n * 4096} bytes)`
+              : `MmAllocatePagesForMdl(${o.n} page${o.n > 1 ? "s" : ""})`
           : o.op === "obj"
             ? kaOs === "linux"
               ? `kmalloc(${o.size})`
-              : `ExAllocatePool2(NonPaged, ${o.size}, 'Drv1')`
+              : `ExAllocatePool2(POOL_FLAG_NON_PAGED, ${o.size}, 'Drv1')`
             : o.op === "freePages"
               ? kaOs === "linux"
                 ? `__free_pages(${o.who})`
-                : `MmFreePages(${o.who})`
+                : kaSteps.some((x) => x.op.op === "pages" && x.op.who === o.who && x.op.contiguous)
+                  ? `MmFreeContiguousMemory(${o.who})`
+                  : `MmFreePagesFromMdl(${o.who})`
               : kaOs === "linux"
                 ? `kfree(${o.who})`
                 : `ExFreePool(${o.who})`;
@@ -796,7 +800,7 @@ export default function MemoryLab() {
         who: s.data.who ?? "",
         cache: s.cache ?? "",
         total: s.data.total ?? (cache ? 4096 / cache.size : ""),
-        size: cache?.size ?? "",
+        size: s.data.size ?? cache?.size ?? "",
         found: s.data.found
           ? k("ka.step.windows.found", { start: s.start ?? "" })
           : "",

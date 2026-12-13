@@ -101,6 +101,11 @@ export const LABS: readonly LabDefinition[] = [
     messages: 'lab.sg',
     component: lazy(() => import('@/labs/segmentation/SegmentationLab')),
   },
+  {
+    id: 'kernel-alloc',
+    messages: 'lab.kl',
+    component: lazy(() => import('@/labs/kalloc/KallocLab')),
+  },
 ];
 
 export const IMPLEMENTED_LAB_IDS: ReadonlySet<string> = new Set(LABS.map((l) => l.id));

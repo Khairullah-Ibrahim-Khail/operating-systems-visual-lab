@@ -62,7 +62,9 @@ export function OpList({
     if (o.op === "pages")
       return os === "linux"
         ? `alloc_pages(order ${Math.ceil(Math.log2(o.n))}) → ${o.who}`
-        : `${o.contiguous ? "MmAllocateContiguousMemory" : "MmAllocatePages"}(${o.n}) → ${o.who}`;
+        : o.contiguous
+          ? `MmAllocateContiguousMemory(${o.n * 4096}) → ${o.who}`
+          : `MmAllocatePagesForMdl(${o.n} page${o.n > 1 ? "s" : ""}) → ${o.who}`;
     if (o.op === "obj")
       return os === "linux"
         ? `kmalloc(${o.size}) → ${o.who}`
@@ -70,7 +72,9 @@ export function OpList({
     if (o.op === "freePages")
       return os === "linux"
         ? `__free_pages(${o.who})`
-        : `MmFreePages(${o.who})`;
+        : ops.some((x) => x.op === "pages" && x.who === o.who && x.contiguous)
+          ? `MmFreeContiguousMemory(${o.who})`
+          : `MmFreePagesFromMdl(${o.who})`;
     return os === "linux" ? `kfree(${o.who})` : `ExFreePool(${o.who})`;
   };
   return (
