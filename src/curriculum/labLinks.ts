@@ -299,6 +299,10 @@ const VMCT: Record<string, string> = {
   "m14-vm-vs-container": "os=linux&at=exec",
 };
 
+const CLOUD: Record<string, string> = {
+  "m14-cloud-fundamentals": "scen=models&at=hand",
+};
+
 const MALWARE: Record<string, string> = {
   "m13-malware": "story=virus&at=check",
   "m13-threats": "story=worm&at=tick",
@@ -575,6 +579,7 @@ const LINKS: Record<string, Record<string, string>> = {
   vmlife: VMLIFE,
   hvtypes: HVTYPES,
   vmct: VMCT,
+  cloud: CLOUD,
 };
 
 /** All deep links of a lab (for tests). */
