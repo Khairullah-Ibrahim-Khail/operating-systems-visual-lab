@@ -69,6 +69,8 @@ export interface LabShellProps {
   cardC: ReactNode;
   /** Floats over the top of the stage (desktop) or sits above it (phone). */
   detail?: ReactNode;
+  /** Name of the Show switch that hides Detail A (default "Detail A"). */
+  detailLabel?: string;
   /** Phone only: playback controls under the stage. */
   controls?: ReactNode;
   /** Phone only: the numbered parts list, because callouts are hidden there. */
@@ -100,20 +102,25 @@ export function LabShell(p: LabShellProps) {
   const { dark, toggle } = useTheme();
   const { narrow } = p;
 
-  // Height of Detail A, which floats over the top of the stage.
+  // Detail A floats over the top of the stage, and the learner can hide it.
+  const [showDetail, setShowDetail] = useState(true);
+  const hasDetail = !!p.detail && showDetail;
+  // The stage keeps clear of the TALLEST Detail A seen so far. Detail A grows and shrinks from step
+  // to step (a row appears, a row goes); if the stage followed it, the machine would re-fit and jump.
   const detailBox = useRef<HTMLDivElement>(null);
   const [detailH, setDetailH] = useState(0);
+  const [presenting, setPresenting] = useState(false);
   useEffect(() => {
+    setDetailH(0);
     const el = detailBox.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => setDetailH(el.offsetHeight));
+    const ro = new ResizeObserver(() => setDetailH((h) => Math.max(h, el.offsetHeight)));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [narrow]);
+  }, [narrow, hasDetail, presenting]);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const captionBox = useRef<HTMLDivElement>(null);
-  const [presenting, setPresenting] = useState(false);
   const [captionH, setCaptionH] = useState(0);
   useEffect(() => {
     const el = captionBox.current;
@@ -224,6 +231,7 @@ export function LabShell(p: LabShellProps) {
           </button>
         )}
         <span className="text-[11px] font-bold tracking-[0.12em] text-ink-soft">{p.showLabel.toUpperCase()}</span>
+        {p.detail && <LayerToggle label={p.detailLabel ?? "Detail A"} on={showDetail} onChange={setShowDetail} />}
         {p.toggles.map((l) => (
           <LayerToggle key={l.id} label={l.label} on={l.on} onChange={(v) => p.onToggle(l.id, v)} />
         ))}
@@ -279,7 +287,7 @@ export function LabShell(p: LabShellProps) {
           {figBar}
           {p.title}
           {p.cardA}
-          {p.detail && <div className="overflow-x-auto rounded-md">{p.detail}</div>}
+          {hasDetail && <div className="overflow-x-auto rounded-md">{p.detail}</div>}
           <div className="relative h-[360px] rounded-md border border-hair bg-panel/60">
             {p.stage({ top: 0, bottom: 0 })}
           </div>
@@ -310,8 +318,8 @@ export function LabShell(p: LabShellProps) {
             className={`relative min-h-0 min-w-0 ${presenting ? "bg-xbg p-3" : ""}`}
             style={{ gridArea: "center" }}
           >
-            {p.stage({ top: p.detail ? detailH + 8 : 0, bottom: presenting ? captionH : 0 })}
-            {p.detail && (
+            {p.stage({ top: hasDetail ? detailH + 8 : 0, bottom: presenting ? captionH : 0 })}
+            {hasDetail && (
               <div ref={detailBox} className={`absolute top-0 z-10 ${presenting ? "inset-x-3 top-3" : "inset-x-0"}`}>
                 {p.detail}
               </div>

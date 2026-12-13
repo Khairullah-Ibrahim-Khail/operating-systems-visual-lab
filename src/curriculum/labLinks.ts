@@ -271,6 +271,19 @@ const CONTIGUOUS: Record<string, string> = {
   "m08-compaction": "scenario=fragmentation&fit=first&at=move",
 };
 
+/** Binding lab: each subtopic opens the binding time and the moment that shows it. */
+const BINDING: Record<string, string> = {
+  "m08-logical-addresses": "mode=exec&at=exec",
+  "m08-physical-addresses": "mode=compile&at=exec",
+  "m08-address-binding": "mode=exec&at=compile",
+  "m08-compile-time-binding": "mode=compile&at=compile",
+  "m08-load-time-binding": "mode=load&at=patch",
+  "m08-execution-time-binding": "mode=exec&at=setRegs",
+  "m08-relocation": "mode=exec&at=swapIn",
+  "m08-protection": "mode=exec&at=trap",
+  "m08-swapping": "mode=exec&at=swapOut",
+};
+
 const SHARING: Record<string, string> = {
   "m09-copy-on-write": "scenario=fork&at=protFault",
   "m09-memory-mapped-files": "scenario=mmap&at=majorFault",
@@ -313,6 +326,7 @@ const LINKS: Record<string, Record<string, string>> = {
   thrashing: THRASHING,
   sharing: SHARING,
   contiguous: CONTIGUOUS,
+  binding: BINDING,
   "cpu-scheduling": CPU,
   "realtime-scheduling": REALTIME,
   "process-lifecycle": PROCESS,
