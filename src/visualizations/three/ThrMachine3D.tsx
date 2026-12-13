@@ -4,7 +4,7 @@ import { box, polyline } from './hardware';
 import type { LabStage, StageCamera } from './LabStage';
 import { LabStageView, type StageScene } from './LabStageView';
 import { BLOCK_BASE, BOARD, RAM_LEN, RAM_X, SSD_C, buildPcMachine, unitOf, type PcPart } from './pcMachine';
-import { labelTexture } from './ProcMachine3D';
+import { labelTexture, rowLabelTexture } from './ProcMachine3D';
 
 /**
  * One process with several threads on a 1-, 2- or 4-core PC. Left of the board, enlarged: the
@@ -91,7 +91,7 @@ export function ThrMachine3D(props: ThrMachineProps) {
   );
 }
 
-type Cell = { mat: THREE.MeshLambertMaterial; top: THREE.Mesh; key: string; edge: THREE.LineSegments; group: THREE.Object3D };
+type Cell = { mat: THREE.MeshLambertMaterial; top: THREE.Mesh; key: string; edge: THREE.LineSegments; group: THREE.Object3D; wide: number };
 
 function buildThrScene(stage: LabStage, get: () => ThrMachineProps): StageScene {
   const { scene, rk } = stage;
@@ -117,7 +117,7 @@ function buildThrScene(stage: LabStage, get: () => ThrMachineProps): StageScene 
     top.position.set(0, 0.13 + 0.012, 0);
     b.add(top);
     parent.add(b);
-    const c = { mat, top, key: '', edge: b.userData.edges as THREE.LineSegments, group: b };
+    const c = { mat, top, key: '', edge: b.userData.edges as THREE.LineSegments, group: b, wide: (w * 0.94) / (d * 0.9) };
     cells.push(c);
     return c;
   };
@@ -127,7 +127,8 @@ function buildThrScene(stage: LabStage, get: () => ThrMachineProps): StageScene 
     c.key = key;
     const tm = c.top.material as THREE.MeshBasicMaterial;
     tm.map?.dispose();
-    tm.map = labelTexture(top, sub, light ? '#ffffff' : '#1e2a4a', true);
+    const ink = light ? '#ffffff' : '#1e2a4a';
+    tm.map = c.wide > 3.2 ? rowLabelTexture(top, sub, ink, c.wide) : labelTexture(top, sub, ink, true);
     tm.needsUpdate = true;
   };
 

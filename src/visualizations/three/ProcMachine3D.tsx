@@ -104,6 +104,44 @@ export function labelTexture(top: string, sub: string, ink: string, wide: boolea
   return t;
 }
 
+/**
+ * One line of text for a long, thin row (aspect about 6:1), so the letters are not stretched: the
+ * name on the left in bold, the value on the right. With no value the name is centred.
+ */
+export function rowLabelTexture(top: string, sub: string, ink: string, aspect = 6.3) {
+  const c = document.createElement('canvas');
+  c.height = 160;
+  c.width = Math.round(160 * aspect);
+  const g = c.getContext('2d')!;
+  g.fillStyle = ink;
+  g.textBaseline = 'middle';
+  const font = (size: number, weight: number) => `${weight} ${size}px ui-monospace, Consolas, monospace`;
+  let size = 92;
+  const fits = () => {
+    g.font = font(size, 800);
+    const a = g.measureText(top).width;
+    g.font = font(size - 8, 650);
+    const b = sub ? g.measureText(sub).width : 0;
+    return a + b + (sub ? 60 : 0) <= c.width - 48;
+  };
+  while (!fits() && size > 40) size -= 4;
+  g.font = font(size, 800);
+  if (!sub) {
+    g.textAlign = 'center';
+    g.fillText(top, c.width / 2, 84);
+  } else {
+    g.textAlign = 'left';
+    g.fillText(top, 24, 84);
+    g.font = font(size - 8, 650);
+    g.textAlign = 'right';
+    g.fillText(sub, c.width - 24, 84);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 type RowMode = 'live' | 'swap' | 'ended' | 'free';
 
 /** A memory row: the id and program on the left, the four regions as bands on the right. */

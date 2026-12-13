@@ -45,7 +45,7 @@ export const LABS: readonly LabDefinition[] = [
   {
     id: 'synchronization',
     messages: 'lab.sync',
-    component: lazy(() => import('@/labs/sync/SyncLab')),
+    component: lazy(() => import('@/labs/sync/SyncLab3D')),
   },
   {
     id: 'deadlocks',
