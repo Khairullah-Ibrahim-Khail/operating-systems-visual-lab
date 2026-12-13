@@ -103,6 +103,11 @@ export const LABS: readonly LabDefinition[] = [
     component: lazy(() => import('@/labs/security/OverflowLab3D')),
   },
   {
+    id: 'sandbox',
+    messages: 'lab.sandboxLab',
+    component: lazy(() => import('@/labs/security/SandboxLab3D')),
+  },
+  {
     id: 'spooling',
     messages: 'lab.spooling',
     component: lazy(() => import('@/labs/io/SpoolLab3D')),

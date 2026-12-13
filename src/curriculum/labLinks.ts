@@ -246,6 +246,11 @@ const OVERFLOW: Record<string, string> = {
   "m13-buffer-overflow": "input=attack&at=copy",
 };
 
+const SANDBOX: Record<string, string> = {
+  "m13-sandboxing": "sandbox=1&at=layer&req=key",
+  "m13-os-security-mechanisms": "sandbox=1&lsm=selinux&at=log",
+};
+
 const ACCESS_CONTROL: Record<string, string> = {
   "m13-access-control": "story=perm&at=decide",
   "m13-file-permissions": "story=perm&step=5",
@@ -503,6 +508,7 @@ const LINKS: Record<string, Record<string, string>> = {
   "access-control": ACCESS_CONTROL,
   rings: RINGS,
   overflow: OVERFLOW,
+  sandbox: SANDBOX,
 };
 
 /** All deep links of a lab (for tests). */
