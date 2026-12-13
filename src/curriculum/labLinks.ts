@@ -259,6 +259,10 @@ const PRIVESC: Record<string, string> = {
   "m13-privilege-escalation": "at=trigger",
 };
 
+const ENCRYPTION: Record<string, string> = {
+  "m13-encryption": "story=disk&at=round",
+};
+
 const ACCESS_CONTROL: Record<string, string> = {
   "m13-access-control": "story=perm&at=decide",
   "m13-file-permissions": "story=perm&step=5",
@@ -520,6 +524,7 @@ const LINKS: Record<string, Record<string, string>> = {
   sandbox: SANDBOX,
   auth: AUTH,
   privesc: PRIVESC,
+  encryption: ENCRYPTION,
 };
 
 /** All deep links of a lab (for tests). */
