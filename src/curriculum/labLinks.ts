@@ -228,6 +228,13 @@ const SSD: Record<string, string> = {
   "m12-ssds": "trim=0&at=gcStart",
 };
 
+/** Disk preparation lab: each topic opens its own story at the moment that shows it. */
+const PREP: Record<string, string> = {
+  "m12-formatting": "story=format&os=linux&at=partTable",
+  "m12-bad-blocks": "story=bad&method=spare&at=spare",
+  "m12-swap-space": "story=swap&swap=part&at=pageOut",
+};
+
 const IOM: Record<string, string> = {
   "m11-io-hardware": "mode=interrupt&at=command",
   "m11-io-software": "mode=interrupt&at=request",
@@ -347,6 +354,7 @@ const BOOT: Record<string, string> = {
   "m01-bios-uefi": "scenario=bios-mbr",
   "m01-bootloaders": "scenario=uefi-linux&step=8&view=config",
   "m01-kernel-init": "scenario=uefi-linux&step=10",
+  "m12-boot-blocks": "scenario=bios-mbr&step=4&view=disk",
 };
 
 /** Address-translation lab: the first page-table read, and the first TLB hit, of the default run. */
@@ -471,6 +479,7 @@ const LINKS: Record<string, Record<string, string>> = {
   disk: DISK,
   raid: RAID,
   ssd: SSD,
+  prep: PREP,
 };
 
 /** All deep links of a lab (for tests). */
