@@ -19,7 +19,8 @@ export type FsPartId = PcPart | 'kmem' | 'pcache' | 'disk' | 'usb' | 'stick' | '
 export type FsDev = 'ssd' | 'usb';
 /** A kernel-table row in RAM (each lab names its own rows). */
 export type FsRowId = string;
-export type FsFlow = 'diskRead' | 'cacheHit' | 'dirty' | 'diskWrite' | 'cpu' | null;
+/** copyOut: SSD block → RAM → USB block (a backup copy); copyIn: USB block → RAM → SSD block (a restore). */
+export type FsFlow = 'diskRead' | 'cacheHit' | 'dirty' | 'diskWrite' | 'cpu' | 'copyOut' | 'copyIn' | null;
 
 export interface FsTile {
   top: string;
@@ -46,7 +47,7 @@ export interface FsMachineProps {
   rows: Array<{ id: FsRowId; top: string; sub: string }>;
   slots: FsSlot[];
   /** What this step touches: a kernel table row, a disk block (and its page-cache slot), and how. */
-  touch: { row: FsRowId | null; block: number | null; flow: FsFlow; color: string; dev?: FsDev };
+  touch: { row: FsRowId | null; block: number | null; flow: FsFlow; color: string; dev?: FsDev; usbBlock?: number | null };
   flowTag?: { out: string } | null;
   callouts: Array<{ id: FsPartId; n: number; label: string }>;
   layers: { labels: boolean; flow: boolean; spreader: boolean; orbit: boolean; follow?: boolean };
@@ -100,13 +101,15 @@ const USB_C = new THREE.Vector3(BOARD.x + BOARD.w / 2 - 0.45, 0, -3.75);
 const USB_LANE_X = USB_C.x + 0.1;
 const PORT_Z = BACK_Z + 0.3;
 const STICK = new THREE.Vector3(USB_C.x, 0.24, BACK_Z - 1.4);
-const UCOLS = 4;
-const UW = UCOLS * (TW + TG) - TG;
-/** The stick's blocks lie behind the board, just left of the stick. */
-const U_X0 = USB_C.x - 1.05 - UW;
+/** The stick's blocks lie behind the board, just left of the stick: 4 columns, or 8 for more than 16 blocks. */
 const U_ROWS_MAX = 4;
 const U_Z0 = BACK_Z - 0.45 - (U_ROWS_MAX * (TD + TG) - TG);
-const uTilePos = (b: number) => new THREE.Vector3(U_X0 + TW / 2 + (b % UCOLS) * (TW + TG), DY, U_Z0 + TD / 2 + Math.floor(b / UCOLS) * (TD + TG));
+const usbGrid = (n: number) => {
+  const cols = n > 16 ? 8 : 4;
+  const w = cols * (TW + TG) - TG;
+  const x0 = USB_C.x - 1.05 - w;
+  return { cols, w, x0, pos: (b: number) => new THREE.Vector3(x0 + TW / 2 + (b % cols) * (TW + TG), DY, U_Z0 + TD / 2 + Math.floor(b / cols) * (TD + TG)) };
+};
 
 const CAM3D: StageCamera = { fov: 30, near: 0.5, target: new THREE.Vector3(-2.8, 1.0, 2.6), home: new THREE.Vector3(-0.5, 22, 27) };
 const PLAN_TARGET = new THREE.Vector3(-2.6, 0, 2.4);
@@ -230,7 +233,11 @@ function buildFsScene(stage: LabStage, get: () => FsMachineProps): StageScene {
   const usbBend = new THREE.Vector3(USB_LANE_X, 0.3, USB_C.z + 0.45);
   const portTop = new THREE.Vector3(USB_C.x, 0.5, PORT_Z);
   const stickTop = STICK.clone().setY(0.62);
-  const uRows = Math.ceil((first.usbTiles?.length ?? 0) / UCOLS);
+  const UG = usbGrid(first.usbTiles?.length ?? 0);
+  const UW = UG.w;
+  const U_X0 = UG.x0;
+  const uTilePos = UG.pos;
+  const uRows = Math.ceil((first.usbTiles?.length ?? 0) / UG.cols);
   const U_D = uRows * (TD + TG) - TG;
   // Fewer rows sit at the back edge of the space kept for four.
   const U_D_TOP = U_ROWS_MAX * (TD + TG) - TG - U_D;
@@ -287,16 +294,19 @@ function buildFsScene(stage: LabStage, get: () => FsMachineProps): StageScene {
     const props = get();
     const { layers, touch } = props;
     const flowCol = touch.flow === 'dirty' ? DIRTY[theme] : touch.flow === 'diskWrite' ? WRITE[theme] : touch.color;
-    const ioOn = touch.flow === 'diskRead' || touch.flow === 'diskWrite';
-    const usbOn = hasUsb && ioOn && touch.dev === 'usb';
-    const ssdOn = ioOn && !usbOn;
+    const copying = touch.flow === 'copyOut' || touch.flow === 'copyIn';
+    const ioOn = touch.flow === 'diskRead' || touch.flow === 'diskWrite' || copying;
+    const usbOn = hasUsb && ioOn && (touch.dev === 'usb' || copying);
+    const ssdOn = ioOn && (!usbOn || copying);
+    // The USB block of this step: its own block for a USB read or write, or the other end of a copy.
+    const usbHit = copying ? (touch.usbBlock ?? null) : usbOn ? touch.block : null;
     const ramOn = touch.flow !== null || touch.row !== null;
     // The core runs the system call in the kernel; the I/O block and PCIe carry disk traffic.
     for (const [id, m] of Object.entries(blockMats)) {
       const unit = unitOf(id);
       const on =
         unit === 'core' || unit === 'regs'
-          ? touch.flow !== 'diskRead' && touch.flow !== 'diskWrite'
+          ? !ioOn
           : unit === 'imc'
             ? ramOn
             : unit === 'io'
@@ -352,7 +362,7 @@ function buildFsScene(stage: LabStage, get: () => FsMachineProps): StageScene {
       (props.usbTiles ?? []).forEach((t, b) => {
         const c = usbCells[b];
         if (!c) return;
-        const hit = usbOn && touch.block === b;
+        const hit = usbOn && usbHit === b;
         if (t.free) c.mat.color.copy(freeCol);
         else c.mat.color.set(t.color);
         setGlow(c.mat, hit, flowCol);
@@ -418,13 +428,17 @@ function buildFsScene(stage: LabStage, get: () => FsMachineProps): StageScene {
     stage.markStep();
     const si = touch.block !== null ? props.slots.findIndex((s) => s.b === touch.block) : -1;
     const slotTop = si >= 0 ? slotPos(si).setY(PLATE_Y + 0.2) : null;
-    const tileTop = touch.block !== null ? (usbOn ? uTilePos(touch.block).setZ(uTilePos(touch.block).z + U_D_TOP) : tilePos(touch.block)).setY(DY + 0.25) : null;
+    const usbTile = (b: number) => uTilePos(b).setZ(uTilePos(b).z + U_D_TOP).setY(DY + 0.25);
+    const tileTop = touch.block !== null ? (usbOn && !copying ? usbTile(touch.block) : tilePos(touch.block).setY(DY + 0.25)) : null;
+    const otherTop = copying && usbHit !== null ? usbTile(usbHit) : null;
     // USB: tile → stick → port → board trace → controller → lanes to the CPU's I/O side → ring → RAM.
     const usbToRam = (at: THREE.Vector3) => [stickTop, portTop, usbTop, usbBend, usbCpu, ...M.paths.ssdToRam(at).slice(3)];
     const rowIdx = touch.row ? props.rows.findIndex((r) => r.id === touch.row) : -1;
     let path: THREE.Vector3[] | null = null;
     const toRam = usbOn ? usbToRam : M.paths.ssdToRam;
-    if (touch.flow === 'diskRead' && slotTop && tileTop) path = [tileTop, ...toRam(slotTop)];
+    if (touch.flow === 'copyOut' && slotTop && tileTop && otherTop) path = [tileTop, ...M.paths.ssdToRam(slotTop), ...usbToRam(slotTop).reverse(), otherTop];
+    else if (touch.flow === 'copyIn' && slotTop && tileTop && otherTop) path = [otherTop, ...usbToRam(slotTop), ...M.paths.ssdToRam(slotTop).reverse(), tileTop];
+    else if (touch.flow === 'diskRead' && slotTop && tileTop) path = [tileTop, ...toRam(slotTop)];
     else if (touch.flow === 'diskWrite' && slotTop && tileTop) path = [...toRam(slotTop)].reverse().concat([tileTop]);
     else if (touch.flow === 'cacheHit' && slotTop) path = M.paths.coreToRam(slotTop).reverse();
     else if (touch.flow === 'dirty' && slotTop) path = M.paths.coreToRam(slotTop);

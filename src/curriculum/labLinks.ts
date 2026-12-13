@@ -151,6 +151,10 @@ const SYNC: Record<string, string> = {
   "m06-sleeping-barber": "scenario=barber",
 };
 
+const BACKUP: Record<string, string> = {
+  "m10-recovery": "scheme=incremental&at=restoreSet",
+};
+
 const NAMES: Record<string, string> = {
   "m10-directory-structures": "scenario=tree&at=readDir",
   "m10-single-level": "scenario=single&at=clash",
@@ -393,6 +397,7 @@ const LINKS: Record<string, Record<string, string>> = {
   allocation: ALLOC,
   "crash-recovery": CRASH,
   names: NAMES,
+  backup: BACKUP,
 };
 
 /** All deep links of a lab (for tests). */
