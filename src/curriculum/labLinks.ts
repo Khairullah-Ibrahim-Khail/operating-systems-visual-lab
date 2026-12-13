@@ -242,6 +242,10 @@ const RINGS: Record<string, string> = {
   "m13-process-isolation": "story=isolation&at=switch",
 };
 
+const OVERFLOW: Record<string, string> = {
+  "m13-buffer-overflow": "input=attack&at=copy",
+};
+
 const ACCESS_CONTROL: Record<string, string> = {
   "m13-access-control": "story=perm&at=decide",
   "m13-file-permissions": "story=perm&step=5",
@@ -498,6 +502,7 @@ const LINKS: Record<string, Record<string, string>> = {
   prep: PREP,
   "access-control": ACCESS_CONTROL,
   rings: RINGS,
+  overflow: OVERFLOW,
 };
 
 /** All deep links of a lab (for tests). */
