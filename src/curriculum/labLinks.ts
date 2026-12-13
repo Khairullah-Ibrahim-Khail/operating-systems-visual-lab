@@ -178,6 +178,13 @@ const ALLOC: Record<string, string> = {
   "m10-free-lists": "scenario=churn&method=linked&free=list&at=takeHead",
 };
 
+const IOC: Record<string, string> = {
+  "m11-blocking-io": "mode=blocking&at=sleep",
+  "m11-non-blocking-io": "mode=nonblocking&at=eagain",
+  "m11-synchronous-io": "mode=blocking&at=wake",
+  "m11-asynchronous-io": "mode=async&at=kcopy",
+};
+
 const IOM: Record<string, string> = {
   "m11-io-hardware": "mode=interrupt&at=command",
   "m11-io-software": "mode=interrupt&at=request",
@@ -415,6 +422,7 @@ const LINKS: Record<string, Record<string, string>> = {
   backup: BACKUP,
   "access-methods": ACCESS,
   "io-methods": IOM,
+  "io-calls": IOC,
 };
 
 /** All deep links of a lab (for tests). */
