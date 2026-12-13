@@ -293,6 +293,11 @@ const PT_STRUCTURES: Record<string, string> = {
   "m08-inverted-page-tables": "table=inverted&at=read&lookup=2",
 };
 
+const SEGMENTATION: Record<string, string> = {
+  "m08-segmentation": "os=textbook",
+  "m08-segmentation-paging": "os=linux&at=add&lookup=1",
+};
+
 const SHARING: Record<string, string> = {
   "m09-copy-on-write": "scenario=fork&at=protFault",
   "m09-memory-mapped-files": "scenario=mmap&at=majorFault",
@@ -337,6 +342,7 @@ const LINKS: Record<string, Record<string, string>> = {
   contiguous: CONTIGUOUS,
   binding: BINDING,
   "pt-structures": PT_STRUCTURES,
+  segmentation: SEGMENTATION,
   "cpu-scheduling": CPU,
   "realtime-scheduling": REALTIME,
   "process-lifecycle": PROCESS,
