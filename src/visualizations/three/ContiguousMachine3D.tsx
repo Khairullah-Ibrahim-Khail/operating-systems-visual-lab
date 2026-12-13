@@ -292,7 +292,8 @@ function buildContigScene(
   memGroup.updateMatrixWorld(true);
   // Dashed lines from the panel down to the RAM sticks it enlarges.
   for (const x of [-PL / 2 - 0.3, PL / 2 + 0.3]) {
-    const a = world(x, -0.95 - (PH + 1.6) / 2, -0.08);
+    // The back plate's bottom edge (box() has its origin at the bottom).
+    const a = world(x, -0.95, -0.08);
     const g = polyline(
       [a, new THREE.Vector3(RAM_X[x < 0 ? 0 : 1], 1.6, -0.3 - RAM_LEN * 0.45)],
       dashMat,

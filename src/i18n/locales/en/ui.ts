@@ -3420,7 +3420,7 @@ export const en = {
     },
     about: {
       core: 'Runs the kernel code that searches the holes, and copies blocks during compaction.',
-      regs: 'Base holds where the running program starts in RAM. Limit holds how big it is. Only the kernel can change them. Real machines with them: the CDC 6600 (RA and FL) and 32-bit x86 segment descriptors. 64-bit x86 uses page tables instead.',
+      regs: 'Base holds where the running program starts in RAM. Limit holds how big it is. Only the kernel can change them. Real machines with them: the CDC 6600 (RA and FL) and 32-bit x86 segment descriptors. 64-bit x86 does not check segment limits and treats most segment bases as 0 (only FS and GS keep one); it uses page tables.',
       mmu: 'For every address the program uses, it checks address < limit, then adds base. A bad address causes a trap.',
       imc: 'Moves data between the core and the RAM sticks.',
       io: 'Connects the chip to the SSD over PCIe.',
@@ -3544,15 +3544,15 @@ export const en = {
     today: {
       title: 'Linux and Windows today',
       compile: {
-        windows: 'An .exe linked with /FIXED has no .reloc table, so it can only load at its one preferred address. Normal programs keep the .reloc table so Windows can move them (see Load).',
-        linux: 'A program built with -no-pie is linked to a fixed virtual address (0x400000). That is compile-time binding, but of virtual addresses: paging still decides the real RAM.',
+        windows: 'An .exe linked with /FIXED has no relocation table (.reloc), so Windows can load it only at its one preferred address, or not at all. Since Visual Studio 2010, programs are linked with /DYNAMICBASE by default, which keeps the .reloc table so Windows can move them (see Load).',
+        linux: 'A program built with -no-pie is linked to one fixed virtual address: 0x08048000 on 32-bit x86, 0x400000 on x86-64. That is compile-time binding, but of virtual addresses: paging still decides where in RAM it really is.',
       },
       load: {
-        windows: 'This is close to what Windows does. With ASLR, each .exe and .dll is loaded at a random address, and Windows applies its .reloc table: every listed address field is patched, like here.',
-        linux: 'Linux does it differently. Most distributions build programs as PIE: the code finds counter relative to the instruction pointer, so the code is not patched. The dynamic loader (ld.so) only fixes the pointers stored in the data.',
+        windows: 'This is close to what Windows does. With ASLR, Windows loads each .exe and .dll at a random address and applies its .reloc table: every listed address field is patched, like here.',
+        linux: 'Linux does it differently. Debian, Ubuntu, Fedora and Arch build programs as PIE by default: the code finds counter relative to the instruction pointer, so the code is not patched. The dynamic loader (ld.so) only fixes the pointers stored in the data.',
       },
       exec: {
-        windows: 'The CPU translates every address on every access, but through page tables, not base and limit. Windows writes pages out to pagefile.sys. For a suspended Store app it can write its whole working set to swapfile.sys, still page by page through the page tables.',
+        windows: 'The CPU translates every address on every access, but through page tables, not base and limit. Windows writes pages out to pagefile.sys. Windows 8 added swapfile.sys, where the whole working set of a suspended Store app can be written.',
         linux: 'The same idea: every address is translated through page tables (the MMU). Linux swaps pages to a swap partition or swap file, not whole programs. The address translation lab shows both.',
       },
     },
@@ -3615,7 +3615,7 @@ export const en = {
     },
     about: {
       core: 'Runs the compiler, the loader and the program itself.',
-      regs: 'Base: where the program starts in RAM. Limit: how big it is. Used only with execution-time binding. Real machines with them: the CDC 6600 (RA and FL registers) and 32-bit x86 (in each segment descriptor). 64-bit x86 switches them off and uses page tables.',
+      regs: 'Base: where the program starts in RAM. Limit: how big it is. Used only with execution-time binding. Real machines with them: the CDC 6600 (RA and FL registers) and 32-bit x86 (in each segment descriptor). 64-bit x86 does not check segment limits and treats most segment bases as 0 (only FS and GS keep one); it uses page tables.',
       mmu: 'With execution-time binding it checks every address against the limit, then adds the base. A bad address causes a trap.',
       imc: 'Moves data between the core and the RAM sticks.',
       io: 'Connects the chip to the SSD over PCIe.',

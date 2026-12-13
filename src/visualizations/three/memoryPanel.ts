@@ -130,7 +130,7 @@ export function buildMemoryPanel(stage: LabStage, dashMat: THREE.LineDashedMater
   // Dashed lines from the panel down to the RAM sticks it enlarges.
   const dashed: THREE.Object3D[] = [];
   for (const x of [-PANEL_LEN / 2 - 0.3, PANEL_LEN / 2 + 0.3]) {
-    const g = polyline([world(x, -0.95 - (PANEL_H + 1.6) / 2, -0.08), new THREE.Vector3(RAM_X[x < 0 ? 0 : 1], 1.6, -0.3 - RAM_LEN * 0.45)], dashMat);
+    const g = polyline([world(x, -0.95, -0.08), new THREE.Vector3(RAM_X[x < 0 ? 0 : 1], 1.6, -0.3 - RAM_LEN * 0.45)], dashMat);
     g.computeLineDistances();
     scene.add(g);
     dashed.push(g);

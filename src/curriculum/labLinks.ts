@@ -252,6 +252,9 @@ const BOOT: Record<string, string> = {
 const TRANSLATION: Record<string, string> = {
   "m08-address-translation": "step=4",
   "m08-tlb": "step=16",
+  "m08-paging": "at=access",
+  "m08-page-tables": "at=pteSet",
+  "m08-multilevel-page-tables": "at=walk",
 };
 
 /**

@@ -119,7 +119,10 @@ export default function TranslationLab() {
   usePlaybackKeys(player);
   useEffect(() => {
     const s = Number(params.get("step"));
-    if (s > 0) player.seek(s - 1);
+    const at = params.get("at");
+    const first = at ? steps.findIndex((x) => x.kind === at) : -1;
+    if (first >= 0) player.seek(first);
+    else if (s > 0) player.seek(s - 1);
     // Only on first load and when the run changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [steps]);
