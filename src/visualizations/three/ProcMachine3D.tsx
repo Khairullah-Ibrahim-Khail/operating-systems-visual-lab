@@ -80,7 +80,7 @@ const PLAN_TARGET = new THREE.Vector3(-3, 0, 1.5);
 const CAM2D: StageCamera = { fov: 10, near: 60, target: PLAN_TARGET, home: PLAN_TARGET.clone().add(new THREE.Vector3(0, 185, 0.08)) };
 
 /** Two lines of text for a card or a cell, sized for a wide tile. */
-function labelTexture(top: string, sub: string, ink: string, wide: boolean) {
+export function labelTexture(top: string, sub: string, ink: string, wide: boolean) {
   const c = document.createElement('canvas');
   c.width = wide ? 512 : 256;
   c.height = wide ? 210 : 172;

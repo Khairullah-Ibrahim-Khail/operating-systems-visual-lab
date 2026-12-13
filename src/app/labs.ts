@@ -15,7 +15,7 @@ export const LABS: readonly LabDefinition[] = [
   {
     id: 'threads',
     messages: 'lab.thr',
-    component: lazy(() => import('@/labs/threads/ThreadsLab')),
+    component: lazy(() => import('@/labs/threads/ThrLab3D')),
   },
   {
     id: 'cpu-architecture',
