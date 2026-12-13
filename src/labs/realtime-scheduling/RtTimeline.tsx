@@ -7,7 +7,7 @@ import type { ProcessColorMap } from '@/visualizations/processes/processColors';
  * executed jobs and deadline misses (✕), plus a CPU row. Releases and deadlines of a periodic
  * task are known in advance and drawn for the whole hyperperiod; execution fills in up to `now`.
  */
-export function RtTimeline({ tasks, run, now, colors, focusTask, onSeek, labels }: {
+export function RtTimeline({ tasks, run, now, colors, focusTask, onSeek, labels, minRow = 42 }: {
   tasks: RtTask[];
   run: RtRun;
   now: number;
@@ -15,6 +15,8 @@ export function RtTimeline({ tasks, run, now, colors, focusTask, onSeek, labels 
   focusTask: string | null;
   onSeek: (t: number) => void;
   labels: { cpu: string; idle: string; release: string; deadline: string; miss: string };
+  /** Smallest row height in px (a compact card can pass less). */
+  minRow?: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(800);
@@ -36,7 +38,7 @@ export function RtTimeline({ tasks, run, now, colors, focusTask, onSeek, labels 
   const rows = [...tasks.map((t) => t.id), '__cpu'];
   const top = 10;
   // Rows share the panel's height (within limits), so the timeline fills its area.
-  const rowH = Math.max(42, Math.min(84, (h - top - 30) / rows.length));
+  const rowH = Math.max(minRow, Math.min(84, (h - top - 30) / rows.length));
   const barH = Math.min(28, rowH * 0.45);
   const height = top + rows.length * rowH + 26;
   const x = (t: number) => labelW + t * unit;

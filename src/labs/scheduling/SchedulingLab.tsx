@@ -459,7 +459,7 @@ export default function SchedulingLab() {
         pcbLabel={pcbLabel}
         chipLabel={chipLabel}
         callouts={callouts}
-        flowTag={flowTag}
+        flowTag={(s) => flowTag(s as TraceStep)}
         layers={view === "2d" ? { ...layers, spreader: false, orbit: false } : layers}
         flat={view === "2d"}
         freeze={freeze}

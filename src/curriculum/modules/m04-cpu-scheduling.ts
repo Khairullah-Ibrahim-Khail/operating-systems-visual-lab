@@ -5,7 +5,8 @@ const t = makeTopicFactory('m04');
 const LAB = 'cpu-scheduling';
 /** The 3D scheduler lab: algorithms, queues, dispatcher, Linux and Windows. */
 const SCHED_LAB = 'scheduling';
-const RT_LAB = 'realtime-scheduling';
+/** The 3D real-time lab (periodic tasks, RMS and EDF on the PC). */
+const RT_LAB = 'realtime';
 
 /** Content, diagram, lab and engine tests done; not yet checked against a published reference. */
 const TESTED = status({

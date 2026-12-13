@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { TraceStep } from "@/simulations/cpu-scheduling/types";
+import type { TraceKind } from "@/simulations/cpu-scheduling/types";
 import { box, polyline } from "./hardware";
 import type { LabStage, StageCamera } from "./LabStage";
 import { LabStageView, type StageScene } from "./LabStageView";
@@ -15,16 +15,34 @@ import { BLOCKS, BLOCK_BASE, BOARD, CPU_C, DIE_Y, RAM_LEN, RAM_X, SSD_C, buildPc
  */
 export type RunqPartId = PcPart | "apic" | "kernel" | "ioq";
 
+/**
+ * What the machine draws for one scheduler event. A CPU-scheduling trace step fits as it is; the
+ * real-time lab adds three events of periodic tasks: a job release (the timer fires and the job
+ * becomes ready), a job completion and a deadline miss.
+ */
+export interface RunqStep {
+  kind: TraceKind | "release" | "complete" | "miss";
+  time: number;
+  data: Record<string, string | number>;
+  state: {
+    cpu: { pid: string | null };
+    readyQueues: string[][];
+    deviceQueue: string[];
+    completed: string[];
+    ioRemaining: Record<string, number>;
+  };
+}
+
 export interface RunqMachineProps {
-  step: TraceStep;
+  step: RunqStep;
   ids: string[];
   colours: Record<string, string>;
   /** Text on each PCB card: name and state line. */
   pcbLabel: (id: string) => { top: string; sub: string };
-  /** Short label on a run-queue chip (the id, plus level or key when the policy has one). */
-  chipLabel: (id: string) => { top: string; sub: string };
+  /** Short label on a run-queue chip (the id, plus level or key when the policy has one); `i` = position, head first. */
+  chipLabel: (id: string, i: number) => { top: string; sub: string };
   callouts: Array<{ id: RunqPartId; n: number; label: string }>;
-  flowTag?: (s: TraceStep) => { out: string; back?: string } | null;
+  flowTag?: (s: RunqStep) => { out: string; back?: string } | null;
   layers: { labels: boolean; flow: boolean; spreader: boolean; orbit: boolean; follow?: boolean };
   flat?: boolean;
   freeze?: number;
@@ -46,6 +64,7 @@ const EVENT = {
   light: { kernel: "#475569", timer: "#d97706", decide: "#7c3aed", io: "#0e8fa8", arrive: "#0284c7", exit: "#16a34a", idle: "#2a2f3a" },
   dark: { kernel: "#a5b4cf", timer: "#fbbf24", decide: "#a78bfa", io: "#22d3ee", arrive: "#38bdf8", exit: "#4ade80", idle: "#2a2f3a" },
 };
+const MISS = "#dc2626";
 
 // ---- Kernel memory (left of the board): run queue on top, PCB cards below ------------------------
 const PLATE_Y = 3.2;
@@ -244,21 +263,25 @@ function buildRunqScene(stage: LabStage, get: () => RunqMachineProps): StageScen
             ? E.decide
             : k === "block" || k === "wake"
               ? E.io
-              : k === "arrival"
+              : k === "arrival" || k === "release"
                 ? E.arrive
-                : k === "exit"
+                : k === "exit" || k === "complete"
                   ? E.exit
+                  : k === "miss"
+                    ? MISS
                   : k === "idle"
                     ? E.idle
                     : E.kernel;
 
+    // A "run" step that is also the scheduler's choice (real-time engine: data.pick) reads the queue head.
+    const picks = k === "run" && !!s.data.pick;
     // ---- CPU die: the core runs the current context; registers light while a context is saved/loaded.
     const onCpu = st.cpu.pid;
     const lit = new Set<BlockId>();
-    if (k !== "idle") lit.add("core");
-    if (k === "switch" || k === "dispatch") lit.add("regs");
+    if (k !== "idle" && k !== "miss") lit.add("core");
+    if (k === "switch" || k === "dispatch" || picks) lit.add("regs");
     // Kernel code reads or writes the scheduler's data in RAM.
-    const touchesRam = ["arrival", "resched", "preempt", "select", "switch", "exit", "block", "wake", "timer", "migrate"].includes(k);
+    const touchesRam = picks || ["arrival", "release", "resched", "preempt", "select", "switch", "exit", "complete", "block", "wake", "timer", "migrate"].includes(k);
     if (touchesRam) lit.add("imc");
     if (k === "block" || k === "wake") lit.add("io");
     for (const [id, m] of Object.entries(blockMats)) {
@@ -267,8 +290,9 @@ function buildRunqScene(stage: LabStage, get: () => RunqMachineProps): StageScen
       m.color.set(on ? c : id === "core" && k === "idle" ? E.idle : BLOCK_BASE[id]);
       setGlow(m, on, c);
     }
-    apicMat.color.set(k === "timer" ? E.timer : "#8a7a4a");
-    setGlow(apicMat, k === "timer", E.timer);
+    const timerFires = k === "timer" || k === "release";
+    apicMat.color.set(timerFires ? E.timer : "#8a7a4a");
+    setGlow(apicMat, timerFires, E.timer);
     const ssdOn = st.deviceQueue.length > 0;
     M.ssdGlow.target = ssdOn ? 0.75 : 0;
     M.ssdGlow.m.color.set(E.io);
@@ -284,9 +308,9 @@ function buildRunqScene(stage: LabStage, get: () => RunqMachineProps): StageScen
       t.obj.visible = t.top.visible = !!id;
       if (!id) continue;
       const head = i === 0 && k === "select";
-      const { top, sub } = chipLabel(id);
+      const { top, sub } = chipLabel(id, i);
       paint(t, pc(id), top, sub, "#ffffff");
-      setGlow(t.mat, head || (k === "arrival" && id === pid) || (k === "wake" && id === pid) || (k === "preempt" && id === pid), color);
+      setGlow(t.mat, head || ((k === "arrival" || k === "release" || k === "wake" || k === "preempt") && id === pid), color);
     }
     // ---- PCB cards: strong while running or ready, pale while waiting, grey before arrival / after exit.
     const ready = new Set(queue);
@@ -299,7 +323,7 @@ function buildRunqScene(stage: LabStage, get: () => RunqMachineProps): StageScen
       const c = state === "run" || state === "ready" ? pc(id) : state === "wait" ? pale(pc(id), 0.55) : stage.dark ? "#3a4152" : "#d5dae3";
       const { top, sub } = pcbLabel(id);
       paint(t, c, top, sub, state === "run" || state === "ready" ? "#ffffff" : stage.dark ? "#e2e8f0" : "#1e2a4a");
-      const touched = id === pid && touchesRam;
+      const touched = id === pid && (touchesRam || k === "miss");
       setGlow(t.mat, state === "run" || touched, touched ? color : pc(id));
     }
     // ---- I/O queue: the request being served first.
@@ -323,7 +347,7 @@ function buildRunqScene(stage: LabStage, get: () => RunqMachineProps): StageScen
     const busy = stage.busy;
     busy.clear();
     for (const id of lit) busy.add(id);
-    if (k === "timer") busy.add("apic");
+    if (timerFires) busy.add("apic");
     if (touchesRam) {
       busy.add("ram");
       busy.add("kernel");
@@ -355,16 +379,27 @@ function buildRunqScene(stage: LabStage, get: () => RunqMachineProps): StageScen
       case "timer":
         path = [APIC_C.clone().setY(APIC_C.y + 0.1), P.core];
         break;
+      case "release":
+        // The timer interrupt runs the kernel on the core, which marks the job ready in RAM.
+        path = [APIC_C.clone().setY(APIC_C.y + 0.1), P.core, ...M.paths.coreToRam(pcbTop(pid))];
+        break;
       case "arrival":
       case "exit":
+      case "complete":
         path = [P.core, ...M.paths.coreToRam(pcbTop(pid))];
         break;
       case "resched":
-      case "preempt":
-        path = [P.core, ...M.paths.coreToRam(tail)];
+      case "preempt": {
+        // Back into the queue where the policy puts it: the tail for round robin, its priority place otherwise.
+        const at = pid ? queue.indexOf(pid) : -1;
+        path = [P.core, ...M.paths.coreToRam(at >= 0 ? rqAt(at, n).setY(PLATE_Y + 0.3) : tail)];
         break;
+      }
       case "select":
         path = [P.core, ...M.paths.coreToRam(rqAt(0, n).setY(PLATE_Y + 0.3))];
+        break;
+      case "run":
+        path = picks ? [P.core, ...M.paths.coreToRam(rqAt(0, n).setY(PLATE_Y + 0.3))] : null;
         break;
       case "switch":
         // Save the old context into its PCB, load the next one from its PCB.
@@ -382,6 +417,7 @@ function buildRunqScene(stage: LabStage, get: () => RunqMachineProps): StageScen
     if (!layers.flow) path = null;
     const die = CPU_C.clone().setY(DIE_Y);
     if (k === "timer" || k === "dispatch" || k === "run" || k === "idle") stage.setFocus(die.clone().setY(1.2), 0.8);
+    else if (k === "miss") stage.setFocus(pcbTop(pid), 0.85);
     else stage.setFocus(stage.wholeView, 1);
     stage.travel(path, get().flowTag?.(s) ?? null);
   };
