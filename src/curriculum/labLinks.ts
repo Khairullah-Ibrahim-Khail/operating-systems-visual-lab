@@ -286,6 +286,10 @@ const VNET: Record<string, string> = {
   "m14-virtual-networking": "os=linux&scen=vm2vm&at=flood",
 };
 
+const VMLIFE: Record<string, string> = {
+  "m14-virtual-machines": "os=linux&scen=migrate&dirty=200&at=round",
+};
+
 const MALWARE: Record<string, string> = {
   "m13-malware": "story=virus&at=check",
   "m13-threats": "story=worm&at=tick",
@@ -559,6 +563,7 @@ const LINKS: Record<string, Record<string, string>> = {
   containers: CONTAINERS,
   vdisk: VDISK,
   vnet: VNET,
+  vmlife: VMLIFE,
 };
 
 /** All deep links of a lab (for tests). */
