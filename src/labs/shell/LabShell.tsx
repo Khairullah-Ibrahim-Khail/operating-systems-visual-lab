@@ -230,7 +230,7 @@ export function LabShell(p: LabShellProps) {
             <Presentation size={14} /> {p.present.start}
           </button>
         )}
-        <span className="text-[11px] font-bold tracking-[0.12em] text-ink-soft">{p.showLabel.toUpperCase()}</span>
+        {(p.detail || p.toggles.length > 0) && <span className="text-[11px] font-bold tracking-[0.12em] text-ink-soft">{p.showLabel.toUpperCase()}</span>}
         {p.detail && <LayerToggle label={p.detailLabel ?? "Detail A"} on={showDetail} onChange={setShowDetail} />}
         {p.toggles.map((l) => (
           <LayerToggle key={l.id} label={l.label} on={l.on} onChange={(v) => p.onToggle(l.id, v)} />

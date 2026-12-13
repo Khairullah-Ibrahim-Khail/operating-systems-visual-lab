@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { METRICS, MetricsView, type Metric } from "@/labs/cpu-scheduling/explorer/MetricsView";
 import { useSearchParams } from "react-router-dom";
 import { Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -74,7 +75,13 @@ export default function SchedulingLab() {
     return p && presetsFor(os).some((x) => x.id === p.id) ? p.id : OS_PRESET[os];
   });
   const [quantum, setQuantum] = useState<number>(() => Number(params.get("q")) || 0);
-  const [view, setView] = useState<"3d" | "2d">(() => (params.get("view") === "2d" ? "2d" : "3d"));
+  type View = "3d" | "2d" | "measures";
+  const [view, setView] = useState<View>(() => {
+    const v = params.get("view");
+    if (v === "2d" || v === "measures") return v;
+    return params.get("metric") ? "measures" : "3d";
+  });
+  const [metric, setMetric] = useState<Metric>(() => (METRICS.find((x) => x === params.get("metric")) as Metric | undefined) ?? "turnaround");
   const [layers, setLayers] = useState({
     spreader: false,
     flow: true,
@@ -113,7 +120,7 @@ export default function SchedulingLab() {
   usePlaybackKeys(player);
   useEffect(() => {
     const at = params.get("at");
-    const first = at ? steps.findIndex((x) => x.kind === at) : -1;
+    const first = at === "end" ? steps.length - 1 : at ? steps.findIndex((x) => x.kind === at) : -1;
     if (first >= 0) player.seek(first);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [steps]);
@@ -482,7 +489,12 @@ export default function SchedulingLab() {
         ))}
     </ol>
   );
-  const layerIds = (["spreader", "flow", "labels", "follow", "orbit"] as const).filter((l) => view === "3d" || (l !== "spreader" && l !== "orbit"));
+  const layerIds = (["spreader", "flow", "labels", "follow", "orbit"] as const).filter((l) => view === "3d" || (view === "2d" && l !== "spreader" && l !== "orbit"));
+  const measures = (ins: { top: number; bottom: number }) => (
+    <div className="h-full overflow-auto px-2" style={{ paddingTop: ins.top + 8, paddingBottom: ins.bottom + 8 }} role="group" aria-label={k("view.measures")}>
+      <MetricsView result={sim.result} time={st.time} metric={metric} onMetric={setMetric} />
+    </div>
+  );
 
   return (
     <MotionBudget.Provider value={budgetFor(INTERVAL, player.speed)}>
@@ -495,8 +507,8 @@ export default function SchedulingLab() {
         views={{
           label: k("view.label"),
           value: view,
-          options: (["3d", "2d"] as const).map((v) => ({ id: v, label: k(`view.${v}`) })),
-          onChange: (v) => setView(v as "3d" | "2d"),
+          options: (["3d", "2d", "measures"] as const).map((v) => ({ id: v, label: k(`view.${v}`) })),
+          onChange: (v) => setView(v as View),
         }}
         showLabel={k("show")}
         toggles={layerIds.map((l) => ({ id: l, label: k(`layer.${l}`), on: layers[l] }))}
@@ -506,10 +518,10 @@ export default function SchedulingLab() {
         cardA={cardA}
         cardB={cardB}
         cardC={cardC}
-        detail={detail}
+        detail={view === "measures" ? undefined : detail}
         controls={controls}
-        legend={legend}
-        stage={machine}
+        legend={view === "measures" ? undefined : legend}
+        stage={view === "measures" ? measures : machine}
         present={{
           start: k("present.start"),
           stop: k("present.stop"),

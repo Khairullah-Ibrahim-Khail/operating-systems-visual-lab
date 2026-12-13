@@ -89,6 +89,15 @@ describe('context-switch overhead', () => {
     expect(r.utilization).toBeCloseTo(5 / 6, 10);
   });
 
+  it('counts a context switch whenever a different process is dispatched, even when the switch costs 0', () => {
+    // FCFS P1(0,3), P2(0,2): the CPU changes from P1 to P2 once.
+    expect(run([P('P1', 0, 3), P('P2', 0, 2)], cfg('fcfs', { contextSwitch: 0 })).switchCount).toBe(1);
+    // RR q=2, P1(0,3), P2(0,2): P1 0-2, P2 2-4, P1 4-5 → two changes of process.
+    const r = run([P('P1', 0, 3), P('P2', 0, 2)], cfg('rr', { quantum: 2, contextSwitch: 0 }));
+    expect(r.switchCount).toBe(2);
+    expect(r.switchTime).toBe(0);
+  });
+
   it('does not charge a switch when RR re-dispatches the only ready process', () => {
     const r = run([P('P1', 0, 5)], cfg('rr', { quantum: 2, contextSwitch: 2 }));
     expect(r.switchCount).toBe(0);

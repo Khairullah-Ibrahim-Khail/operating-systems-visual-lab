@@ -46,26 +46,6 @@ const MEMORY: Record<string, string> = {
 };
 
 const CPU: Record<string, string> = {
-  "m04-criteria":
-    "os=textbook&algo=sjf&preset=sjf-textbook&metric=waiting&step=99",
-  "m04-cpu-utilization":
-    "os=textbook&algo=rr&preset=io-mix&metric=utilization&step=99",
-  "m04-throughput":
-    "os=textbook&algo=sjf&preset=sjf-textbook&metric=throughput&step=99",
-  "m04-turnaround-time":
-    "os=textbook&algo=fcfs&preset=convoy&metric=turnaround&step=99",
-  "m04-waiting-time":
-    "os=textbook&algo=fcfs&preset=convoy&metric=waiting&step=99",
-  "m04-response-time":
-    "os=textbook&algo=rr&preset=rr-textbook&metric=response&step=99",
-  "m04-arrival-time":
-    "os=textbook&algo=fcfs&preset=stallings&metric=arrival&step=99",
-  "m04-burst-time":
-    "os=textbook&algo=sjf&preset=sjf-textbook&metric=burst&step=99",
-  "m04-completion-time":
-    "os=textbook&algo=fcfs&preset=stallings&metric=completion&step=99",
-  "m04-dispatch-latency":
-    "os=textbook&algo=rr&preset=switch-cost&metric=latency&step=99",
   "m04-multiprocessor-scheduling":
     "os=linux&algo=cfs&preset=linux-desktop&cpus=4",
 };
@@ -93,6 +73,16 @@ const SCHEDULING: Record<string, string> = {
   "m04-aging": "os=textbook&algo=priority-p&preset=starvation&aging=2",
   "m04-fair-share": "os=textbook&algo=lottery&preset=lottery",
   "m17-scheduling": "os=linux&algo=eevdf&preset=linux-desktop&at=select",
+  "m04-criteria": "os=textbook&view=measures&algo=sjf&preset=sjf-textbook&metric=waiting&at=end",
+  "m04-cpu-utilization": "os=textbook&view=measures&algo=rr&preset=io-mix&metric=utilization&at=end",
+  "m04-throughput": "os=textbook&view=measures&algo=sjf&preset=sjf-textbook&metric=throughput&at=end",
+  "m04-turnaround-time": "os=textbook&view=measures&algo=fcfs&preset=convoy&metric=turnaround&at=end",
+  "m04-waiting-time": "os=textbook&view=measures&algo=fcfs&preset=convoy&metric=waiting&at=end",
+  "m04-response-time": "os=textbook&view=measures&algo=rr&preset=rr-textbook&metric=response&at=end",
+  "m04-arrival-time": "os=textbook&view=measures&algo=fcfs&preset=stallings&metric=arrival&at=end",
+  "m04-burst-time": "os=textbook&view=measures&algo=sjf&preset=sjf-textbook&metric=burst&at=end",
+  "m04-completion-time": "os=textbook&view=measures&algo=fcfs&preset=stallings&metric=completion&at=end",
+  "m04-dispatch-latency": "os=textbook&view=measures&algo=rr&preset=switch-cost&metric=latency&at=end",
 };
 
 const REALTIME: Record<string, string> = {

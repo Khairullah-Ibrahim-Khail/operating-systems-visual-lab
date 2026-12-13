@@ -3893,7 +3893,7 @@ export const en = {
     fig: 'FIG. 17',
     figText: 'One CPU core, the timer, the run queue in RAM · textbook, Linux and Windows schedulers',
     show: 'Show',
-    view: { label: 'View', '3d': '3D machine', '2d': '2D plan' },
+    view: { label: 'View', '3d': '3D machine', '2d': '2D plan', measures: 'Measures' },
     layer: { spreader: 'Heat spreader', flow: 'Data flow', labels: 'Labels', follow: 'Follow the data', orbit: 'Orbit' },
     titleA: 'Who gets the CPU',
     titleB: 'next, and why?',

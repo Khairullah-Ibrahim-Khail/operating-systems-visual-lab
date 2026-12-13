@@ -56,40 +56,40 @@ export const module04: CurriculumModule = {
         'State which criteria should be maximised and which minimised.',
         'Compare algorithms on identical input and explain the trade-offs that appear.',
       ],
-      { prerequisites: ['m04-fundamentals'], visualizations: ['comparison', 'table'], labId: LAB, contentInLab: true, status: TESTED },
+      { prerequisites: ['m04-fundamentals'], visualizations: ['comparison', 'table'], labId: SCHED_LAB, contentInLab: true, status: TESTED },
     ),
     t('cpu-utilization', 'CPU Utilization', 'The fraction of time the CPU spends doing useful work.', [
       'Compute CPU utilization from a Gantt chart, excluding idle and context-switch time.',
       'Explain why idle gaps and switch overhead lower utilization.',
-    ], { prerequisites: ['m04-criteria'], visualizations: ['gantt', 'math'], labId: LAB, contentInLab: true, status: METRIC }),
+    ], { prerequisites: ['m04-criteria'], visualizations: ['gantt', 'math'], labId: SCHED_LAB, contentInLab: true, status: METRIC }),
     t('throughput', 'Throughput', 'The number of processes completed per unit of time.', [
       'Compute throughput for a finished schedule.',
       'Explain why throughput alone says nothing about how long individual processes wait.',
-    ], { prerequisites: ['m04-criteria'], visualizations: ['gantt', 'math'], labId: LAB, contentInLab: true, status: METRIC }),
+    ], { prerequisites: ['m04-criteria'], visualizations: ['gantt', 'math'], labId: SCHED_LAB, contentInLab: true, status: METRIC }),
     t('turnaround-time', 'Turnaround Time', 'The total time from a process’s arrival to its completion.', [
       'Apply TAT = CT − AT for each process.',
       'Explain why turnaround includes both waiting and execution.',
-    ], { prerequisites: ['m04-arrival-time', 'm04-completion-time'], visualizations: ['timeline', 'math'], labId: LAB, contentInLab: true, status: METRIC }),
+    ], { prerequisites: ['m04-arrival-time', 'm04-completion-time'], visualizations: ['timeline', 'math'], labId: SCHED_LAB, contentInLab: true, status: METRIC }),
     t('waiting-time', 'Waiting Time', 'The total time a process spends in the ready queue.', [
       'Apply WT = TAT − BT for each process.',
       'Recognise that a preempted process accumulates waiting time in several separate intervals.',
-    ], { prerequisites: ['m04-turnaround-time', 'm04-burst-time'], visualizations: ['timeline', 'math'], labId: LAB, contentInLab: true, status: METRIC }),
+    ], { prerequisites: ['m04-turnaround-time', 'm04-burst-time'], visualizations: ['timeline', 'math'], labId: SCHED_LAB, contentInLab: true, status: METRIC }),
     t('response-time', 'Response Time', 'The time from arrival until the process first gets the CPU.', [
       'Apply RT = first run − AT.',
       'Explain why interactive systems care more about response time than turnaround time.',
-    ], { prerequisites: ['m04-arrival-time'], visualizations: ['timeline', 'math'], labId: LAB, contentInLab: true, status: METRIC }),
+    ], { prerequisites: ['m04-arrival-time'], visualizations: ['timeline', 'math'], labId: SCHED_LAB, contentInLab: true, status: METRIC }),
     t('arrival-time', 'Arrival Time', 'The instant a process enters the ready queue for the first time.', [
       'Read arrival times from a process table and place them on a timeline.',
       'Explain how staggered arrivals create idle CPU time.',
-    ], { prerequisites: ['m04-fundamentals'], visualizations: ['timeline'], labId: LAB, contentInLab: true, status: METRIC }),
+    ], { prerequisites: ['m04-fundamentals'], visualizations: ['timeline'], labId: SCHED_LAB, contentInLab: true, status: METRIC }),
     t('burst-time', 'Burst Time', 'The amount of CPU time a process needs for its current CPU burst.', [
       'Define burst time and distinguish it from turnaround time.',
       'Explain why real schedulers can only estimate the next burst.',
-    ], { prerequisites: ['m04-fundamentals'], visualizations: ['timeline'], labId: LAB, contentInLab: true, status: METRIC }),
+    ], { prerequisites: ['m04-fundamentals'], visualizations: ['timeline'], labId: SCHED_LAB, contentInLab: true, status: METRIC }),
     t('completion-time', 'Completion Time', 'The instant a process finishes its last unit of CPU work.', [
       'Read completion times from a Gantt chart.',
       'Use completion time to derive turnaround and waiting times.',
-    ], { prerequisites: ['m04-burst-time'], visualizations: ['timeline', 'gantt'], labId: LAB, contentInLab: true, status: METRIC }),
+    ], { prerequisites: ['m04-burst-time'], visualizations: ['timeline', 'gantt'], labId: SCHED_LAB, contentInLab: true, status: METRIC }),
     t(
       'preemptive',
       'Preemptive Scheduling',
@@ -153,7 +153,7 @@ export const module04: CurriculumModule = {
     t('dispatch-latency', 'Dispatch Latency', 'The time the dispatcher takes to stop one process and start another.', [
       'Model context-switch overhead in a schedule and observe its effect on utilization and waiting time.',
       'Explain why a very small RR quantum performs badly once switch cost is included.',
-    ], { prerequisites: ['m04-dispatcher'], visualizations: ['gantt', 'math'], labId: LAB, contentInLab: true, status: TESTED }),
+    ], { prerequisites: ['m04-dispatcher'], visualizations: ['gantt', 'math'], labId: SCHED_LAB, contentInLab: true, status: TESTED }),
     t('starvation', 'Starvation', 'Indefinite postponement of a ready process.', [
       'Construct a workload in which a low-priority process starves.',
       'Identify which algorithms can starve processes and which cannot.',

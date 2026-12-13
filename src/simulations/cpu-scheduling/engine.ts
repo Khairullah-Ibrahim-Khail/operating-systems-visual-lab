@@ -882,6 +882,8 @@ export function simulateCpu(processes: ProcessSpec[], cfg: SchedulerConfig): Sim
             push('switch', { pid: sel.pid, from: e.lastRan, cost: cfg.contextSwitch }, [sel.pid, 'kernel'], { end: e.t + cfg.contextSwitch });
             who = msg('sim.cpu.who.dispatcher');
           } else {
+            // A free switch is still a switch: count it whenever the CPU changes process.
+            if (e.lastRan !== null && e.lastRan !== sel.pid) e.switchCount += 1;
             e.running = sel.pid;
             e.slice = 0;
             ev('dispatch', 'sim.cpu.event.dispatch', { pid: sel.pid });

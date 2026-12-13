@@ -8,6 +8,7 @@ import { simulateCpu } from '@/simulations/cpu-scheduling/engine';
 import { validateCpuInput } from '@/simulations/cpu-scheduling/validate';
 import { DEFAULT_CONFIG, osOf, type CpuAlgorithm, type SchedulerConfig } from '@/simulations/cpu-scheduling/types';
 import { linksOf } from '@/curriculum/labLinks';
+import { METRICS } from '@/labs/cpu-scheduling/explorer/MetricsView';
 
 function renderLab(query = '') {
   return render(
@@ -63,16 +64,28 @@ describe('CPU scheduling lab (3D)', () => {
     expect((screen.getByRole('combobox', { name: 'Algorithm' }) as HTMLSelectElement).value).toBe('win-priority');
   });
 
+  it('the Measures view shows the engine’s waiting time for every process at the end', () => {
+    const sim = run('fcfs', 'convoy');
+    renderLab('?os=textbook&view=measures&algo=fcfs&preset=convoy&metric=waiting&at=end');
+    const box = screen.getByRole('group', { name: 'Measures' });
+    // Silberschatz convoy: P1 24, P2 3, P3 3 arriving at 0 → waiting 0, 24, 27 (average 17).
+    expect(sim.result.processes.map((p) => p.waiting)).toEqual([0, 24, 27]);
+    for (const p of sim.result.processes) expect(within(box).getAllByText(String(p.waiting)).length).toBeGreaterThan(0);
+    expect(within(box).getAllByText('17').length).toBeGreaterThan(0);
+  });
+
   it('every linked subtopic opens an algorithm, workload and step that exist', () => {
     const links = linksOf('scheduling');
-    expect(Object.keys(links).length).toBe(22);
+    expect(Object.keys(links).length).toBe(32);
     for (const [topic, q] of Object.entries(links)) {
       const p = new URLSearchParams(q);
       const algo = p.get('algo') as CpuAlgorithm;
       expect(LAB_ALGOS[osOf(algo)], topic).toContain(algo);
       expect(getPreset(p.get('preset')), topic).toBeTruthy();
       const at = p.get('at');
-      if (at) expect(run(algo, p.get('preset')!, Number(p.get('aging')) || 0).trace.some((s) => s.kind === at), `${topic} ${at}`).toBe(true);
+      if (at && at !== 'end') expect(run(algo, p.get('preset')!, Number(p.get('aging')) || 0).trace.some((s) => s.kind === at), `${topic} ${at}`).toBe(true);
+      const metric = p.get('metric');
+      if (metric) expect(METRICS as readonly string[], topic).toContain(metric);
     }
   });
 });
