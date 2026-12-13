@@ -133,6 +133,11 @@ export const LABS: readonly LabDefinition[] = [
     component: lazy(() => import('@/labs/virtualization/HypervisorLab3D')),
   },
   {
+    id: 'containers',
+    messages: 'lab.containerLab',
+    component: lazy(() => import('@/labs/virtualization/ContainerLab3D')),
+  },
+  {
     id: 'spooling',
     messages: 'lab.spooling',
     component: lazy(() => import('@/labs/io/SpoolLab3D')),

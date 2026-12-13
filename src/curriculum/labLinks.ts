@@ -271,6 +271,13 @@ const HYPERVISOR: Record<string, string> = {
   "m14-hardware-assisted": "tech=hw&at=exit",
 };
 
+const CONTAINERS: Record<string, string> = {
+  "m14-containers": "scen=isolate&at=ps",
+  "m14-container-isolation": "scen=isolate&at=mount",
+  "m14-namespaces": "scen=isolate&at=clone",
+  "m14-cgroups": "scen=cpu&at=throttle",
+};
+
 const MALWARE: Record<string, string> = {
   "m13-malware": "story=virus&at=check",
   "m13-threats": "story=worm&at=tick",
@@ -541,6 +548,7 @@ const LINKS: Record<string, Record<string, string>> = {
   encryption: ENCRYPTION,
   malware: MALWARE,
   hypervisor: HYPERVISOR,
+  containers: CONTAINERS,
 };
 
 /** All deep links of a lab (for tests). */
