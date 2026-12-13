@@ -235,6 +235,14 @@ const PREP: Record<string, string> = {
   "m12-swap-space": "story=swap&swap=part&at=pageOut",
 };
 
+const ACCESS_CONTROL: Record<string, string> = {
+  "m13-access-control": "story=perm&at=decide",
+  "m13-file-permissions": "story=perm&step=5",
+  "m13-authorization": "story=dacl&at=decide",
+  "m13-acls": "story=acl&at=decide",
+  "m13-capabilities": "story=handle&at=useFd",
+  "m13-protection-domains": "story=setuid&at=exec",
+};
 const IOM: Record<string, string> = {
   "m11-io-hardware": "mode=interrupt&at=command",
   "m11-io-software": "mode=interrupt&at=request",
@@ -355,6 +363,7 @@ const BOOT: Record<string, string> = {
   "m01-bootloaders": "scenario=uefi-linux&step=8&view=config",
   "m01-kernel-init": "scenario=uefi-linux&step=10",
   "m12-boot-blocks": "scenario=bios-mbr&step=4&view=disk",
+  "m13-secure-boot": "scenario=secure-boot&step=6",
 };
 
 /** Address-translation lab: the first page-table read, and the first TLB hit, of the default run. */
@@ -480,6 +489,7 @@ const LINKS: Record<string, Record<string, string>> = {
   raid: RAID,
   ssd: SSD,
   prep: PREP,
+  "access-control": ACCESS_CONTROL,
 };
 
 /** All deep links of a lab (for tests). */

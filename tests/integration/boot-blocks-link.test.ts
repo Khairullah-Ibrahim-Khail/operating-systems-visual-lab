@@ -12,3 +12,12 @@ describe('Boot blocks topic (Module 12)', () => {
     expect(st.baseKey ?? st.key).toBe('mbr');
   });
 });
+
+describe('Secure Boot topic (Module 13)', () => {
+  it('opens the Boot lab at the step where the firmware verifies shim', () => {
+    const q = new URLSearchParams(labLink('boot', 'm13-secure-boot').split('?')[1]);
+    const sc = BOOT_SCENARIOS.find((s) => s.id === q.get('scenario'))!;
+    const st = sc.steps[Number(q.get('step')) - 1];
+    expect(st.baseKey ?? st.key).toBe('sbVerifyShim');
+  });
+});
